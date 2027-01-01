@@ -10,7 +10,7 @@
 .tabs.away { transform: translateY(110%); opacity: 0; }
 .stage-ui.away { opacity: 0; transform: translateY(26px); pointer-events: none; }
 
-.tabs { position: absolute; z-index: 10; inset: auto 0 0 0; height: var(--nav); padding: 0 8px var(--safe-b); display: grid; grid-template-columns: repeat(5, 1fr); background: linear-gradient(180deg, rgba(248, 252, 255, .82), rgba(232, 243, 254, .94)); box-shadow: inset 0 1px 0 #fff; }
+.tabs { position: absolute; z-index: 10; inset: auto 0 0 0; height: var(--nav); padding: 0 8px var(--safe-b); display: grid; grid-template-columns: repeat(5, 1fr); background: linear-gradient(180deg, rgba(248, 252, 255, .96), rgba(236, 246, 255, .98)); box-shadow: inset 0 1px 0 #fff; }
 .tabs button { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink3); transition: color .25s; }
 .tabs button .icon { width: 23px; height: 23px; transition: transform .4s cubic-bezier(.2, 1.4, .3, 1); }
 .tabs button[aria-current=page] { color: var(--blue2); }
@@ -51,7 +51,7 @@
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .daily { flex-direction: column; align-items: stretch; }
 .cal-y { grid-template-columns: 1fr 1fr; }
-.cardview img { width: min(100%, 300px, 44dvh); }
+.cardview img { width: min(100%, 300px, 42dvh); }
 
 /* 아래에서 올라오는 시트 */
 .sheet { position: absolute; inset: 0; z-index: 50; background: rgba(110, 158, 216, .34); display: flex; align-items: flex-end; }
@@ -86,3 +86,4 @@
 .modal-card { padding: 20px; width: min(100%, 420px); --glass: #eef6ff; --glass2: #fff; }
 .modal-card h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
 @media (max-height: 640px) { .reveal::before { height: 84px; } .plate { height: 92px; } .pities { padding-block: 7px 9px; } }
+.s-draw .pill { --glass: rgba(240, 248, 255, .94); --glass2: rgba(255, 255, 255, .97); }

@@ -173,7 +173,7 @@ h3 { font-size: 15px; font-weight: 600; }
 
 /* 소수 카드 */
 .cardview { display: grid; gap: 14px; justify-items: center; }
-.cardview img { width: min(100%, 360px); aspect-ratio: 4 / 5; display: block; background: #dcecfb; box-shadow: 0 10px 34px rgba(30, 80, 160, .22); }
+.cardview img { width: min(100%, 360px); height: auto; aspect-ratio: 4 / 5; display: block; background: #dcecfb; box-shadow: 0 10px 34px rgba(30, 80, 160, .22); }
 .cardview .set-btns { justify-content: center; }
 
 /* 도감 칸 */

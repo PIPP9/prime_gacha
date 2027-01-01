@@ -70,7 +70,7 @@ export function drawCard(app, i, canvas = document.createElement('canvas')) {
   else { const per = Math.max(12, Math.ceil(Math.sqrt(s.length * 7))); for (let k = 0; k < s.length; k += per) rows.push(s.slice(k, k + per)); }
   let size = 168;
   x.font = num(700, size);
-  size = Math.floor(Math.min(size, (size * max) / Math.max(...rows.map((r) => x.measureText(r).width)), 175 / rows.length));
+  size = Math.floor(Math.min(size, (size * max) / Math.max(...rows.map((r) => x.measureText(r).width)), 158 / rows.length));
   x.font = num(700, size);
   const top = 905 - ((rows.length - 1) * size * 1.08) / 2;
   rows.forEach((r, k) => x.fillText(r, 60, top + k * size * 1.08 + size * 0.36));
