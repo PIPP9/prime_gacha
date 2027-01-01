@@ -5,7 +5,7 @@ import { clock, tween, wait, ease, play, stagger } from './anim.js';
 import { emblem, icon, number, featureRow, meter, gradeChip, photon, short, rates, dossier } from './parts.js';
 import { GRADES } from '../../core/grades.js';
 import { COST, MULTI, MULTI_COST, PITY } from '../../core/gacha.js';
-import { CHARGE } from '../../core/store.js';
+import { CHARGE, fresh } from '../../core/store.js';
 import { eun } from './filters.js';
 
 const SLICES = 7;
@@ -131,12 +131,21 @@ export function drawButtons(app, keys = false) {
   return h('div.draws', mk(1, '1회 뽑기', '소수 하나'), mk(MULTI, `${MULTI}연 뽑기`, '프리즘 이상 1개 보장'));
 }
 
-/** 천장까지 남은 횟수 */
+/** 천장까지 남은 횟수. 아직 한 번도 뽑지 않았다면 그 자리에서 놀이 방법을 짧게 알려 줍니다. */
 export function pityView(app) {
   const row = (g) => { const i = h('i'); const b = h('b'); return { g, i, b, el: h(`div.pity.g${g}`, h('span', emblem(g), g === 4 ? '성좌 이상 확정' : '특이점 확정'), b, h('div.bar', i)) }; };
   const rows = [row(4), row(5)];
-  const el = h('div.pities', rows.map((r) => r.el));
-  el.update = () => rows.forEach(({ g, i, b }) => { const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / PITY[g]})`; b.textContent = `${PITY[g] - n}회 남음`; });
+  const hello = h('div.hello', h('strong', '처음 오셨군요'), h('ol',
+    h('li', '1부터 961까지의 수를 체로 거르면, 남은 빛이 모여 소수 하나가 나와요.'),
+    h('li', '드문 특징을 많이 가진 소수일수록 등급이 높아요.'),
+    h('li', `광자 ${ko(fresh().photon)}개를 드렸어요. 11연을 다섯 번 뽑을 수 있어요.`)));
+  const el = h('div', rows.map((r) => r.el));
+  el.update = () => {
+    const first = !app.store.s.pulls;
+    if (first !== (el.className === 'greet')) { el.className = first ? 'greet' : 'pities'; el.replaceChildren(...(first ? [hello] : rows.map((r) => r.el))); }
+    rows.forEach(({ g, i, b }) => { const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / PITY[g]})`; b.textContent = `${PITY[g] - n}회 남음`; });
+  };
+  el.className = 'pities';
   return el;
 }
 
@@ -266,7 +275,7 @@ export function settingsView(app) {
   const stat = h('small');
   const look = () => {
     const { name, w, h: tall, gpu, note } = app.stage.info;
-    stat.textContent = [name, w && `${w}×${tall}`, `초당 ${Math.round(app.fps || 0)}장`, gpu, note].filter(Boolean).join(' · ');
+    stat.textContent = [name, w && `${w}×${tall}`, `초당 ${Math.round(1000 / (app.pace || 16.7))}장`, gpu, note].filter(Boolean).join(' · ');
   };
   const beat = setInterval(() => { if (el.isConnected) look(); else if (stat.textContent) clearInterval(beat); }, 1000);
   el.update = () => {
@@ -285,7 +294,7 @@ export function settingsView(app) {
       seg('화질', 'quality', [['auto', '자동'], ['high', '높음'], ['low', '가볍게']]),
       seg('움직임', 'motion', [['auto', '기기 설정'], ['full', '모두'], ['less', '줄이기']]),
       seg('화면 배치', 'layout', [['auto', '자동'], ['mobile', '모바일'], ['pc', 'PC']]),
-      h('div.set-row.stat', h('span', h('strong', '무대 상태'), stat)),
+      h('div.set-row', h('span', h('strong', '무대 상태'), stat)),
       ...(app.store.server ? [] : [h('h3', '저장 옮기기'),
       h('p.set-note', '저장 코드를 복사해 두면 다른 기기나 브라우저로 옮길 수 있어요.'),
       code,

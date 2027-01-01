@@ -165,7 +165,7 @@ class App {
     this.acc = (this.acc || 0) + ms;
     if (this.lost || (idle && this.odd)) return;
     try { this.stage.render((this.acc / 1000) * Math.min(3, clock.rate)); } catch (e) { if (this.stage instanceof FlatStage) throw e; this.#flat(e.message); this.quality(); }
-    this.fps = lerp(this.fps || 60, 1000 / Math.max(1, this.acc), 0.05);
+    this.pace = lerp(this.pace || 16.7, this.acc, 0.05);
     this.acc = 0;
     // 기울기나 마우스를 따라 공개된 수의 표면에서 빛의 경계가 움직입니다.
     const view = this.director.view;

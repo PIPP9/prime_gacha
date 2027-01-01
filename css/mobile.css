@@ -30,6 +30,7 @@
 .draw-bottom { display: grid; gap: 14px; }
 .pities { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 11px 15px 13px; background: rgba(246, 251, 255, .97); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .pities .pity { grid-template-columns: 1fr; }
+.greet { padding: 12px 16px 13px; background: rgba(246, 251, 255, .97); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .draws { display: grid; grid-template-columns: 1fr 1.35fr; gap: 9px; }
 .btn.draw { --c: 15px; min-height: 76px; flex-direction: column; gap: 5px; padding: 8px 10px; }
 .draw-l { display: grid; justify-items: center; line-height: 1.25; }
