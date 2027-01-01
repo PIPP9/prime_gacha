@@ -97,6 +97,7 @@ body { font-size: 15px; }
 .trait-wrap { padding: 4px 10px 40px 0; display: grid; gap: 30px; align-content: start; }
 .trait-wrap .sec-head { padding-bottom: 12px; }
 .trait-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
+.trait-grid .hidden-st { grid-column: 1 / -1; transform: none; }
 .trait-grid .trait { display: grid; grid-template-rows: auto 1fr auto; }
 .how-side { --c: 18px; display: flex; flex-direction: column; align-self: start; max-height: 100%; }
 .how-side .scroll { padding: 22px 20px; }

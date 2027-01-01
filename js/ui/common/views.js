@@ -216,7 +216,7 @@ export function rewardView(app) {
       h(`section.daily.panel${t.prime ? '.prime' : ''}`, h('div', h('small', day), h('h3', t.prime ? '오늘은 소수의 날' : '오늘의 출석'),
         h('p', t.prime ? `${eun(t.day)} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`),
         h('div.daily-b', h('button.pill', { type: 'button', onclick: () => app.layout.pop('소수 달력', calendarView(app)) }, icon('log'), '소수 달력'), todayNumber(t.day))),
-      h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받았어요' : photon(t.amount))),
+      h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받았어요' : [h('span', '받기'), photon(t.amount)])),
       h('div.sec-head', h('h3', '업적'), h('small', `${list.filter((a) => a.done).length} / ${list.length}`)),
       h('div.achs', list.map((a) => h(`div.ach.panel${a.done ? '.done' : ''}${a.ready ? '.ready' : ''}`,
         h('div', h('strong', a.name), h('p', a.desc)),

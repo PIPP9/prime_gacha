@@ -66,6 +66,11 @@ export function featureRow(pool, f, i, { locked = false, onclick } = {}) {
     !locked && h('p', note && h('em', note), note && ' ', f.desc));
 }
 
+/** 아직 만나지 못한 이야기는 한 칸에 모읍니다. 작은 마름모 하나가 이야기 하나입니다. */
+export function hiddenStories(n) {
+  return h('div.trait.panel.hidden-st', h('div.tr-t', h('strong', '아직 만나지 못한 이야기'), h('b', `${n}가지`)), h('p', '이야기를 가진 소수를 뽑으면 하나씩 열려요.'), h('div.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i'))));
+}
+
 /** 희소성 값이 등급표 어디쯤인지 보여 주는 눈금 */
 export function meter(score) {
   const at = (v) => Math.min(1, Math.log(1 + v / 60) / Math.log(1 + 2500 / 60));

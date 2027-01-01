@@ -1,7 +1,7 @@
 // 모바일 전용 레이아웃: 세로 화면, 엄지가 닿는 아래쪽 조작, 시트로 여는 상세 정보
 import { h, ko } from '../common/dom.js';
 import { play, stagger, to, clock } from '../common/anim.js';
-import { emblem, icon, cell, Grid, featureRow, dossier, gradeChip } from '../common/parts.js';
+import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
 import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
@@ -80,7 +80,8 @@ export class MobileLayout {
       for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.c === cat));
       const seen = app.store.summary.feat;
       const fs = app.pool.features.filter((x) => x.cat === cat).sort((a, b) => a.w - b.w || a.k - b.k);
-      list.replaceChildren(h('button.how-open', { type: 'button', onclick: () => this.sheet('희소성 값이 정해지는 방법', howView(app)) }, icon('info'), '희소성 값은 어떻게 정해지나요?'), ...fs.map((x) => this.#trait(x, seen.get(x.id) || 0)));
+      const open = fs.filter((x) => !x.story || seen.has(x.id));
+      list.replaceChildren(...[h('button.how-open', { type: 'button', onclick: () => this.sheet('희소성 값이 정해지는 방법', howView(app)) }, icon('info'), '희소성 값은 어떻게 정해지나요?'), ...open.map((x) => this.#trait(x, seen.get(x.id) || 0)), fs.length > open.length && hiddenStories(fs.length - open.length)].filter(Boolean));
       list.scrollTop = 0;
       if (anim) stagger([...list.children].slice(0, 12), { step: 26, y: 12, ms: 380 });
     };
@@ -88,15 +89,14 @@ export class MobileLayout {
   }
 
   #trait(f, seen) {
-    const secret = f.story && !seen;
-    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.#openTrait(f, seen); } },
-      h('div.tr-t', h('strong', secret ? '아직 만나지 못한 이야기' : f.name), h('b', `+${f.w}`)),
-      h('p', secret ? '이 이야기를 가진 소수를 뽑으면 열려요.' : f.desc),
+    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.#openTrait(f); } },
+      h('div.tr-t', h('strong', f.name), h('b', `+${f.w}`)),
+      h('p', f.desc),
       h('div.tr-b', h('div.bar', h('i', { style: { transform: `scaleX(${seen / f.n})` } })), h('small', `${ko(seen)} / ${ko(f.n)}`)));
   }
 
-  #openTrait(f, seen) {
-    if (f.story) { if (seen) this.openPrime(f.members[0]); else this.app.sound.deny(); return; }
+  #openTrait(f) {
+    if (f.story) { this.openPrime(f.members[0]); return; }
     const go = () => { this.closeSheet(); Object.assign(this.filter, { feature: f.id, query: '', own: false, grades: new Set() }); this.app.go('codex'); };
     this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이고, 지금까지 ${ko(seen)}개를 만났어요.`), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 모아 보기')));
   }

@@ -1,7 +1,7 @@
 // PC 전용 레이아웃: 왼쪽 메뉴, 가운데 무대, 오른쪽 정보판. 마우스와 키보드로 다룹니다.
 import { h, ko } from '../common/dom.js';
 import { play, stagger, to } from '../common/anim.js';
-import { emblem, icon, cell, Grid, featureRow, dossier, short } from '../common/parts.js';
+import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
 import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
@@ -134,15 +134,15 @@ export class PcLayout {
     const wrap = h('div.scroll.trait-wrap');
     const paint = () => {
       const seen = app.store.summary.feat;
+      const hidden = (fs, met) => { const n = fs.filter((x) => x.story && !met.has(x.id)).length; return n > 0 && hiddenStories(n); };
       wrap.replaceChildren(...Object.entries(app.pool.categories).map(([c, t]) => {
         const fs = app.pool.features.filter((x) => x.cat === c).sort((a, b) => a.w - b.w || a.k - b.k);
-        return h('section', h('div.sec-head', h('h2', t), h('small', `${fs.filter((x) => seen.has(x.id)).length} / ${fs.length} 찾음`)), h('div.trait-grid', fs.map((x) => {
+        return h('section', h('div.sec-head', h('h2', t), h('small', `${fs.filter((x) => seen.has(x.id)).length} / ${fs.length} 찾음`)), h('div.trait-grid', fs.filter((x) => !x.story || seen.has(x.id)).map((x) => {
           const n = seen.get(x.id) || 0;
-          const secret = x.story && !n;
-          return h(`button.trait.panel${n ? '.seen' : ''}`, { type: 'button', onclick: () => { if (secret) { app.sound.deny(); return; } app.sound.tap(); if (x.story) this.openPrime(x.members[0]); else this.openTrait(x); } },
-            h('div.tr-t', h('strong', secret ? '아직 만나지 못한 이야기' : x.name), h('b', `+${x.w}`)), h('p', secret ? '이 이야기를 가진 소수를 뽑으면 열려요.' : x.desc),
+          return h(`button.trait.panel${n ? '.seen' : ''}`, { type: 'button', onclick: () => { app.sound.tap(); if (x.story) this.openPrime(x.members[0]); else this.openTrait(x); } },
+            h('div.tr-t', h('strong', x.name), h('b', `+${x.w}`)), h('p', x.desc),
             h('div.tr-b', h('div.bar', h('i', { style: { transform: `scaleX(${n / x.n})` } })), h('small', `${ko(n)} / ${ko(x.n)}`)));
-        })));
+        }), hidden(fs, seen)));
       }));
     };
     return { el: h('section.screen.s-traits', wrap, h('aside.panel.how-side', h('div.scroll', h('h3', '희소성 값이 정해지는 방법'), howView(app)))), update: (why) => { if (why === 'enter' || why === 'replace') paint(); } };
