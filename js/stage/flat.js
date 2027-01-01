@@ -30,7 +30,7 @@ export class FlatStage {
     for (const q of this.tiles) {
       const gone = q.prime ? 0 : clamp((v.sieve - q.at) / 0.55);
       if (gone >= 1) continue;
-      let a = v.floorA * (1 - smooth(4.2, 4.9, Math.hypot(q.x, q.z))) * (1 - gone);
+      let a = v.floorA ** 1.6 * (1 - smooth(4.2, 4.9, Math.hypot(q.x, q.z))) * (1 - gone);
       let [cx, cy, cz, s, k] = [q.x, FLOOR, q.z, 0.19, 0];
       const hit = v.sieve > 0 ? Math.exp(-(((v.sieve - q.at) * 5) ** 2)) : 0;
       if (q.prime) {
@@ -50,7 +50,7 @@ export class FlatStage {
       x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill();
       const w = P[2][0] - P[3][0];
       if (w > 13 * dpr && k < 0.4) {
-        x.fillStyle = q.prime ? '#1f63e0' : '#8fb0d6';
+        x.fillStyle = q.prime ? '#1f63e0' : '#a5c1e0';
         x.font = `600 ${(w * 0.36).toFixed(1)}px "PG Num", sans-serif`;
         x.fillText(q.n, (P[0][0] + P[1][0] + P[2][0] + P[3][0]) / 4, (P[0][1] + P[2][1]) / 2);
       }

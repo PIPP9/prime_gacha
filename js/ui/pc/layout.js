@@ -18,8 +18,8 @@ export class PcLayout {
       codex: side, traits: { ...side, yaw: 0.9 }, log: { ...side, yaw: 1.3 }, reward: { ...side, yaw: 1.7 },
       sieve: { pitch: 0.60, dist: 8.3, height: 0.1, fx: 0, fy: 0.04, y: 0.7, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.36, dist: 7.2, fy: 0.06, y: 0.15 },
-      reveal: { yaw: 0, pitch: 0.24, dist: 7.6, height: 0, fx: -0.36, fy: 0.42, scale: 0.66, y: 0, ring: 1, floorA: 0.6 },
-      summary: { yaw: 0, pitch: 0.42, dist: 9, height: 0, fx: 0, fy: 0.72, scale: 0.42, y: 0, ring: 0.6, floorA: 0.6 },
+      reveal: { yaw: 0, pitch: 0.24, dist: 7.6, height: 0, fx: -0.36, fy: 0.42, scale: 0.66, y: 0, ring: 1, floorA: 0.36 },
+      summary: { yaw: 0, pitch: 0.42, dist: 9, height: 0, fx: 0, fy: 0.72, scale: 0.42, y: 0, ring: 0.6, floorA: 0.36 },
     };
   }
 

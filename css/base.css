@@ -102,7 +102,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .pity .bar { grid-column: 1 / -1; }
 
 /* 숫자 */
-.num { font-family: var(--num); font-weight: 700; line-height: 1; letter-spacing: -.015em; display: block; }
+.num { font-family: var(--num); font-weight: 700; line-height: 1; letter-spacing: -.015em; display: block; width: fit-content; max-width: 100%; }
 .num.long { line-height: 1.16; letter-spacing: 0; word-break: break-all; font-weight: 600; }
 
 /* 특징 */
@@ -169,7 +169,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .cal-g .today { box-shadow: inset 0 0 0 2px var(--ink); }
 
 /* 성좌 이상의 봉인 */
-.seal { position: absolute; z-index: 29; width: 0; height: 0; overflow: visible; pointer-events: none; }
+.seal { position: absolute; z-index: 29; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 
 /* 소수 카드 */
 .cardview { display: grid; gap: 14px; justify-items: center; }

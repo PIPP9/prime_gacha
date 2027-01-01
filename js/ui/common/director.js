@@ -142,7 +142,7 @@ export class Director {
       to(v, { charge: 0.28 + g * 0.05 }, 320, ease.out);
       await wait(330);
     }
-    if (best >= 4) await this.#seal(best);
+    if (best >= 4) { play(hud.firstElementChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }); await this.#seal(best); }
     // 터지기 직전의 짧은 정적
     play(hud, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
     to(v, { scale: 0.42, charge: 1, rays: 1, star: best >= 3 ? 1 : 0.4, ca: 0.8 }, 300, ease.in);

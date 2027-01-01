@@ -28,7 +28,7 @@
 .stage-hint { color: var(--ink2); font-size: 13.5px; padding-left: 4px; }
 .stage-hint b { font: 700 17px var(--num); color: var(--ink); }
 .draw-bottom { display: grid; gap: 14px; }
-.pities { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 11px 15px 13px; background: rgba(246, 251, 255, .72); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.pities { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 11px 15px 13px; background: rgba(246, 251, 255, .9); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .pities .pity { grid-template-columns: 1fr; }
 .draws { display: grid; grid-template-columns: 1fr 1.35fr; gap: 9px; }
 .btn.draw { --c: 15px; min-height: 76px; flex-direction: column; gap: 5px; padding: 8px 10px; }
@@ -72,7 +72,7 @@
 .reveal::before { content: ""; height: clamp(120px, 25dvh, 250px); }
 .rv-main { display: grid; gap: 14px; }
 .rv-grade em { margin-left: auto; }
-.rv-info { display: flex; flex-direction: column; min-height: 0; margin: 0 -8px; padding: 14px 14px 0; background: linear-gradient(180deg, rgba(246, 251, 255, .84), rgba(246, 251, 255, .6)); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
+.rv-info { display: flex; flex-direction: column; min-height: 0; margin: 0 -8px; padding: 14px 14px 0; background: linear-gradient(180deg, rgba(250, 253, 255, .93), rgba(244, 250, 255, .8)); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
 .rv-info .feats { flex: 1; margin: 0 -14px; padding: 2px 14px 14px; }
 .rv-foot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 9px; }
 .rv-foot .btn:only-child { grid-column: 1 / -1; }

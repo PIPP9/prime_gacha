@@ -18,8 +18,8 @@ export class MobileLayout {
       codex: flat, traits: { ...flat, yaw: 0.4 }, log: { ...flat, yaw: 0.8 }, reward: { ...flat, yaw: 1.2 },
       sieve: { pitch: 0.70, dist: 9.6, height: 0.1, fx: 0, fy: 0.02, y: 0.75, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.42, dist: 8.2, fy: 0.08, y: 0.2 },
-      reveal: { yaw: 0, pitch: 0.22, dist: 8.8, height: 0, fx: 0, fy: 0.46, scale: 0.62, y: 0, ring: 0.9, floorA: 0.55 },
-      summary: { yaw: 0, pitch: 0.5, dist: 10, height: 0, fx: 0, fy: 0.7, scale: 0.4, y: 0, ring: 0.5, floorA: 0.5 },
+      reveal: { yaw: 0, pitch: 0.22, dist: 8.8, height: 0, fx: 0, fy: 0.46, scale: 0.62, y: 0, ring: 0.9, floorA: 0.3 },
+      summary: { yaw: 0, pitch: 0.5, dist: 10, height: 0, fx: 0, fy: 0.7, scale: 0.4, y: 0, ring: 0.5, floorA: 0.3 },
     };
     this.width = () => innerWidth - 44;
   }
