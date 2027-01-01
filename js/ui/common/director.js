@@ -21,10 +21,10 @@ export class Director {
     if (this.busy) return;
     if (!app.store.can(n)) { app.sound.deny(); app.layout.shortage(n); return; }
     this.busy = true;
-    const result = app.store.draw(n);
-    app.sound.start();
     let again = 0;
     try {
+      const result = app.store.draw(n);
+      app.sound.start();
       app.layout.cinema(true);
       await this.#sieve(result.best);
       again = n === 1 ? await this.#single(result.items[0]) : await this.#multi(result);

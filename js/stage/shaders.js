@@ -290,6 +290,7 @@ void main(){
   c+=mix(vec3(1.),uTint,.35)*w*.35;
   c=mix(c,vec3(1.)+uTint*.10,clamp(uFlash*(1.15-r*.35),0.,1.));
   vec3 x=max(c-.82,0.); c=min(c,.82)+x/(1.+x*2.6);           // 밝은 곳만 부드럽게 눌러 하얗게 날아가지 않게
+  c=c*vec3(.955,1.,1.05)+vec3(0.,.006,.012);                 // 전체 색을 살짝 차갑게
   c*=1.-dot(q,q)*.10;
   c+=(hash(vUv*917.+fract(uTime))-.5)/255.*1.6;
   o=vec4(c,1.);
