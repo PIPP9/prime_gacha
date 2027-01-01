@@ -89,14 +89,14 @@ export class MobileLayout {
   }
 
   #trait(f, seen) {
-    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.#openTrait(f); } },
+    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.#openTrait(f, seen); } },
       h('div.tr-t', h('strong', f.name), h('b', `+${f.w}`)),
       h('p', f.desc),
       h('div.tr-b', h('div.bar', h('i', { style: { transform: `scaleX(${seen / f.n})` } })), h('small', `${ko(seen)} / ${ko(f.n)}`)));
   }
 
-  #openTrait(f) {
-    if (f.story) { this.openPrime(f.members[0]); return; }
+  #openTrait(f, seen) {
+    if (f.story) { if (seen) this.openPrime(f.members[0]); else this.app.sound.deny(); return; }
     const go = () => { this.closeSheet(); Object.assign(this.filter, { feature: f.id, query: '', own: false, grades: new Set() }); this.app.go('codex'); };
     this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이고, 지금까지 ${ko(seen)}개를 만났어요.`), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 모아 보기')));
   }
