@@ -12,7 +12,7 @@ const TABS = [['draw', '뽑기', '1'], ['codex', '도감', '2'], ['traits', '특
 export class PcLayout {
   constructor(app) {
     this.app = app;
-    const side = { yaw: 0.5, pitch: 0.95, dist: 11, height: 0, fx: 0.5, fy: 0.35, scale: 0.55, y: 0, ring: 0.5, floorA: 0.75 };
+    const side = { yaw: 0.5, pitch: 0.95, dist: 11, height: 0, fx: 0, fy: 0.1, scale: 0, y: 0, ring: 0, floorA: 0.42 };
     this.poses = {
       draw: { yaw: 0, pitch: 0.33, dist: 7.1, height: 0, fx: -0.06, fy: 0.16, scale: 1, y: 0, ring: 1, floorA: 1 },
       codex: side, traits: { ...side, yaw: 0.9 }, log: { ...side, yaw: 1.3 }, reward: { ...side, yaw: 1.7 },

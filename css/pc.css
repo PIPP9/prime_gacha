@@ -69,7 +69,7 @@ body { font-size: 15px; }
 .recent small { font: 600 13px var(--num); color: var(--ink2); min-width: 32px; text-align: right; }
 .draw-side .pill { align-self: flex-end; }
 
-.s-codex { display: grid; grid-template-columns: 232px minmax(0, 1fr) 344px; gap: 18px; }
+.s-codex { display: grid; grid-template-columns: 232px minmax(0, 1fr) 344px; grid-template-rows: minmax(0, 1fr); gap: 18px; }
 .col-filter { --c: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; }
 .col-filter h3 { margin-top: 8px; font-size: 13.5px; color: var(--ink2); }
 .col-filter .search, .col-filter select { background: rgba(255, 255, 255, .78); flex: none; }
@@ -90,8 +90,8 @@ body { font-size: 15px; }
 .detail { --c: 18px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .detail > .scroll { flex: 1; padding: 22px 20px; }
 
-.s-traits { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; padding-right: 34px; }
-.trait-wrap { padding-right: 10px; display: grid; gap: 30px; align-content: start; }
+.s-traits { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: minmax(0, 1fr); gap: 20px; padding-bottom: 0; }
+.trait-wrap { padding: 4px 10px 40px 0; display: grid; gap: 30px; align-content: start; }
 .trait-wrap .sec-head { padding-bottom: 12px; }
 .trait-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
 .trait-grid .trait { display: grid; grid-template-rows: auto 1fr auto; }

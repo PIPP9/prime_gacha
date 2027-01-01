@@ -51,7 +51,7 @@ export class Director {
     const hud = h('div.cine', { onclick: () => { if (clock.rate < 3) clock.rate = 3; } },
       h('div.cine-hud', h('small', '남은 수'), count, label, h('div.ticks', ticks)), skip);
     app.root.append(hud);
-    play(hud, [{ opacity: 0 }, { opacity: 1 }], 400);
+    play(hud, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 380 });
 
     Object.assign(v, { burst: 0, sieve: 0, lift: 0, conv: 0, charge: 0, iri: 0 });
     if (clock.reduced) {
@@ -176,6 +176,7 @@ export class Director {
     const el = this.view;
     this.view = null;
     app.layout.cinema(false);
+    app.layout.update('enter');
     if (el) play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished.then(() => el.remove());
     to(v, { tint: PALE, tintAmt: 0, iri: 0 }, 900);
     await to(v, { ...app.layout.poses[app.tab], rays: 0, star: 0, dim: 0, charge: 0, hot: 0, ca: 0, gather: 0, ringSpin: 1, spin: 0.22 }, 800);

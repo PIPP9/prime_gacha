@@ -126,7 +126,7 @@ export const FEATURES = [
   { id: 'len5', cat: 'form', name: '다섯 자리 소수', desc: '10,000과 99,999 사이에 있는 소수예요. 가장 흔한 무리예요.', test: (x) => x.s.length === 5 },
   { id: 'giant', cat: 'form', name: '거대 소수', desc: '10만을 넘는 소수 중 이야기가 있어 초대된 수예요.', test: (x) => x.s.length > 5 },
   { id: 'palin', cat: 'form', name: '거울 소수', desc: '앞에서 읽어도 뒤에서 읽어도 같은 수예요.', test: (x) => x.s.length > 1 && x.s === rev(x.s) },
-  { id: 'emirp', cat: 'form', name: '거꾸로 소수', desc: '거꾸로 읽으면 다른 소수가 돼요. 에머프(emirp)라고 불러요.', test: (x) => x.s !== rev(x.s) && isPrime(BigInt(rev(x.s))) },
+  { id: 'emirp', cat: 'form', name: '거꾸로 소수', desc: '거꾸로 읽으면 다른 소수가 돼요. 영어로는 prime을 뒤집어 emirp라고 불러요.', test: (x) => x.s !== rev(x.s) && isPrime(BigInt(rev(x.s))) },
   { id: 'repunit', cat: 'form', name: '1로만 된 소수', desc: '모든 자리가 1인 소수예요. 레퓨닛 소수라고 해요.', test: (x) => x.s.length > 1 && /^1+$/.test(x.s) },
   { id: 'strobo', cat: 'form', name: '뒤집어도 그대로', desc: '180도 돌려서 봐도 같은 수로 읽혀요.', test: (x) => [...rev(x.s)].map((c) => ROT[c] ?? '?').join('') === x.s },
   { id: 'pdigits', cat: 'form', name: '자리마다 소수', desc: '모든 자리가 2, 3, 5, 7로만 이루어져 있어요.', test: (x) => /^[2357]+$/.test(x.s) },

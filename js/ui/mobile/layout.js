@@ -12,7 +12,7 @@ const TABS = [['draw', '뽑기'], ['codex', '도감'], ['traits', '특징'], ['l
 export class MobileLayout {
   constructor(app) {
     this.app = app;
-    const flat = { yaw: 0, pitch: 1.02, dist: 10.5, height: 0, fx: 0, fy: 0.45, scale: 0.6, y: 0, ring: 0.5, floorA: 0.8 };
+    const flat = { yaw: 0, pitch: 1.02, dist: 10.5, height: 0, fx: 0, fy: 0.2, scale: 0, y: 0, ring: 0, floorA: 0.42 };
     this.poses = {
       draw: { yaw: 0, pitch: 0.36, dist: 7.9, height: 0, fx: 0, fy: 0.13, scale: 1, y: 0, ring: 1, floorA: 1 },
       codex: flat, traits: { ...flat, yaw: 0.4 }, log: { ...flat, yaw: 0.8 }, reward: { ...flat, yaw: 1.2 },
