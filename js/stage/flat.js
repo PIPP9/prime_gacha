@@ -22,6 +22,8 @@ export class FlatStage {
     });
   }
 
+  get info() { return { name: '간단한 무대', w: this.canvas.width, h: this.canvas.height, gpu: '', note: this.why || '' }; }
+
   /** 울람 나선 숫자판과 체 거르기. Stage의 셰이더와 같은 식을 씁니다. */
   #floor(pj, VP) {
     const { x, v, d: dpr, canvas: { width: W, height: H } } = this;

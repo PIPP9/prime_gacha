@@ -7,6 +7,7 @@ import { Cloud } from './storage/cloud.js';
 import { Keeper } from './storage/keeper.js';
 import { Stage } from './stage/stage.js';
 import { FlatStage } from './stage/flat.js';
+import { lerp } from './stage/math.js';
 import { h, ko, date } from './ui/common/dom.js';
 import { clock, tick, play } from './ui/common/anim.js';
 import { Sound } from './ui/common/sound.js';
@@ -15,6 +16,7 @@ import { Director } from './ui/common/director.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
 const TABS = ['draw', 'codex', 'traits', 'log', 'reward'];
+const FONT = { font: '"PG Num", sans-serif' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** 손가락으로 쓰는 좁은 기기면 모바일, 나머지는 PC */
@@ -73,18 +75,10 @@ class App {
   }
 
   #stage() {
-    let canvas = document.getElementById('stage');
-    try {
-      this.stage = new Stage(canvas, { font: '"PG Num", sans-serif' });
-      canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-      canvas.addEventListener('webglcontextrestored', () => location.reload());
-    } catch (e) {
-      console.warn('간단한 무대로 바꿉니다:', e.message);
-      const c = canvas.cloneNode();
-      canvas.replaceWith(c);
-      canvas = c;
-      this.stage = new FlatStage(canvas);
-      document.documentElement.dataset.flat = '';
+    const canvas = document.getElementById('stage');
+    if (new URLSearchParams(location.search).get('stage') === 'flat') this.#flat('주소에서 고름');
+    else {
+      try { this.stage = new Stage(canvas, FONT); this.stage.check(); this.#guard(canvas); } catch (e) { this.#flat(e.message); }
     }
     this.quality();
     if (document.documentElement.dataset.layout === 'mobile') {
@@ -93,10 +87,44 @@ class App {
     }
   }
 
+  /** 입체 무대를 쓸 수 없으면 2D 무대로 바꿉니다. 진행하던 연출의 값은 그대로 이어받습니다. */
+  #flat(why) {
+    console.warn('간단한 무대로 바꿉니다:', why);
+    const old = this.stage;
+    const was = document.getElementById('stage');
+    const c = was.cloneNode();       // 한 번 WebGL로 쓴 캔버스에는 2D로 그릴 수 없습니다.
+    was.replaceWith(c);
+    this.stage = this.#carry(new FlatStage(c), old);
+    this.stage.why = why;
+    this.lost = false;
+    document.documentElement.dataset.flat = '';
+  }
+  #carry(next, old) { if (old) for (const k of ['v', 'time', 'angle', 'pointer', 'look', 'focus']) next[k] = old[k]; return next; }
+
+  /** 휴대폰은 다른 앱을 쓰는 사이 그래픽 장치를 거둬 가기도 합니다. 돌아오면 무대를 다시 짓습니다. */
+  #guard(canvas) {
+    let count = 0;
+    const mine = () => this.stage.canvas === canvas;
+    const giveUp = (why) => { if (this.lost && mine() && !document.hidden) { this.#flat(why); this.quality(); } };
+    const later = () => { if (this.lost) setTimeout(giveUp, 4000, '그래픽 장치가 돌아오지 않아요'); };
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (!mine()) return;
+      this.lost = true;
+      if (++count > 3) giveUp('그래픽 장치가 자꾸 끊겨요'); else later();
+    });
+    document.addEventListener('visibilitychange', later);
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (!this.lost || !mine()) return;
+      try { this.stage = this.#carry(new Stage(canvas, FONT), this.stage); this.lost = false; } catch (e) { this.#flat(e.message); }
+      this.quality();
+    });
+  }
+
   quality() {
     const q = this.prefs.quality;
     this.cap = q === 'high' ? 2.5 : q === 'low' ? 1 : 1.75;
-    if (this.stage.samples !== undefined) { this.stage.samples = q === 'low' ? 0 : 4; this.stage.mirror = q !== 'low'; this.stage.scale = 1; this.stage.main?.free(); this.stage.main = null; }
+    if (this.stage.samples !== undefined) { this.stage.samples = q === 'low' ? 0 : 4; this.stage.mirror = q !== 'low'; this.stage.scale = 1; this.stage.free(); }
     this.resize();
   }
   resize() { this.stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, this.cap)); }
@@ -117,7 +145,8 @@ class App {
     this.last = t;
     this.acc = (this.acc || 0) + ms;
     if (this.lost || (idle && this.odd)) return;
-    this.stage.render((this.acc / 1000) * Math.min(3, clock.rate));
+    try { this.stage.render((this.acc / 1000) * Math.min(3, clock.rate)); } catch (e) { if (this.stage instanceof FlatStage) throw e; this.#flat(e.message); this.quality(); }
+    this.fps = lerp(this.fps || 60, 1000 / Math.max(1, this.acc), 0.05);
     this.acc = 0;
     // 기울기나 마우스를 따라 공개된 수의 표면에서 빛의 경계가 움직입니다.
     const view = this.director.view;

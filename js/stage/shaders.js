@@ -1,7 +1,14 @@
 // 무대의 셰이더. 밝은 스튜디오 조명 아래 놓인 유리 결정과 숫자판을 그립니다.
+//
+// 휴대폰 GPU에서 지켜야 할 것: 규격이 정하지 않은 계산은 기기마다 다르게 나와, 한 점의 NaN이
+// 화면 전체로 번질 수 있습니다. 그래서 pow에는 음수를 넣지 않고(제곱은 sq), atan(0, 0)과
+// 거꾸로 된 smoothstep을 쓰지 않습니다. sampler2D는 따로 적지 않으면 lowp라서 highp로 정합니다.
 const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;
+float sq(float x){return x*x;}
+float fres(float ndv,float p){return pow(clamp(1.-ndv,0.,1.),p);}
 `;
 
 // 반사와 굴절에 비치는 가상의 스튜디오: 밝은 하늘, 비스듬한 조명 판, 윤곽을 잡아 주는 짙은 띠
@@ -11,7 +18,7 @@ float band(float x,float c,float w,float s){return smoothstep(c-w-s,c-w,x)-smoot
 vec3 env(vec3 d){
   float h=d.y*.5+.5;
   vec3 c=mix(vec3(.50,.67,.92),vec3(.95,.985,1.),smoothstep(.15,.85,h));
-  float a=atan(d.x,d.z)+d.y*.55;
+  float a=atan(d.x,d.z+(abs(d.z)<1e-5?1e-5:0.))+d.y*.55;
   float key=band(sin(a*1.+.6),.72,.16,.03)*smoothstep(-.35,.5,d.y);
   float rim=band(sin(a*2.+2.4),.80,.07,.02);
   float deep=band(sin(a*1.5-1.1),.55,.20,.05)+band(d.y,-.42,.16,.05);
@@ -69,7 +76,7 @@ mat3 rot(vec3 a,float t){float c=cos(t),s=sin(t),k=1.-c;return mat3(c+a.x*a.x*k,
 void main(){
   float prime=iB.z,rnd=iA.w;
   float gone=clamp((uSieve-iA.z)/.55,0.,1.);
-  float sweep=exp(-pow((uSieve-iA.z)*5.,2.))*step(.001,uSieve);
+  float sweep=exp(-sq(clamp((uSieve-iA.z)*5.,-9.,9.)))*step(.001,uSieve);
   vec3 s=vec3(.385,.07,.385);
   vec3 c=vec3(iA.x,uFloor,iA.y);
   c.y+=sin(uTime*.7+iB.w*.55+rnd*1.2)*.018*(1.-min(uSieve,1.));
@@ -101,7 +108,7 @@ uniform sampler2D uAtlas; uniform vec3 uEye,uFog; uniform float uCells,uConv,uLi
 void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vW);
   float ndv=max(dot(N,V),0.);
-  float F=.05+.95*pow(1.-ndv,4.);
+  float F=.05+.95*fres(ndv,4.);
   vec3 base=mix(vec3(.66,.81,.975),vec3(.90,.96,1.02),.5+.5*N.y);
   vec2 e=min(vL,1.-vL); float ed=min(e.x,e.y);
   float w=fwidth(ed)*1.2;
@@ -120,7 +127,7 @@ void main(){
   vec2 q=vW.xz-uCore.xz; float r=length(q);
   float sh=exp(-r*r*1.5)*uShadow;
   col*=mix(vec3(1.),vec3(.52,.66,.90),sh*.62);
-  float an=atan(q.y,q.x); float ca=pow(.5+.5*sin(an*7.+uTime*.35+sin(r*5.-uTime*.6)),5.)*smoothstep(.25,.9,r)*exp(-r*.95);
+  float an=r<1e-4?0.:atan(q.y,q.x); float ca=pow(clamp(.5+.5*sin(an*7.+uTime*.35+sin(r*5.-uTime*.6)),0.,1.),5.)*smoothstep(.25,.9,r)*exp(-r*.95);
   vec3 disp=.5+.5*cos(6.283*(r*.55+vec3(.0,.13,.28))+uTime*.2);
   col+=mix(disp*vec3(.55,.8,1.),uTint,.35)*ca*.62*uShadow;
   col=mix(col,env(reflect(-V,N)),F*.62*vTop);
@@ -153,7 +160,7 @@ void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vW);
   if(dot(N,V)<0.)N=-N;
   float ndv=clamp(dot(N,V),0.,1.);
-  float F=.05+.95*pow(1.-ndv,4.);
+  float F=.05+.95*fres(ndv,4.);
   vec3 b=vB/max(fwidth(vB),vec3(1e-5));
   float edge=1.-smoothstep(.35,1.35,min(b.x,min(b.y,b.z)));
   float halo=1.-smoothstep(0.,.10,min(vB.x,min(vB.y,vB.z)));
@@ -166,19 +173,18 @@ void main(){
     return;
   }
   vec2 suv=vC.xy/vC.w*.5+.5;
-  vec3 col;
+  vec3 col=vec3(0.);
+  vec3 bn=normalize(vec3(sin(vR*41.+1.),cos(vR*29.)*.8,sin(vR*67.+2.)));
+  vec3 bm=normalize(bn.zxy+N*.6);
   for(int i=0;i<3;i++){
+    vec3 m=vec3(i==0?1.:0.,i==1?1.:0.,i==2?1.:0.);
     float eta=1./(1.38+.055*float(i));
     vec3 T=refract(-V,N,eta);
     vec2 off=(mat3(uV)*T).xy*.20;
-    vec3 bn=normalize(vec3(sin(vR*41.+1.),cos(vR*29.)*.8,sin(vR*67.+2.)));
-    vec3 T2=reflect(T,bn);
-    float sc=texture(uScene,clamp(suv+off,.002,.998))[i];
-    float in1=env(T2)[i];
-    float in2=env(reflect(T,normalize(bn.zxy+N*.6)))[i];
-    col[i]=mix(sc,in1*.62+in2*.38,.58+.22*sin(vR*50.));
+    vec3 sc=textureLod(uScene,clamp(suv+off,.002,.998),0.).rgb;
+    col+=m*mix(sc,env(reflect(T,bn))*.62+env(reflect(T,bm))*.38,.58+.22*sin(vR*50.));
   }
-  float th=pow(1.-ndv,1.4);
+  float th=fres(ndv,1.4);
   // 면마다 다른 깊이로 색을 머금어, 밝은 배경에서도 윤곽이 또렷합니다.
   float face=.5+.5*sin(vR*37.+uTime*.25);
   col=min(col,vec3(1.15));
@@ -202,7 +208,7 @@ export const RING_FS = `${HEAD}
 in vec2 vS; out vec4 o; uniform vec3 uCol; uniform float uA,uPhase,uSeg,uHot;
 void main(){
   float q=fract(vS.x*uSeg); float dash=mix(.45,1.,smoothstep(.08,.085,q)*(1.-smoothstep(.915,.92,q)));
-  float head=pow(1.-fract(vS.x-uPhase),9.);
+  float head=pow(clamp(1.-fract(vS.x-uPhase),0.,1.),9.);
   o=vec4(mix(uCol,vec3(1.),head*.8)*(1.+uHot*1.6+head*1.8),uA*dash*(.35+.65*head+.5*uHot));
 }`;
 
@@ -233,7 +239,7 @@ export const SHARD_FS = `${HEAD}${ENV}
 in vec3 vW,vN; in float vA,vR; out vec4 o; uniform vec3 uEye; uniform float uHot,uIri,uTime;
 void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vW); if(dot(N,V)<0.)N=-N;
-  float ndv=max(dot(N,V),0.),F=.08+.92*pow(1.-ndv,3.);
+  float ndv=max(dot(N,V),0.),F=.08+.92*fres(ndv,3.);
   vec3 iri=.5+.5*cos(6.283*(vec3(.0,.16,.33)+ndv+vR));
   vec3 t=mix(uTint,iri+.1,uIri*.6);
   vec3 c=mix(t*1.05+.28,env(reflect(-V,N)),.35+.5*F)+t*uHot*1.3;
@@ -247,21 +253,21 @@ void main(){vec2 p=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);vP=p;gl_Positi
 export const RAY_FS = `${HEAD}
 in vec2 vP; out vec4 o; uniform vec3 uTint; uniform float uA,uN,uTime,uIri,uStar;
 void main(){
-  float r=length(vP),a=atan(vP.y,vP.x);
-  float s=pow(.5+.5*cos(a*uN+uTime*.25),26.)+.6*pow(.5+.5*cos(a*uN*2.-uTime*.18+1.),60.);
-  float ray=s*exp(-r*2.7)*smoothstep(1.,.55,r);
+  float r=length(vP),a=r<1e-4?0.:atan(vP.y,vP.x);
+  float s=pow(clamp(.5+.5*cos(a*uN+uTime*.25),0.,1.),26.)+.6*pow(clamp(.5+.5*cos(a*uN*2.-uTime*.18+1.),0.,1.),60.);
+  float ray=s*exp(-r*2.7)*(1.-smoothstep(.55,1.,r));
   float core=exp(-r*r*20.)*.55+exp(-r*6.)*.35;
-  float st=(exp(-abs(vP.y)*90.)*exp(-abs(vP.x)*2.6)+exp(-abs(vP.x)*120.)*exp(-abs(vP.y)*5.))*uStar*smoothstep(1.,.7,r);
+  float st=(exp(-abs(vP.y)*90.)*exp(-abs(vP.x)*2.6)+exp(-abs(vP.x)*120.)*exp(-abs(vP.y)*5.))*uStar*(1.-smoothstep(.7,1.,r));
   vec3 iri=.5+.5*cos(6.283*(vec3(.0,.14,.30)+r*1.3+a*.16));
   vec3 t=mix(uTint,iri*vec3(.8,.95,1.2),uIri*.7);
   o=vec4((t*1.25+.35)*(ray+core)+vec3(1.,1.05,1.15)*st,1.)*uA;
 }`;
 
 export const BRIGHT_FS = `${HEAD}
-in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform vec2 uPx;
+in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform vec2 uPx; uniform float uCut;
 void main(){
   vec3 c=vec3(0.);
-  for(int i=0;i<4;i++){vec2 d=vec2(float(i&1)-.5,float(i>>1)-.5)*2.*uPx;vec3 s=min(texture(uT,vUv+d).rgb,vec3(6.));c+=max(s-vec3(1.02),0.)*.9;}
+  for(int i=0;i<4;i++){vec2 d=vec2(float(i&1)-.5,float(i>>1)-.5)*2.*uPx;vec3 s=texture(uT,vUv+d).rgb;if(any(isnan(s)))s=vec3(0.);c+=max(clamp(s,0.,6.)-uCut,0.)*.9;}
   o=vec4(c*.25,1.);
 }`;
 export const DOWN_FS = `${HEAD}
@@ -282,7 +288,7 @@ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract
 void main(){
   vec2 uv=vUv; vec2 d=(uv-(uC*.5+.5))*vec2(uAspect,1.); float r=length(d); vec2 dir=d/max(r,1e-4);
   // 터지는 순간 퍼지는 굴절 고리
-  float R=uShock*1.5; float w=exp(-pow((r-R)*9.,2.))*(1.-uShock)*step(.001,uShock);
+  float R=uShock*1.5; float w=exp(-sq(clamp((r-R)*9.,-9.,9.)))*(1.-uShock)*step(.001,uShock);
   uv-=dir*w*.055/vec2(uAspect,1.);
   vec2 q=vUv-.5; vec2 ca=q*dot(q,q)*(uCA*.055+.004)+dir*w*.010;
   vec3 c=vec3(texture(uScene,uv+ca).r,texture(uScene,uv).g,texture(uScene,uv-ca).b);

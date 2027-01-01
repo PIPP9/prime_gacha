@@ -262,7 +262,15 @@ export function settingsView(app) {
   const code = h('textarea', { id: 'save-code', rows: 3, placeholder: '다른 기기에서 복사한 저장 코드를 붙여 넣으세요', spellcheck: 'false' });
   const msg = h('p.set-msg', { role: 'status' });
   let arm = false;
+  // 화면이 이상할 때 이 줄만 보내 주면 어떤 무대가 어떻게 도는지 알 수 있습니다.
+  const stat = h('small');
+  const look = () => {
+    const { name, w, h: tall, gpu, note } = app.stage.info;
+    stat.textContent = [name, w && `${w}×${tall}`, `초당 ${Math.round(app.fps || 0)}장`, gpu, note].filter(Boolean).join(' · ');
+  };
+  const beat = setInterval(() => { if (el.isConnected) look(); else if (stat.textContent) clearInterval(beat); }, 1000);
   el.update = () => {
+    look();
     const { cloud } = app;
     const u = cloud.user;
     const account = cloud.state === 'off'
@@ -277,6 +285,7 @@ export function settingsView(app) {
       seg('화질', 'quality', [['auto', '자동'], ['high', '높음'], ['low', '가볍게']]),
       seg('움직임', 'motion', [['auto', '기기 설정'], ['full', '모두'], ['less', '줄이기']]),
       seg('화면 배치', 'layout', [['auto', '자동'], ['mobile', '모바일'], ['pc', 'PC']]),
+      h('div.set-row.stat', h('span', h('strong', '무대 상태'), stat)),
       h('h3', '저장 옮기기'),
       h('p.set-note', '저장 코드를 복사해 두면 다른 기기나 브라우저로 옮길 수 있어요.'),
       code,

@@ -19,7 +19,7 @@ export const initial = () => ({
 
 export class Stage {
   constructor(canvas, { font = 'sans-serif', makeCanvas } = {}) {
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', desynchronized: true });
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2를 쓸 수 없습니다.');
     this.canvas = canvas;
     this.gl = gl;
@@ -33,8 +33,47 @@ export class Stage {
     this.samples = 4;
     this.mirror = true;
     this.slow = 0;
-    this.fast = 0;
+    this.warm = 0;
     this.#build(font, makeCanvas);
+  }
+
+  /** 작은 화면에 한 장을 그려 보고, 제대로 나오는지 확인합니다. 아니면 오류를 던져 간단한 무대로 바꾸게 합니다. */
+  check() {
+    const { gl } = this;
+    if (gl.isContextLost()) throw new Error('그래픽 장치가 쉬고 있어요');
+    const keep = [this.v, this.time];
+    const [w, h] = [90, 160];
+    const read = (v) => {
+      this.v = { ...initial(), ...v };
+      this.resize(w, h, 1);
+      this.render(0.016);
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let dark = 0, lo = 255, hi = 0;
+      for (let i = 0; i < px.length; i += 4) { const s = (px[i] + px[i + 1] + px[i + 2]) / 3; if (s < 24) dark++; lo = Math.min(lo, s); hi = Math.max(hi, s); }
+      if (dark > w * h * 0.05) throw new Error('화면이 검게 나와요');
+      if (hi - lo < 12) throw new Error('화면이 비어 있어요');
+    };
+    try {
+      while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* 준비하는 동안 쌓인 것을 비웁니다. */ }
+      read({});
+      read({ sieve: 1.2, shock: 0.4, rays: 0.5, star: 0.5, charge: 0.3, burst: 0.3, iri: 1, sides: 13, dim: 0.3 });
+      const e = gl.getError();      // 그림이 제대로 나왔다면 오류 번호는 기록만 해 둡니다.
+      this.err = e === gl.NO_ERROR ? '' : `오류 ${e}`;
+    } finally {
+      [this.v, this.time] = keep;
+      this.free();
+    }
+  }
+
+  free() { this.main?.free(); this.refr?.free(); this.blur?.forEach((b) => b.free()); this.main = this.refr = this.blur = null; }
+
+  /** 지금 어떤 무대가 어떤 크기로 도는지. 설정에 보여 줍니다. */
+  get info() {
+    const { gl } = this;
+    const x = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    return { name: '입체 무대', w: this.main?.w, h: this.main?.h, gpu: gpu.replace(/^ANGLE \((?:[^,]*, )?([^,]*?)(?:,.*)?\)$/, '$1').slice(0, 60), note: [this.err, this.g.hdr ? '' : 'HDR 없음', this.main?.samples ? '' : '계단 줄이기 끔', this.scale < 1 ? `해상도 ${Math.round(this.scale * 100)}%` : ''].filter(Boolean).join(', ') };
   }
 
   #build(font, makeCanvas) {
@@ -72,6 +111,7 @@ export class Stage {
     }
     this.shards = g.mesh(new Float32Array([-0.6, -0.5, 0, 0.9, -0.2, 0, -0.1, 0.75, 0]), [[0, 3]], { data: sh, layout: [[1, 4], [2, 4]] });
     this.#atlas(font, makeCanvas);
+    g.ready();
   }
 
   #atlas(font, makeCanvas) {
@@ -107,20 +147,24 @@ export class Stage {
     if (this.main && w === this.main.w && h === this.main.h) return;
     this.canvas.width = w;
     this.canvas.height = h;
-    this.main?.free();
-    this.blur?.forEach((b) => b.free());
+    this.free();
     this.main = this.g.target(w, h, { samples: this.samples, depth: true });
+    // 결정 너머로 비치는 장면. 휘어 보이므로 절반 크기면 충분하고, 그림을 도중에 끊지 않아 휴대폰에서 빠릅니다.
+    this.refr = this.g.target(Math.max(2, w >> 1), Math.max(2, h >> 1), { depth: true });
     this.blur = [];
-    for (let i = 0, a = w >> 1, b = h >> 1; i < 5 && a > 8 && b > 8; i++, a >>= 1, b >>= 1) this.blur.push(this.g.target(a, b));
+    const fmt = this.g.packed ? this.gl.R11F_G11F_B10F : undefined;
+    for (let i = 0, a = w >> 1, b = h >> 1; i < 5 && a > 8 && b > 8; i++, a >>= 1, b >>= 1) this.blur.push(this.g.target(a, b, { fmt }));
   }
 
   /** 프레임 시간을 보고 해상도를 조절합니다. */
   adapt(ms) {
-    if (ms > 24) { this.slow++; this.fast = 0; } else if (ms < 13) { this.fast++; this.slow = Math.max(0, this.slow - 1); }
+    if (this.warm++ < 60) return;   // 막 열린 뒤에는 셰이더 준비로 잠시 느린 것이 정상입니다.
+    this.slow = ms > 24 ? this.slow + 1 : Math.max(0, this.slow - 0.34);
     if (this.slow > 24) {
       this.slow = 0;
+      this.warm = 30;
       if (this.scale > 0.5) this.scale *= 0.85;
-      else if (this.samples) { this.samples = 0; this.main.free(); this.main = null; } else this.mirror = false;
+      else if (this.samples) { this.samples = 0; this.free(); } else this.mirror = false;
       this.resize(...this.css);
     }
   }
@@ -161,33 +205,36 @@ export class Stage {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    main.bind();
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    this.quad(p.bg, { ...common, uAspect: aspect, uFocus: C, uTintAmt: v.tintAmt });
-    main.resolve();
-    main.bind();
-
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
-    gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
 
     const M = model(core, v.scale * 0.92, this.angle, Math.sin(t * 0.5) * 0.06, Math.cos(t * 0.37) * 0.05);
     const mesh = this.crystals[v.sides] || this.crystals[7];
-    const cu = { ...common, uVP: vp, uM: M, uV: view, uEye: eye, uScene: tex(main.tex, 0), uCharge: v.charge, uCrack: v.crack, uIri: v.iri, uFloor: FLOOR, uAlpha: v.alpha, uBack: 0, uMirror: 0 };
+    const cu = { ...common, uVP: vp, uM: M, uV: view, uEye: eye, uScene: tex(this.refr.tex, 0), uCharge: v.charge, uCrack: v.crack, uIri: v.iri, uFloor: FLOOR, uAlpha: v.alpha, uBack: 0, uMirror: 0 };
     const visible = v.scale > 0.01 && v.alpha > 0.01;
+    const sky = (target) => {
+      target.bind();
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      this.quad(p.bg, { ...common, uAspect: aspect, uFocus: C, uTintAmt: v.tintAmt });
+      gl.enable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+    };
+    const floor = () => {
+      if (v.floorA <= 0.01) return;
+      p.tile.use({ ...common, uVP: vp, uEye: eye, uSieve: v.sieve, uConv: v.conv, uLift: v.lift, uFloor: FLOOR, uCore: core, uAtlas: tex(this.atlas, 1), uCells: CELLS, uAlpha: v.floorA * 0.86, uShadow: visible ? clamp(v.scale) * v.alpha : 0 });
+      this.tiles.draw();
+    };
+    if (visible) { sky(this.refr); floor(); this.refr.finish(); }
+    sky(main);
     if (visible && this.mirror && v.mirror > 0.01 && v.conv < 0.33 && v.floorA > 0.01) {
       p.crystal.use({ ...cu, uMirror: 1, uAlpha: v.alpha * v.mirror * (1 - clamp(v.conv * 3)) });
       mesh.draw();
       gl.clear(gl.DEPTH_BUFFER_BIT);
     }
-    if (v.floorA > 0.01) {
-      p.tile.use({ ...common, uVP: vp, uEye: eye, uSieve: v.sieve, uConv: v.conv, uLift: v.lift, uFloor: FLOOR, uCore: core, uAtlas: tex(this.atlas, 1), uCells: CELLS, uAlpha: v.floorA * 0.86, uShadow: visible ? clamp(v.scale) * v.alpha : 0 });
-      this.tiles.draw();
-    }
+    floor();
     if (visible) {
-      main.resolve();
-      main.bind();
       p.crystal.use(cu);
       mesh.draw();
       gl.disable(gl.DEPTH_TEST);
@@ -220,12 +267,12 @@ export class Stage {
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    main.resolve();
+    main.finish();
 
     // 밝은 곳만 골라 번지게 하는 후처리
     const B = this.blur;
     B[0].bind();
-    this.quad(p.bright, { uT: tex(main.tex, 0), uPx: [1 / main.w, 1 / main.h] });
+    this.quad(p.bright, { uT: tex(main.tex, 0), uPx: [1 / main.w, 1 / main.h], uCut: this.g.hdr ? 1.02 : 0.97 });
     for (let i = 1; i < B.length; i++) { B[i].bind(); this.quad(p.down, { uT: tex(B[i - 1].tex, 0), uPx: [0.5 / B[i - 1].w, 0.5 / B[i - 1].h] }); }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
