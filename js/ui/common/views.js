@@ -176,7 +176,7 @@ export function calendarView(app) {
     });
     return h('section.cal-m', h('h3', `${m + 1}월`), h('div.cal-g', Array.from({ length: lead }, () => h('i')), cells));
   });
-  return h('div.cal', h('p.set-note', `10월 9일은 1009처럼, 날짜를 이어 읽은 수가 소수인 날은 한 해에 ${all}일이에요. 지금까지 ${met}일을 만났어요. 모서리에 점이 있는 날은 기념일이에요.`), h('div.cal-y', months));
+  return h('div.cal', h('p.set-note', `10월 9일을 1009로 읽듯, 월과 일을 이어 읽은 수가 소수인 날은 한 해에 ${all}일이에요. 지금까지 ${met}일을 만났어요. 모서리에 점이 있는 날은 기념일이에요.`), h('div.cal-y', months));
 }
 
 /** 광자 표시: 초마다 갱신됩니다. */
