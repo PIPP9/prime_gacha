@@ -160,7 +160,7 @@ export class Director {
     const { app, v } = this;
     const n = GRADES[g].sides;
     const [fx, fy] = app.stage.focus || [0, 0];
-    const R = Math.min(innerWidth * 0.43, innerHeight * 0.34);
+    const R = Math.min(innerWidth * 0.455, innerHeight * 0.36);
     const at = (r, k) => { const a = (k / n) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * r]; };
     const path = (r, hop, t) => {
       const p = Math.min(n, t * n), m = Math.floor(p), out = [];
@@ -174,7 +174,7 @@ export class Director {
     const spin = svg('g', {}, ...sets.flatMap((s) => s.slice(2)), ...dots);
     const el = svg('svg', { class: 'seal', 'aria-hidden': 'true', style: `left:${((fx + 1) / 2) * 100}%;top:${((1 - fy) / 2) * 100}%` }, spin);
     app.root.append(el);
-    to(v, { dim: 1, charge: 0.75, ringSpin: 1.2, spin: 0.7, rays: 0.3 }, 500, ease.out);
+    to(v, { dim: 1, charge: 0.75, ringSpin: 1.2, spin: 0.7, rays: 0.3, scale: v.scale * 0.86 }, 500, ease.out);
     let lit = -1;
     await tween(n * 92, (_, t) => {
       for (const [r, hop, ...ls] of sets) for (const l of ls) l.setAttribute('points', path(r, hop, t));
