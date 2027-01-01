@@ -25,7 +25,7 @@ GitHub Pages는 파일만 보여 주는 곳이라 로그인 비밀 키를 둘 �
 5. 결과에 **준비가 끝났어요**와 소수 9695, 특징 271이 나오면 된 것입니다. 나오지 않으면 복사가 중간에 끊긴 것이니 처음부터 다시 붙여 넣으세요. 여러 번 실행해도 괜찮습니다.
 
 ### 2. Discord 애플리케이션 만들기
-1. https://discord.com/developers 에서 **New Application**을 누르고 이름을 정합니다. 나중에 봇도 이 애플리케이션에 붙입니다.
+1. https://discord.com/developers/applications 에서 **New Application**을 누르고 이름을 정합니다. 나중에 봇도 이 애플리케이션에 붙입니다.
 2. **OAuth2** 메뉴에서 **Client ID**를 복사하고, **Client Secret**을 새로 만들어 복사합니다.
 3. Supabase의 **Authentication → Sign In / Providers → Discord**를 열면 **Callback URL**이 있습니다. 그 주소를 복사해 Discord의 **OAuth2 → Redirects → Add Redirect**에 넣고 **Save Changes**를 누릅니다.
 
