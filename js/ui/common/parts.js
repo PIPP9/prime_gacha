@@ -87,7 +87,7 @@ export function dossier(app, i, { width = 320, onfeature } = {}) {
     h('div.dos-num', number(pool.nums[i], width, 84)),
     h('ul.dos-facts', facts.map((t) => h('li', t))),
     meter(pool.score[i]),
-    own && !app.director.busy && actions(app, i),
+    own && actions(app, i),
     h('div.dos-head', h('span', `특징 ${tags.length}가지`), h('small', own ? '가중치를 모두 더한 값이 희소성 값이에요.' : '뽑으면 특징이 모두 열려요.')),
     h('div.feats', tags.map((f) => featureRow(pool, f, i, { locked: !own, onclick: own && onfeature ? () => onfeature(f) : undefined }))));
 }
@@ -99,7 +99,7 @@ function actions(app, i) {
   const paint = () => { const on = store.face === i; face.setAttribute('aria-pressed', String(on)); face.textContent = on ? '대표 소수' : '대표로 세우기'; };
   paint();
   return h('div.dos-act', face,
-    h('button.pill', { type: 'button', onclick: () => app.director.demo(app.pool.grade[i], i) }, '연출 다시 보기'),
+    !app.director.busy && h('button.pill', { type: 'button', onclick: () => app.director.demo(app.pool.grade[i], i) }, '연출 다시 보기'),
     h('button.pill', { type: 'button', onclick: () => app.share(i) }, '카드 만들기'));
 }
 
