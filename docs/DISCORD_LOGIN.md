@@ -18,26 +18,26 @@ GitHub Pages는 파일만 보여 주는 곳이라 로그인 비밀 키를 둘 �
 ## 순서
 
 ### 1. Supabase 프로젝트 만들기
-1. https://supabase.com 에서 가입하고 **New project**를 누릅니다.
+1. https://supabase.com 에서 **Start your project**로 가입하고 **New project**를 누릅니다.
 2. 이름은 `prime-gacha`, 지역은 **Northeast Asia (Seoul)** 을 고릅니다. 데이터베이스 비밀번호는 본인만 아는 곳에 보관합니다.
 3. [`schema.sql` 원문](https://raw.githubusercontent.com/PIPP9/prime_gacha/main/backend/schema.sql)을 열어 **전체 선택**하고 복사합니다. 소수 목록이 들어 있어 약 80KB입니다. ([저장소에서 보기](../backend/schema.sql))
-4. 왼쪽 메뉴의 **SQL Editor**를 열고 붙여 넣은 뒤 **Run**을 누릅니다. 지우는 문장이 있다는 확인 창이 나오면 계속 진행해도 됩니다. 소수 목록을 새로 바꾸는 문장이고, 사람들의 기록은 지우지 않습니다.
+4. 왼쪽 메뉴의 **SQL Editor**를 열고 붙여 넣은 뒤 **Run**을 누릅니다. 지우는 문장이나 RLS를 알리는 확인 창이 나오면 계속 진행해도 됩니다. 소수 목록을 새로 바꾸는 문장이고, 사람들의 기록은 지우지 않습니다. RLS를 켤지 물으면 어느 쪽을 골라도 괜찮습니다.
 5. 결과에 **준비가 끝났어요**와 소수 9695, 특징 271이 나오면 된 것입니다. 나오지 않으면 복사가 중간에 끊긴 것이니 처음부터 다시 붙여 넣으세요. 여러 번 실행해도 괜찮습니다.
 
 ### 2. Discord 애플리케이션 만들기
-1. https://discord.com/developers/applications 에서 **New Application**을 누르고 이름을 정합니다. 나중에 봇도 이 애플리케이션에 붙입니다.
-2. **OAuth2** 메뉴에서 **Client ID**를 복사하고, **Client Secret**을 새로 만들어 복사합니다.
+1. https://discord.com/developers/applications 에 로그인하고 **New Application**을 눌러 이름을 정합니다. 나중에 봇도 이 애플리케이션에 붙입니다.
+2. **OAuth2** 메뉴에서 **Client ID**를 복사하고, **Client Secret** 아래의 **Reset Secret**을 눌러 나온 값을 복사합니다. 다시 누르면 전에 받은 값은 쓸 수 없게 되니, 그때는 새 값을 넣어 주세요.
 3. Supabase의 **Authentication → Sign In / Providers → Discord**를 열면 **Callback URL**이 있습니다. 그 주소를 복사해 Discord의 **OAuth2 → Redirects → Add Redirect**에 넣고 **Save Changes**를 누릅니다.
 
 ### 3. 둘을 연결하기
-1. Supabase의 Discord 설정에서 **Discord enabled**를 켜고, 방금 복사한 Client ID와 Client Secret을 넣고 **Save**를 누릅니다.
+1. Supabase의 Discord 설정에서 **Discord Enabled**를 켜고, 방금 복사한 Client ID와 Client Secret을 넣고 **Save**를 누릅니다.
 2. **Authentication → URL Configuration**에서 **Site URL**과 **Redirect URLs**에 모두 `https://pipp9.github.io/prime_gacha/` 를 넣습니다.
 
 ### 4. 공개 값 두 개 알려 주기
-Supabase의 **Project Settings → API Keys**에서 아래 두 가지만 알려 주세요. `js/config.js`에 들어가며, 공개되어도 되는 값입니다.
+Supabase 프로젝트 화면 위쪽의 **Connect**를 누르면 아래 두 가지가 함께 나옵니다. 이 둘만 알려 주세요. `js/config.js`에 들어가며, 공개되어도 되는 값입니다.
 
 - 프로젝트 주소: `https://….supabase.co`
-- **Publishable key**: `sb_publishable_…` 로 시작하는 키
+- **Publishable key**: `sb_publishable_…` 로 시작하는 키. 보이지 않으면 **Settings → API Keys**에서 확인하고, 아직 없으면 거기서 먼저 만듭니다.
 
 > **절대 보내거나 저장소에 올리면 안 되는 것:** Discord Client Secret, Supabase의 `sb_secret_…` 키와 데이터베이스 비밀번호. Client Secret은 3번의 Supabase 화면에만 넣습니다.
 
@@ -55,6 +55,8 @@ Supabase의 **Project Settings → API Keys**에서 아래 두 가지만 알려 
 - **특징이나 규칙을 고친 뒤에는** 새 `schema.sql`을 SQL Editor에서 한 번 더 실행해야 서버의 등급도 바뀝니다. 기록은 남습니다.
 
 ## 참고한 공식 문서
+- https://docs.discord.com/developers/topics/oauth2
+- https://supabase.com/docs/guides/auth/redirect-urls
 - https://supabase.com/docs/guides/auth/social-login/auth-discord
 - https://supabase.com/docs/guides/getting-started/api-keys
 - https://supabase.com/docs/pricing
