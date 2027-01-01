@@ -85,6 +85,7 @@ kbd { font: 600 11px/18px var(--num); min-width: 20px; padding: 0 5px; text-alig
 .bar i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--blue), var(--cyan)); transform-origin: 0 50%; transform: scaleX(0); transition: transform .7s cubic-bezier(.2, 1, .3, 1); }
 [class*=" g"] > .bar i, [class^=g] > .bar i { background: linear-gradient(90deg, var(--gi), var(--g)); }
 .empty { color: var(--ink2); text-align: center; padding: 28px 16px; }
+.empty .pill { display: inline-flex; margin-top: 12px; }
 .empty:empty { display: none; }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .sec-head small, .set-note { color: var(--ink2); font-size: 13px; }

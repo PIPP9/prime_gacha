@@ -239,7 +239,7 @@ export function logView(app, { onopen }) {
         GRADES.map((G, g) => { const p = s.pulls ? s.tally[g] / s.pulls : 0; return h(`div.dist-row.g${g}`, h('span', emblem(g), G.name), h('div.bar', h('i', { style: { transform: `scaleX(${p / max})` } }), h('u', { style: { left: `${(G.rate / 100 / max) * 100}%` } })), h('b', `${(p * 100).toFixed(1)}%`), h('small', `${ko(s.tally[g])}개`)); })),
       h('div.sec-head', h('h3', '최근 기록'), h('small', '최근 300개까지')),
       s.log.length ? h('div.history', [...s.log].reverse().slice(0, 120).filter(([n]) => app.pool.index.has(n)).map(([n, t, isNew]) => { const i = app.pool.index.get(n); return h(`button.hist.g${app.pool.grade[i]}`, { type: 'button', onclick: () => onopen(i) }, emblem(app.pool.grade[i]), h('b', short(n, 14)), isNew ? h('em', '첫 만남') : h('span'), h('small', ago(t))); }))
-        : h('p.empty', '아직 뽑은 소수가 없어요. 첫 소수를 만나러 가 보세요.'));
+        : h('div.empty', h('p', '아직 뽑은 소수가 없어요.'), h('button.pill', { type: 'button', onclick: () => app.go('draw') }, icon('draw'), '첫 소수 만나러 가기')));
   };
   return el;
 }

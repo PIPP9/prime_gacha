@@ -63,7 +63,7 @@ export function featureRow(pool, f, i, { locked = false, onclick } = {}) {
   return h(`${onclick ? 'button' : 'div'}.feat${f.story ? '.story' : ''}${locked ? '.locked' : ''}`, onclick ? { onclick, type: 'button' } : {},
     h('div.feat-top', h('strong', locked ? '아직 모르는 특징' : f.name), h('span.feat-w', `+${f.w}`)),
     h('div.feat-bar', h('i', { style: { '--w': Math.max(0.02, f.w / 132) } })),
-    h('p', locked ? '이 소수를 뽑으면 알 수 있어요.' : [note && h('em', note), note && ' ', f.desc]));
+    !locked && h('p', note && h('em', note), note && ' ', f.desc));
 }
 
 /** 희소성 값이 등급표 어디쯤인지 보여 주는 눈금 */
