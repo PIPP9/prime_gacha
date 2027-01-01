@@ -1,5 +1,5 @@
 // 뽑기 연출. 에라토스테네스의 체로 숫자판을 걸러, 남은 소수의 빛을 결정에 모으고 터뜨립니다.
-import { h, ko } from './dom.js';
+import { h, svg, ko } from './dom.js';
 import { clock, to, tween, wait, ease, play } from './anim.js';
 import { icon } from './parts.js';
 import { GRADES } from '../../core/grades.js';
@@ -35,6 +35,45 @@ export class Director {
     if (again && app.store.can(again)) { this.#clear(); this.run(again); return; }
     await this.#home();
     if (again) app.layout.shortage(again);
+  }
+
+  /** 기록에 남기지 않고 연출만 보여 줍니다. i를 주면 이미 만난 소수를 다시 공개합니다. */
+  async demo(g, i) {
+    const { app } = this;
+    if (this.busy) return;
+    const list = app.pool.byGrade[g];
+    const item = { g, i: i ?? list[Math.floor(Math.random() * list.length)], demo: i === undefined ? '미리 보기' : '다시 보기' };
+    app.layout.closeSheet?.(true);
+    app.layout.closeModal?.(true);
+    this.busy = true;
+    try {
+      app.sound.start();
+      app.layout.cinema(true);
+      await this.#sieve(g);
+      await this.#single(item);
+    } finally {
+      clock.rate = 1;
+      this.busy = false;
+    }
+    await this.#home();
+  }
+
+  /** 쉬고 있는 결정의 모습: 대표 소수를 정했으면 그 등급의 모양과 빛깔을 띱니다. */
+  get #rest() {
+    const i = this.app.tab === 'draw' ? this.app.store.face : -1;
+    if (i < 0) return { sides: 7, tint: PALE, tintAmt: 0, iri: 0 };
+    const G = GRADES[this.app.pool.grade[i]];
+    return { sides: G.sides, tint: [...G.tint], tintAmt: 0.42, iri: G.iri * 0.7 };
+  }
+  async dress(ms = 800) {
+    const { v } = this;
+    const { sides, ...tone } = this.#rest;
+    to(v, tone, ms);
+    if (v.sides === sides || this.app.tab !== 'draw') return;
+    if (v.scale < 0.05 || !ms) { v.sides = sides; return; }
+    await to(v, { scale: 0.02 }, 260, ease.in);
+    v.sides = sides;
+    to(v, { scale: this.app.layout.poses.draw.scale }, 620, ease.back);
   }
 
   #clear() { this.view?.remove(); this.view = null; }
@@ -103,12 +142,45 @@ export class Director {
       to(v, { charge: 0.28 + g * 0.05 }, 320, ease.out);
       await wait(330);
     }
+    if (best >= 4) await this.#seal(best);
     // 터지기 직전의 짧은 정적
     play(hud, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
     to(v, { scale: 0.42, charge: 1, rays: 1, star: best >= 3 ? 1 : 0.4, ca: 0.8 }, 300, ease.in);
     await wait(310);
     clock.rate = Math.min(clock.rate, 1);
     hud.remove();
+  }
+
+  /** 성좌 이상: 등급의 변 수만큼 선이 하나씩 이어져 결정을 에워싼 뒤, 한꺼번에 조여듭니다. */
+  async #seal(g) {
+    const { app, v } = this;
+    const n = GRADES[g].sides;
+    const [fx, fy] = app.stage.focus || [0, 0];
+    const R = Math.min(innerWidth * 0.43, innerHeight * 0.34);
+    const at = (r, k) => { const a = (k / n) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * r]; };
+    const path = (r, hop, t) => {
+      const p = Math.min(n, t * n), m = Math.floor(p), out = [];
+      for (let k = 0; k <= m; k++) out.push(at(r, (k * hop) % n));
+      if (m < n) { const a = at(r, (m * hop) % n), b = at(r, ((m + 1) * hop) % n), f = p - m; out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+      return out.map((q) => q.map((x) => x.toFixed(1)).join()).join(' ');
+    };
+    const line = (w, o) => svg('polyline', { fill: 'none', stroke: '#fff', 'stroke-width': w, 'stroke-opacity': o, 'stroke-linejoin': 'miter' });
+    const sets = [[R, 1, line(7, 0.14), line(1.6, 0.95)], [R * 0.93, g === 5 ? 5 : 3, line(1, 0.5)]];
+    const dots = Array.from({ length: n }, (_, k) => { const [x, y] = at(R, k); return svg('path', { d: `M${x} ${y - 6}l4.5 6-4.5 6-4.5-6z`, fill: '#fff', opacity: 0 }); });
+    const spin = svg('g', {}, ...sets.flatMap((s) => s.slice(2)), ...dots);
+    const el = svg('svg', { class: 'seal', 'aria-hidden': 'true', style: `left:${((fx + 1) / 2) * 100}%;top:${((1 - fy) / 2) * 100}%` }, spin);
+    app.root.append(el);
+    to(v, { dim: 1, charge: 0.75, ringSpin: 1.2, spin: 0.7, rays: 0.3 }, 500, ease.out);
+    let lit = -1;
+    await tween(n * 92, (_, t) => {
+      for (const [r, hop, ...ls] of sets) for (const l of ls) l.setAttribute('points', path(r, hop, t));
+      const k = Math.min(n - 1, Math.floor(t * n));
+      while (lit < k) { dots[++lit].setAttribute('opacity', 1); if (clock.rate < 10) app.sound.sieve(lit); }
+      spin.setAttribute('transform', `rotate(${(t * 24).toFixed(2)})`);
+    }, ease.linear);
+    await wait(g === 5 ? 420 : 220);
+    tween(330, (t) => { spin.setAttribute('transform', `rotate(${24 + t * 130}) scale(${(1 - t * 0.9).toFixed(3)})`); el.style.opacity = 1 - t ** 4; }, ease.in).then(() => el.remove());
+    await wait(60);
   }
 
   /** 결정이 부서지며 흩어집니다. */
@@ -178,7 +250,9 @@ export class Director {
     app.layout.cinema(false);
     app.layout.update('enter');
     if (el) play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished.then(() => el.remove());
-    to(v, { tint: PALE, tintAmt: 0, iri: 0 }, 900);
+    const { sides, ...tone } = this.#rest;
+    to(v, tone, 900);
+    if (v.sides !== sides) { await to(v, { scale: 0.02 }, 240, ease.in); v.sides = sides; }
     await to(v, { ...app.layout.poses[app.tab], rays: 0, star: 0, dim: 0, charge: 0, hot: 0, ca: 0, gather: 0, ringSpin: 1, spin: 0.22 }, 800);
   }
 }

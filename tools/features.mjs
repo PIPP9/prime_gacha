@@ -1,5 +1,6 @@
 // 소수의 특징 목록. 여기서 정한 특징을 build-data.mjs가 전체 소수에 적용해 개수를 세고,
 // 그 개수로 희소성 가중치를 계산합니다. 가중치를 손으로 적는 곳은 없습니다.
+import { STORIES } from './stories.mjs';
 import { sieve, isPrimeBig, isSquare, isqrt, isFullReptend, rev, digitsOf, sum } from './math.mjs';
 
 export const POOL_LIMIT = 100_000;
@@ -208,7 +209,7 @@ export const FEATURES = [
   { id: 'date', cat: 'life', name: '달력에 있는 수', desc: '월과 일을 붙여 읽으면 실제로 있는 날짜가 돼요.', test: (x) => { if (x.s.length < 3 || x.s.length > 4) return false; const m = Math.floor(x.n / 100), d = x.n % 100; return m >= 1 && m <= 12 && d >= 1 && d <= DAYS[m - 1]; }, note: (x) => `${Math.floor(x.n / 100)}월 ${x.n % 100}일` },
   { id: 'clock', cat: 'life', name: '시계에 뜨는 수', desc: '24시간제 시계에 그대로 나타나는 시각이에요.', test: (x) => (x.s.length === 3 || x.s.length === 4) && Math.floor(x.n / 100) < 24 && x.n % 100 < 60, note: (x) => `${Math.floor(x.n / 100)}시 ${String(x.n % 100).padStart(2, '0')}분` },
   { id: 'year', cat: 'life', name: '지나온 해', desc: '서기 1001년부터 올해까지의 연도로 읽을 수 있어요.', test: (x) => x.n >= 1001 && x.n <= 2027, note: (x) => `서기 ${x.n}년` },
-  { id: 'day8', cat: 'life', name: '여덟 자리 날짜', desc: '연월일을 이어 쓴 여덟 자리가 통째로 소수예요.', test: list(19690721, 20020531, 20060321, 20150513) },
+  { id: 'day8', cat: 'life', name: '여덟 자리 날짜', desc: '연월일을 이어 쓴 여덟 자리가 통째로 소수예요.', test: list(...STORIES.filter(([n, kind]) => kind === 'day' && n > 1e7).map(([n]) => n)) },
   { id: 'element', cat: 'life', name: '원소의 번호', desc: '주기율표에 있는 원소의 원자 번호예요.', ...noted(Object.fromEntries(Object.entries(ELEMENTS).map(([k, v]) => [k, `원자 번호 ${k}, ${v}`]))) },
   { id: 'http', cat: 'life', name: '웹의 응답 번호', desc: '서버가 브라우저에 보내는 상태 코드예요.', ...noted({ 103: '103 Early Hints', 307: '307 Temporary Redirect', 409: '409 Conflict', 421: '421 Misdirected Request', 431: '431 Request Header Fields Too Large', 503: '503 Service Unavailable' }) },
   { id: 'port', cat: 'life', name: '인터넷의 문', desc: '널리 쓰이는 인터넷 서비스의 기본 포트 번호예요.', ...noted({ 23: '텔넷', 53: 'DNS, 주소를 찾아 주는 서비스', 179: 'BGP, 인터넷의 길 안내', 443: 'HTTPS, 지금 이 페이지가 지나온 문', 3389: '원격 데스크톱', 6379: 'Redis' }) },

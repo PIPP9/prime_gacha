@@ -4,25 +4,25 @@
 
 ## 1. 희소성과 등급
 
-- **뽑기 대상:** 10만 미만의 모든 소수 9,592개와, 이야기가 있는 큰 소수 100개. 모두 9,692개입니다.
+- **뽑기 대상:** 10만 미만의 모든 소수 9,592개와, 이야기가 있는 큰 소수 103개. 모두 9,695개입니다.
 - **가중치:** `10 × log₂(전체 소수 수 ÷ 그 특징을 가진 소수 수)`를 반올림한 값. 절반이 가진 특징은 10, 단 하나만 가진 특징은 132입니다.
 - **희소성 값:** 그 소수가 가진 모든 특징의 가중치를 더한 값.
 - 가중치와 등급은 손으로 정하지 않습니다. `tools/build-data.mjs`가 전부 세어서 계산합니다.
 
 | 등급 | 희소성 값 | 소수 수 | 비율 | 뽑기 확률 | 중복 시 광자 |
 |---|---|---|---|---|---|
-| 파편 | 0 ~ 126 | 5,016 | 51.75% | 47% | 10 |
-| 결정 | 127 ~ 178 | 2,748 | 28.35% | 31% | 20 |
-| 프리즘 | 179 ~ 240 | 1,135 | 11.71% | 13% | 50 |
-| 광휘 | 241 ~ 330 | 477 | 4.92% | 7% | 130 |
-| 성좌 | 331 ~ 502 | 232 | 2.39% | 1.7% | 500 |
-| 특이점 | 503 이상 | 84 | 0.87% | 0.3% | 2,000 |
+| 파편 | 0 ~ 126 | 5,015 | 51.73% | 47% | 10 |
+| 결정 | 127 ~ 178 | 2,748 | 28.34% | 31% | 20 |
+| 프리즘 | 179 ~ 240 | 1,127 | 11.62% | 13% | 50 |
+| 광휘 | 241 ~ 330 | 470 | 4.85% | 7% | 130 |
+| 성좌 | 331 ~ 502 | 238 | 2.45% | 1.7% | 500 |
+| 특이점 | 503 이상 | 97 | 1.00% | 0.3% | 2,000 |
 
 기준값(127, 179, 241, 331, 503)과 결정의 면 수(2, 3, 5, 7, 11, 13)도 모두 소수입니다. (`js/core/grades.js`)
 
 ### 특징
 - **무리 특징 90가지** (`tools/features.mjs`): 숫자의 생김새, 이웃과의 거리, 수의 혈통, 생활 속의 수. 계산식으로 판정합니다.
-- **이야기 130가지** (`tools/stories.mjs`): 기념일, 역사의 해, 널리 알려진 수, 기록. 해당하는 소수가 하나뿐이라 가중치가 가장 높습니다.
+- **이야기 181가지** (`tools/stories.mjs`): 기념일, 역사의 해, 널리 알려진 수, 기록. 해당하는 소수가 하나뿐이라 가중치가 가장 높습니다.
 - 10만이 넘는 수는 순번이나 행운수처럼 계산 범위를 벗어나는 특징을 달지 않습니다. 그래서 유명한 큰 수라도 성좌에 머무는 경우가 있습니다.
 - `지나온 해`는 2027년까지입니다. 다음 소수 해는 2029년입니다.
 
@@ -58,6 +58,8 @@
 - 가장 큰 소수: [Largest known prime number](https://en.wikipedia.org/wiki/Largest_known_prime_number), 기록의 역사: [t5k.org](https://t5k.org/notes/by_year.html)
 - 셸던 소수: [Pomerance·Spicer](https://math.dartmouth.edu/~carlp/sheldon022119.pdf), 벨페고르의 소수: [Wikipedia](https://en.wikipedia.org/wiki/Belphegor%27s_prime)
 - 디스코드 공개일: [Wikipedia](https://en.wikipedia.org/wiki/Discord), 에베레스트 높이: [Al Jazeera](https://www.aljazeera.com/news/2020/12/8/mt-everest-nepal-china-announce-revised-height-at-8848-metres)
+- 기상콜센터 131: [기상청](https://www.weather.go.kr/kma/citizen/minwon_03.jsp), 대동여지도: [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0014266), 사로스 주기: [NASA](https://eclipse.gsfc.nasa.gov/SEsaros/SEsaros.html)
+- 2025년 올해의 단어 67: [NPR](https://npr.org/2025/10/31/nx-s1-5593052/67-dictionary-word-of-the-year-2025), 첫 로켓 착륙: [Space.com](https://www.space.com/31420-spacex-rocket-landing-success.html), 에디슨 공개 시연: [The Henry Ford](https://www.thehenryford.org/collections/explore/artifact/393413)
 - 확인하지 못한 것은 넣지 않았습니다 (예: 113 간첩신고 번호).
 
 ## 6. 관리 방법

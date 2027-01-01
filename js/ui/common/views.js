@@ -46,9 +46,10 @@ export function revealView(app, item, { single, width, max }) {
   const num = slicedNumber(s, width, max);
   const val = h('b', '0');
   const mt = meter(score);
-  const rows = tags.map((f) => featureRow(pool, f, item.i));
+  const met = !item.demo || store.has(item.i); // 미리 보기에서는 아직 만나지 못한 이야기를 가려 둡니다.
+  const rows = tags.map((f) => featureRow(pool, f, item.i, { locked: f.story && !met }));
   const ord = pool.ordinal(item.i);
-  const buttons = single
+  const buttons = item.demo ? [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '확인')] : single
     ? [h('button.btn.ghost', { type: 'button', onclick: () => done(0) }, '확인'), h('button.btn.main', { type: 'button', onclick: () => done(1) }, h('span', '한 번 더'), photon(COST))]
     : [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '계속')];
   const done = (v) => { app.sound.tap(); removeEventListener('keydown', keys); finish(v); };
@@ -56,7 +57,7 @@ export function revealView(app, item, { single, width, max }) {
   addEventListener('keydown', keys);
   const el = h(`section.reveal.g${item.g}`, { role: 'dialog', 'aria-label': `${G.name} 등급 소수 ${s}` },
     h('div.rv-main',
-      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.isNew ? h('em.new', '첫 만남') : h('em', `${item.copies}번째 만남`, photon(item.refund, '.plus'))),
+      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.demo ? h('em', item.demo) : item.isNew ? h('em.new', '첫 만남') : h('em', `${item.copies}번째 만남`, photon(item.refund, '.plus'))),
       num,
       h('p.rv-sub', [ord && `${ko(ord)}번째 소수`, s.length > 5 && `${s.length}자리`].filter(Boolean).join(' · '))),
     h('div.rv-info',
@@ -140,6 +141,44 @@ export function pityView(app) {
   return el;
 }
 
+/** 첫 화면에 세운 대표 소수의 이름표 */
+export function faceView(app) {
+  const el = h('button.face', { type: 'button', onclick: () => { app.sound.tap(); app.layout.openPrime(app.store.face); } });
+  el.update = () => {
+    const i = app.store.face;
+    el.hidden = i < 0;
+    if (i < 0) return;
+    const g = app.pool.grade[i];
+    el.className = `face g${g}`;
+    el.replaceChildren(emblem(g), h('b', short(app.pool.nums[i], 12)), h('small', '대표 소수'));
+  };
+  el.update();
+  return el;
+}
+
+/** 소수 달력: 월과 일을 이어 읽은 수가 소수인 날을 한눈에 보여 줍니다. */
+export function calendarView(app) {
+  const { pool, store } = app;
+  const now = new Date();
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let all = 0, met = 0;
+  const months = days.map((len, m) => {
+    const lead = new Date(now.getFullYear(), m, 1).getDay();
+    const cells = Array.from({ length: len }, (_, k) => {
+      const d = k + 1;
+      const today = now.getMonth() === m && now.getDate() === d;
+      const i = pool.index.get(String((m + 1) * 100 + d));
+      if (i === undefined) return h(`span${today ? '.today' : ''}`, d);
+      const own = store.has(i);
+      const story = pool.tags[i].some((t) => pool.features[t].story && pool.features[t].cat === 'day');
+      all++; met += own;
+      return h(`button.g${pool.grade[i]}${own ? '.own' : ''}${today ? '.today' : ''}${story ? '.story' : ''}`, { type: 'button', 'aria-label': `${m + 1}월 ${d}일, 소수 ${pool.nums[i]}${story ? ', 기념일' : ''}, ${own ? '만남' : '아직 만나지 못함'}`, onclick: () => { app.sound.tap(); app.layout.openPrime(i); } }, d);
+    });
+    return h('section.cal-m', h('h3', `${m + 1}월`), h('div.cal-g', Array.from({ length: lead }, () => h('i')), cells));
+  });
+  return h('div.cal', h('p.set-note', `10월 9일은 1009처럼, 날짜를 이어 읽은 수가 소수인 날은 한 해에 ${all}일이에요. 지금까지 ${met}일을 만났어요. 모서리에 점이 있는 날은 기념일이에요.`), h('div.cal-y', months));
+}
+
 /** 광자 표시: 초마다 갱신됩니다. */
 export function photonView(app) {
   const b = h('b'), t = h('small'), i = h('i');
@@ -158,6 +197,8 @@ export function photonView(app) {
 /** 보상: 출석과 업적 */
 export function rewardView(app) {
   const el = h('div.rewards');
+  // 오늘의 월일이 소수라면 바로 가 볼 수 있게 합니다.
+  const todayNumber = (day) => { const i = app.pool.index.get(String(Number(day.slice(4)))); return i === undefined ? null : h('button.pill', { type: 'button', onclick: () => { app.sound.tap(); app.layout.openPrime(i); } }, emblem(app.pool.grade[i]), `오늘의 소수 ${app.pool.nums[i]}`); };
   const got = (n, at) => { if (!n) return; app.sound.coin(); app.toast(`광자 ${ko(n)}개를 받았어요`); play(at, [{ transform: 'scale(.97)' }, { transform: 'none' }], 420); };
   el.update = () => {
     const t = app.store.today();
@@ -165,7 +206,8 @@ export function rewardView(app) {
     const list = app.store.achievements().sort((a, b) => b.ready - a.ready || a.done - b.done || b.now / b.goal - a.now / a.goal);
     el.replaceChildren(
       h(`section.daily.panel${t.prime ? '.prime' : ''}`, h('div', h('small', day), h('h3', t.prime ? '오늘은 소수의 날' : '오늘의 출석'),
-        h('p', t.prime ? `${eun(t.day)} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`)),
+        h('p', t.prime ? `${eun(t.day)} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`),
+        h('div.daily-b', h('button.pill', { type: 'button', onclick: () => app.layout.pop('소수 달력', calendarView(app)) }, icon('log'), '소수 달력'), todayNumber(t.day))),
       h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받았어요' : photon(t.amount))),
       h('div.sec-head', h('h3', '업적'), h('small', `${list.filter((a) => a.done).length} / ${list.length}`)),
       h('div.achs', list.map((a) => h(`div.ach.panel${a.done ? '.done' : ''}${a.ready ? '.ready' : ''}`,
@@ -204,7 +246,9 @@ export function howView(app) {
 }
 
 /** 확률과 규칙 */
-export const ratesView = (app) => h('div.rules', rates(app.pool), h('ul',
+export const ratesView = (app) => h('div.rules', rates(app.pool),
+  h('div.demo', h('p', '등급마다 연출이 달라요. 눌러서 미리 볼 수 있고, 기록에는 남지 않아요.'), h('div.demo-b', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', onclick: () => app.director.demo(g) }, emblem(g), G.name)))),
+  h('ul',
   h('li', '같은 등급 안에서는 모든 소수가 같은 확률로 나와요.'),
   h('li', `성좌 이상은 ${PITY[4]}회, 특이점은 ${PITY[5]}회 안에 반드시 나와요.`),
   h('li', `${MULTI}연은 ${MULTI - 1}회 값이고, 프리즘 이상이 하나 이상 나와요.`),

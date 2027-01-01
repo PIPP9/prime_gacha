@@ -50,6 +50,8 @@
 .logs, .rewards { display: grid; gap: 12px; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .daily { flex-direction: column; align-items: stretch; }
+.cal-y { grid-template-columns: 1fr 1fr; }
+.cardview img { width: min(100%, 300px, 44dvh); }
 
 /* 아래에서 올라오는 시트 */
 .sheet { position: absolute; inset: 0; z-index: 50; background: rgba(110, 158, 216, .34); display: flex; align-items: flex-end; }

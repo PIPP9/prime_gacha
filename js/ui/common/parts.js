@@ -87,8 +87,20 @@ export function dossier(app, i, { width = 320, onfeature } = {}) {
     h('div.dos-num', number(pool.nums[i], width, 84)),
     h('ul.dos-facts', facts.map((t) => h('li', t))),
     meter(pool.score[i]),
+    own && !app.director.busy && actions(app, i),
     h('div.dos-head', h('span', `특징 ${tags.length}가지`), h('small', own ? '가중치를 모두 더한 값이 희소성 값이에요.' : '뽑으면 특징이 모두 열려요.')),
     h('div.feats', tags.map((f) => featureRow(pool, f, i, { locked: !own, onclick: own && onfeature ? () => onfeature(f) : undefined }))));
+}
+
+/** 만난 소수로 할 수 있는 일 */
+function actions(app, i) {
+  const { store } = app;
+  const face = h('button.pill', { type: 'button', onclick: () => { store.setFace(i); app.sound.tap(); paint(); app.toast(store.face === i ? '첫 화면의 결정으로 세웠어요' : '대표 소수를 내렸어요'); } });
+  const paint = () => { const on = store.face === i; face.setAttribute('aria-pressed', String(on)); face.textContent = on ? '대표 소수' : '대표로 세우기'; };
+  paint();
+  return h('div.dos-act', face,
+    h('button.pill', { type: 'button', onclick: () => app.director.demo(app.pool.grade[i], i) }, '연출 다시 보기'),
+    h('button.pill', { type: 'button', onclick: () => app.share(i) }, '카드 만들기'));
 }
 
 /** 확률 안내 표 */

@@ -154,6 +154,7 @@ export class Stage {
     const core = [0, v.y + Math.sin(t * 0.8) * 0.045, 0];
     const cc = mul(vp, model(core, 1, 0));
     const C = [cc[12] / cc[15], cc[13] / cc[15]];
+    this.focus = C;
     const common = { uTime: t, uDim: v.dim, uTint: v.tint };
     const tex = (x, unit) => ({ tex: x, unit });
 

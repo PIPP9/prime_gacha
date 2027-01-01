@@ -4,7 +4,7 @@ import { play, stagger, to, clock } from '../common/anim.js';
 import { emblem, icon, cell, Grid, featureRow, dossier, gradeChip } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
-import { drawButtons, pityView, photonView, revealView, summaryView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
 const TABS = [['draw', '뽑기'], ['codex', '도감'], ['traits', '특징'], ['log', '기록'], ['reward', '보상']];
@@ -39,8 +39,8 @@ export class MobileLayout {
   #draw() {
     const { app } = this;
     this.hint = h('p.stage-hint');
-    const el = h('section.screen.s-draw', h('div.draw-top', this.hint, h('button.pill', { type: 'button', onclick: () => this.sheet('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')), h('div.draw-bottom', this.pity, drawButtons(app)));
-    return { el, update: () => { this.pity.update(); const s = app.store.summary; this.hint.replaceChildren(h('b', ko(s.own)), ` / ${ko(app.pool.size)}개 수집`); } };
+    const el = h('section.screen.s-draw', h('div.draw-top', this.hint, h('button.pill', { type: 'button', onclick: () => this.sheet('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')), h('div.draw-bottom', (this.face = faceView(app)), this.pity, drawButtons(app)));
+    return { el, update: () => { this.pity.update(); this.face.update(); const s = app.store.summary; this.hint.replaceChildren(h('b', ko(s.own)), ` / ${ko(app.pool.size)}개 수집`); } };
   }
 
   #codex() {
@@ -115,6 +115,7 @@ export class MobileLayout {
     if (old === next.el) return;
     this.main.replaceChildren(next.el);
     next.update('enter');
+    app.director.dress(first ? 0 : 900);
     to(app.stage.v, { ...this.poses[tab] }, first ? 0 : 900);
     if (!first) { app.wipe_(); stagger(next.el.children, { y: 26, step: 45, delay: 90 }); }
   }
@@ -138,6 +139,8 @@ export class MobileLayout {
     const need = this.app.store.cost(n) - this.app.store.photons();
     this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`);
   }
+
+  pop(title, body) { this.sheet(title, body); }
 
   /** 아래에서 올라오는 시트. 손잡이를 끌어내리거나 바깥을 누르면 닫힙니다. */
   sheet(title, body) {

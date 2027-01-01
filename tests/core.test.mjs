@@ -63,3 +63,10 @@ test('망가진 저장도 견딘다', () => {
   const s = mk(); s.draw(11); assert.deepEqual(repair(JSON.parse(JSON.stringify(s.s))).own, s.s.own);
 });
 test('숫자 표기', () => { assert.equal(comma('1234567891'), '1,234,567,891'); assert.deepEqual(factor(20270101).reduce((a, b) => a * b), 20270101); console.log('오늘', factor(20270101)); });
+test('대표 소수는 만난 소수만 세울 수 있고, 다시 누르면 내려간다', () => {
+  const s = mk(); const r = s.draw(1); const i = r.items[0].i;
+  s.setFace((i + 1) % pool.size); assert.equal(s.face, -1);
+  s.setFace(i); assert.equal(s.face, i); assert.equal(repair(s.s).face, pool.nums[i]);
+  s.setFace(i); assert.equal(s.face, -1);
+  assert.equal(repair({ ...fresh(), face: '7' }).face, '');
+});

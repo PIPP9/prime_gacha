@@ -40,7 +40,8 @@ for (const f of FEATURES) {
 }
 for (const [n, kind, name, desc] of STORIES) {
   if (!STORY_KINDS[kind]) throw new Error(`모르는 종류: ${kind}`);
-  feats.push({ id: `s:${n}:${kind}`, cat: kind, name, desc, count: 1, w: weight(1), members: [at.get(String(n))], notes: {} });
+  const dup = feats.filter((f) => f.id.startsWith(`s:${n}:${kind}`)).length; // 같은 종류의 이야기가 둘이면 뒤에 번호를 붙입니다.
+  feats.push({ id: `s:${n}:${kind}${dup ? `:${dup + 1}` : ''}`, cat: kind, name, desc, count: 1, w: weight(1), members: [at.get(String(n))], notes: {} });
 }
 
 // 3. 소수의 희소성 값 = 가진 특징의 가중치를 모두 더한 값

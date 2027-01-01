@@ -4,7 +4,7 @@ import { play, stagger, to } from '../common/anim.js';
 import { emblem, icon, cell, Grid, featureRow, dossier, short } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
-import { drawButtons, pityView, photonView, revealView, summaryView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
 const TABS = [['draw', '뽑기', '1'], ['codex', '도감', '2'], ['traits', '특징', '3'], ['log', '기록', '4'], ['reward', '보상', '5']];
@@ -62,11 +62,12 @@ export class PcLayout {
     const el = h('section.screen.s-draw',
       h('div.hero-title', h('small', 'SIEVE OF PRIMES'), h('h1', '수의 체를 통과한', h('br'), '단 하나의 소수')),
       have,
-      h('div.draw-dock', drawButtons(app, true)),
+      h('div.draw-dock', (this.face = faceView(app)), drawButtons(app, true)),
       h('aside.draw-side', h('div.panel.side-card', h('h3', '확정까지'), this.pity), h('div.panel.side-card.grow', h('h3', '최근 만난 소수'), recent), h('button.pill', { type: 'button', onclick: () => this.modal('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')));
     return {
       el, update: () => {
         this.pity.update();
+        this.face.update();
         const s = app.store.summary;
         have.replaceChildren(h('div.have-t', h('small', '수집한 소수'), h('b', ko(s.own)), h('span', `/ ${ko(app.pool.size)}`)), h('div.have-g', GRADES.map((G, g) => h(`div.g${g}`, { title: G.name }, emblem(g), h('div.bar', h('i', { style: { transform: `scaleX(${s.grades[g] / app.pool.byGrade[g].length})` } })), h('small', ko(s.grades[g]))))));
         const list = [...app.store.s.log].reverse().filter(([n]) => app.pool.index.has(n)).slice(0, 30);
@@ -160,6 +161,7 @@ export class PcLayout {
     if (this.main.firstElementChild === next.el) return;
     this.main.replaceChildren(next.el);
     next.update('enter');
+    app.director.dress(first ? 0 : 1000);
     to(app.stage.v, { ...this.poses[tab] }, first ? 0 : 1000);
     if (!first) { app.wipe_(); stagger(next.el.children, { x: 36, y: 0, step: 60, delay: 110, ms: 620 }); }
   }
@@ -178,6 +180,8 @@ export class PcLayout {
   summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }
   openPrime(i) { if (this.app.tab === 'codex' && !this.app.director.busy) { this.pick(i); return; } this.modal(null, dossier(this.app, i, { width: 460, onfeature: (f) => { if (this.app.director.busy) return; this.closeModal(); if (f.story) this.openPrime(f.members[0]); else this.openTrait(f); } })); }
   shortage(n) { const need = this.app.store.cost(n) - this.app.store.photons(); this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`); }
+
+  pop(title, body) { this.modal(title, body); }
 
   modal(title, body) {
     this.closeModal(true);

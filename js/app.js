@@ -50,7 +50,7 @@ class App {
     this.director = new Director(this);
     this.layout = new (kind === 'mobile' ? mod.MobileLayout : mod.PcLayout)(this);
     this.layout.mount();
-    this.store.addEventListener('change', (e) => { if (!this.director.busy) this.layout.update(e.detail); });
+    this.store.addEventListener('change', (e) => { if (this.director.busy) return; this.layout.update(e.detail); if (e.detail === 'face' || e.detail === 'replace') this.director.dress(); });
     this.cloud.addEventListener('change', () => this.layout.body?.update?.());
     addEventListener('hashchange', () => this.go(location.hash.slice(1), false));
     addEventListener('popstate', () => { this.layout.closeSheet?.(); });
@@ -118,6 +118,9 @@ class App {
     if (this.lost || (idle && this.odd)) return;
     this.stage.render((this.acc / 1000) * Math.min(3, clock.rate));
     this.acc = 0;
+    // 기울기나 마우스를 따라 공개된 수의 표면에서 빛의 경계가 움직입니다.
+    const view = this.director.view;
+    if (view) { const k = Math.round(this.stage.look[0] * 40) / 40; if (view.tilt !== k) { view.tilt = k; view.style.setProperty('--tilt', k); } }
     if (this.prefs.quality === 'auto' && !document.hidden) this.stage.adapt(idle ? ms * 0.7 : ms);
   }
 
@@ -154,6 +157,12 @@ class App {
     if (k === 'quality') this.quality();
     if (k === 'motion') this.motion();
     if (k === 'layout' && pickLayout(v) !== document.documentElement.dataset.layout) location.reload();
+  }
+
+  /** 소수 카드를 그림으로 만들어 보여 줍니다. */
+  async share(i) {
+    const { cardView } = await import('./ui/common/card.js');
+    this.layout.pop('소수 카드', cardView(this, i));
   }
 
   exportCode() { return `PG1.${btoa(unescape(encodeURIComponent(JSON.stringify(this.store.s))))}`; }

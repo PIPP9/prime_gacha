@@ -1,7 +1,9 @@
 // WebGL2를 쓸 수 없는 기기를 위한 간단한 무대. Stage와 같은 값을 받아 2D 캔버스로 그립니다.
-import { initial } from './stage.js';
-import { crystal } from './geometry.js';
-import { perspective, lookAt, mul, model, norm, clamp } from './math.js';
+import { initial, CELLS, SIEVE_PRIMES, SIEVE_TIMES } from './stage.js';
+import { crystal, ulam } from './geometry.js';
+import { perspective, lookAt, mul, model, norm, clamp, smooth, lerp, seeded } from './math.js';
+
+const FLOOR = -1.55;
 
 export class FlatStage {
   constructor(canvas) {
@@ -10,6 +12,50 @@ export class FlatStage {
     this.v = initial();
     this.time = 0; this.angle = 0.3; this.pointer = [0, 0]; this.look = [0, 0];
     this.mesh = {};
+    // 가운데 쪽 숫자판만 그립니다. 멀리 있는 칸은 어차피 흐려져 보이지 않습니다.
+    const rnd = seeded(11);
+    this.tiles = ulam(CELLS * CELLS).slice(0, 529).map(([x, y], i) => {
+      const n = i + 1;
+      const k = SIEVE_PRIMES.findIndex((p) => n % p === 0 && n !== p);
+      const d = Math.hypot(x, y);
+      return { n: String(n), x: x * 0.42, z: y * 0.42, d, prime: n > 1 && k < 0, at: n === 1 ? 0.1 : (SIEVE_TIMES[k] ?? 99) + d * 0.024, r: rnd() };
+    });
+  }
+
+  /** 울람 나선 숫자판과 체 거르기. Stage의 셰이더와 같은 식을 씁니다. */
+  #floor(pj, VP) {
+    const { x, v, d: dpr, canvas: { width: W, height: H } } = this;
+    if (v.floorA < 0.01 || v.conv >= 1) return;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const q of this.tiles) {
+      const gone = q.prime ? 0 : clamp((v.sieve - q.at) / 0.55);
+      if (gone >= 1) continue;
+      let a = v.floorA * (1 - smooth(4.2, 4.9, Math.hypot(q.x, q.z))) * (1 - gone);
+      let [cx, cy, cz, s, k] = [q.x, FLOOR, q.z, 0.19, 0];
+      const hit = v.sieve > 0 ? Math.exp(-(((v.sieve - q.at) * 5) ** 2)) : 0;
+      if (q.prime) {
+        cy += smooth(0, 1, v.lift - (q.d / 12) * 0.05) * (0.18 + 0.16 * q.r);
+        k = smooth(0, 1, v.conv * 1.7 - q.r * 0.7);
+        const g = k * (2.4 + q.r * 1.5);
+        [cx, cz] = [(Math.cos(g) * cx - Math.sin(g) * cz) * (1 - k), (Math.sin(g) * cx + Math.cos(g) * cz) * (1 - k)];
+        cy = lerp(cy, v.y, k * k) + Math.sin(k * 3.1416) * (0.5 + q.r * 0.9);
+        s *= lerp(1, 0.25, k);
+        a *= 1 - smooth(0.85, 1, k);
+      } else { cy += hit * 0.16 - gone * gone * 2.1; s *= 1 - 0.55 * gone * gone; }
+      if (a < 0.02) continue;
+      const P = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([i, j]) => pj(VP, [cx + i, cy, cz + j]));
+      if (P[0][2] < 0.3 || P.every((p) => p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H)) continue;
+      x.globalAlpha = a;
+      x.fillStyle = k > 0.02 || hit > 0.3 ? '#d6fbff' : q.prime ? 'rgba(236,246,255,.86)' : 'rgba(244,250,255,.6)';
+      x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill();
+      const w = P[2][0] - P[3][0];
+      if (w > 13 * dpr && k < 0.4) {
+        x.fillStyle = q.prime ? '#1f63e0' : '#8fb0d6';
+        x.font = `600 ${(w * 0.36).toFixed(1)}px "PG Num", sans-serif`;
+        x.fillText(q.n, (P[0][0] + P[1][0] + P[2][0] + P[3][0]) / 4, (P[0][1] + P[2][1]) / 2);
+      }
+    }
+    x.globalAlpha = 1;
   }
   resize(w, h, dpr) { this.css = [w, h]; this.d = Math.min(dpr, 2); this.canvas.width = w * this.d; this.canvas.height = h * this.d; }
   adapt() {}
@@ -35,6 +81,8 @@ export class FlatStage {
     const VP = mul(P, lookAt(eye, [0, v.height, 0]));
     const pj = (m, p) => { const o = [0, 1, 2, 3].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]); return [(o[0] / o[3] * 0.5 + 0.5) * W, (0.5 - o[1] / o[3] * 0.5) * H, o[3]]; };
     const c = pj(VP, [0, v.y, 0]);
+    this.focus = [(c[0] / W) * 2 - 1, 1 - (c[1] / H) * 2];
+    this.#floor(pj, VP);
     x.lineWidth = this.d;
     if (v.ring > 0) [5, 7, 11, 13].forEach((n, k) => {
       const m = mul(VP, model([0, v.y, 0], 1.45 + k * 0.32, t * 0.1 * (k % 2 ? -1 : 1), 0.1));

@@ -17,6 +17,7 @@ export const fresh = (now = Date.now()) => ({
   log: [],                 // [[수, 시각, 새로 만났는지]]
   daily: { day: '', streak: 0, total: 0 },
   done: {},                // { 업적 id: 달성 시각 }
+  face: '',                // 첫 화면의 결정으로 세워 둔 대표 소수
 });
 
 /** 오래되거나 손상된 저장 데이터를 안전하게 고쳐 씁니다. */
@@ -33,6 +34,7 @@ export function repair(raw) {
     pulls: num(raw.pulls, 0), tally: f.tally.map((_, i) => num(raw.tally?.[i], 0)),
     log: (Array.isArray(raw.log) ? raw.log : []).filter((l) => Array.isArray(l) && /^\d+$/.test(l[0])).slice(-LOG_MAX),
     daily: { day: String(raw.daily?.day || ''), streak: num(raw.daily?.streak, 0), total: num(raw.daily?.total, 0) },
+    face: own[raw.face] ? String(raw.face) : '',
     done: Object.fromEntries(Object.entries(raw.done || {}).filter(([, t]) => Number.isFinite(t))),
   };
 }
@@ -53,6 +55,14 @@ export class Store extends EventTarget {
   replace(data) { this.s = data; this.changed('replace'); }
 
   has(i) { return !!this.s.own[this.pool.nums[i]]; }
+  /** 대표 소수의 번호. 정하지 않았으면 -1 */
+  get face() { const i = this.pool.index.get(this.s.face); return i !== undefined && this.has(i) ? i : -1; }
+  setFace(i) {
+    if (!this.has(i)) return;
+    const n = this.pool.nums[i];
+    this.s.face = this.s.face === n ? '' : n;
+    this.changed('face');
+  }
   copies(i) { return this.s.own[this.pool.nums[i]]?.[0] || 0; }
   get owned() { return Object.keys(this.s.own).filter((n) => this.pool.index.has(n)).map((n) => this.pool.index.get(n)); }
 
