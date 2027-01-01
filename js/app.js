@@ -2,9 +2,8 @@
 import { CONFIG } from './config.js';
 import { loadPool } from './core/pool.js';
 import { Store, repair, fresh } from './core/store.js';
-import { json } from './storage/local.js';
+import { LocalSave, json } from './storage/local.js';
 import { Cloud } from './storage/cloud.js';
-import { Keeper } from './storage/keeper.js';
 import { Stage } from './stage/stage.js';
 import { FlatStage } from './stage/flat.js';
 import { lerp } from './stage/math.js';
@@ -46,8 +45,8 @@ class App {
     const [pool, mod] = await Promise.all([loadPool(file('data/primes.json')), kind === 'mobile' ? import('./ui/mobile/layout.js') : import('./ui/pc/layout.js'), styled, document.fonts?.load('600 20px "PG Num"').catch(() => {})]);
     this.pool = pool;
     this.cloud = new Cloud(CONFIG);
-    this.keeper = new Keeper(this.cloud, { onconflict: (x) => this.#choose(x) });
-    this.store = new Store(pool, this.keeper.load(), (d) => this.keeper.save(d));
+    const local = new LocalSave();
+    this.store = new Store(pool, repair(local.load()) || fresh(), (d) => local.save(d));
     this.#stage();
     this.motion();
     this.layers = new Layers(() => `${location.search}#${this.tab}`);
@@ -55,11 +54,12 @@ class App {
     this.layout = new (kind === 'mobile' ? mod.MobileLayout : mod.PcLayout)(this);
     this.layout.mount();
     this.store.addEventListener('change', (e) => { if (this.director.busy) return; this.layout.update(e.detail); if (e.detail === 'face' || e.detail === 'replace') this.director.dress(); });
-    this.cloud.addEventListener('change', () => this.layout.body?.update?.());
+    this.cloud.addEventListener('change', () => { if (this.cloud.state !== 'in') this.store.unlink(); this.layout.body?.update?.(); });
     addEventListener('hashchange', () => this.go(location.hash.slice(1), false));
     addEventListener('resize', () => this.resize());
     addEventListener('pointerdown', () => this.sound.wake(), { once: true });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.flush(); else this.last = 0; });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.last = 0; this.#sync(); } });
+    addEventListener('online', () => this.#sync());
     setInterval(() => { if (!document.hidden && !this.director.busy) this.layout.wallet.update(); }, 1000);
     const at = location.hash.slice(1);
     this.tab = TABS.includes(at) ? at : 'draw';
@@ -71,7 +71,26 @@ class App {
     boot?.classList.add('out');
     setTimeout(() => boot?.remove(), 900);
     play(this.root, [{ opacity: 0 }, { opacity: 1 }], 700);
-    if (await this.cloud.start()) this.keeper.link(this.store).catch(() => this.toast('계정 기록을 불러오지 못했어요. 이 기기에는 계속 저장돼요.'));
+    if (await this.cloud.start()) this.link();
+  }
+
+  /** 로그인한 계정의 기록으로 바꿉니다. 뽑는 도중이면 끝난 뒤에 바꿉니다. */
+  async link() {
+    if (this.linking || this.store.server) return;
+    this.linking = true;
+    try {
+      while (this.director.busy) await new Promise((r) => setTimeout(r, 300));
+      const had = this.store.s.pulls;
+      await this.store.link((name, args) => this.cloud.call(name, args));
+      if (had && !this.store.s.pulls) this.toast('계정은 새 기록으로 시작해요. 이 기기의 기록은 로그아웃하면 다시 나와요');
+    } catch (e) { this.toast(e.status && e.status < 500 ? e.message : '계정 기록을 불러오지 못했어요. 연결되면 다시 해 볼게요'); } finally { this.linking = false; this.layout.body?.update?.(); }
+  }
+  async logout() { this.store.unlink(); await this.cloud.signOut(); }
+
+  /** 돌아왔을 때 다른 기기에서 한 일을 받아 오거나, 못 한 연결을 다시 해 봅니다. */
+  #sync() {
+    if (this.cloud.state !== 'in' || this.director.busy) return;
+    if (!this.store.server) this.link(); else if (Date.now() - this.store.synced > 60000) this.store.refresh().catch(() => {});
   }
 
   #stage() {
@@ -205,15 +224,6 @@ class App {
     } catch { return false; }
   }
   wipe() { this.store.replace(fresh()); }
-
-  /** 기기와 계정에 서로 다른 기록이 있을 때 무엇을 이어 갈지 묻습니다. */
-  #choose({ device, account }) {
-    return new Promise((done) => {
-      const box = (k, t, d) => h('button.choice.panel', { type: 'button', onclick: () => { el.remove(); done(k); } }, h('strong', t), h('span', `소수 ${ko(Object.keys(d.own).length)}개`), h('span', `${ko(d.pulls)}회 뽑음`), h('small', `마지막 저장 ${date(d.updated)}`));
-      const el = h('div.modal.ask', h('div.modal-card.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': '이어 할 기록 고르기' }, h('header', h('h2', '어떤 기록으로 이어 할까요?')), h('p', '이 기기와 계정에 서로 다른 기록이 있어요. 고르지 않은 쪽은 덮어써져요.'), h('div.choices', box('account', '계정의 기록', account), box('device', '이 기기의 기록', device))));
-      this.root.append(el);
-    });
-  }
 }
 
 const app = new App();

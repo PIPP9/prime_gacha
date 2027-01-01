@@ -342,9 +342,6 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .wipe i { position: absolute; top: -5%; bottom: -5%; left: 0; width: 24%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55) 46%, rgba(165, 215, 255, .5) 54%, transparent); }
 .wipe i:nth-child(even) { width: 9%; background: linear-gradient(90deg, rgba(255, 255, 255, .9), rgba(120, 190, 255, .25)); }
 .modal { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(120, 165, 220, .34); }
-.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.choice { display: grid; padding: 16px; gap: 3px; --glass: #cfe4fb; }
-.choice small { color: var(--ink2); }
 
 #boot { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: linear-gradient(150deg, #f6fbff 0 42%, #e3f0fd 42.2% 70%, #d1e5fb 70.2%); transition: opacity .6s, visibility .6s; }
 #boot.out { opacity: 0; visibility: hidden; }

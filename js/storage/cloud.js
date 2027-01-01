@@ -1,9 +1,11 @@
-// Discord 로그인과 계정 저장. Supabase의 공개 API를 직접 불러 쓰므로 추가 라이브러리가 없습니다.
+// Discord 로그인과 서버 함수 부르기. Supabase의 공개 API를 직접 불러 쓰므로 추가 라이브러리가 없습니다.
 // 설정(js/config.js)이 비어 있으면 state는 'off'이고, 화면에는 로그인 단추가 나오지 않습니다.
 import { json, erase } from './local.js';
 
 const SESSION = 'pg.session';
 const VERIFIER = 'pg.pkce';
+const TIMEOUT = 8000;
+const RETRY = [400, 1500];     // 끊겼을 때 다시 물어보기까지 쉬는 시간
 const b64url = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 export class CloudError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
@@ -16,8 +18,8 @@ export class Cloud extends EventTarget {
     this.key = config.supabaseKey || '';
     this.fetch = f;
     this.nav = nav;
+    this.pace = 1;
     this.session = null;
-    this.rev = 0;            // 서버에 마지막으로 저장된 판 번호
     this.state = this.url && this.key ? 'out' : 'off';
   }
 
@@ -33,7 +35,7 @@ export class Cloud extends EventTarget {
   async #api(path, { method = 'POST', body, auth = true } = {}) {
     const headers = { apikey: this.key, 'Content-Type': 'application/json' };
     if (auth) headers.Authorization = `Bearer ${await this.#token()}`;
-    const r = await this.fetch(this.url + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await this.fetch(this.url + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
     const t = await r.text();
     let d = null;
     try { d = t ? JSON.parse(t) : null; } catch { /* 본문이 JSON이 아닌 오류 */ }
@@ -92,7 +94,7 @@ export class Cloud extends EventTarget {
       this.#set('in');
       return true;
     } catch (e) {
-      if (this.session) this.#set('in', '서버에 연결하지 못했어요. 이 기기에는 계속 저장돼요.');
+      if (this.session) this.#set('in', '서버에 연결하지 못했어요.');
       else this.#set('out', '로그인을 마치지 못했어요. 다시 시도해 주세요.');
       return !!this.session && e.status === undefined;
     }
@@ -103,18 +105,14 @@ export class Cloud extends EventTarget {
     this.#drop();
   }
 
-  /** 계정에 저장된 데이터를 가져옵니다. 없으면 null */
-  async pull() {
-    const rows = await this.#api('/rest/v1/saves?select=data,rev&limit=1', { method: 'GET' });
-    this.rev = rows[0]?.rev || 0;
-    return rows[0]?.data || null;
-  }
-
-  /** 저장합니다. 다른 기기가 먼저 저장했다면 { conflict: 그 데이터 }를 돌려줍니다. */
-  async push(data) {
-    const r = await this.#api('/rest/v1/rpc/push_save', { body: { p_data: data, p_base: this.rev } });
-    if (r.ok) { this.rev = r.rev; return { ok: true }; }
-    this.rev = r.rev;
-    return { conflict: r.data };
+  /** 서버의 게임 함수를 부릅니다. 연결이 끊기면 같은 요청을 몇 번 더 보내고, 서버가 안 된다고 하면 그 까닭을 그대로 던집니다. */
+  async call(name, args = {}) {
+    for (let k = 0; ; k++) {
+      try { return await this.#api(`/rest/v1/rpc/${name}`, { body: args }); } catch (e) {
+        if (e.status && e.status < 500) throw e;
+        if (k >= RETRY.length) throw new CloudError('서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.', e.status);
+        await new Promise((r) => setTimeout(r, RETRY[k] * this.pace));
+      }
+    }
   }
 }

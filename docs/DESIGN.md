@@ -53,7 +53,11 @@
 
 ## 4. 저장
 
-`Store`(게임 상태) → `Keeper`(저장 관리) → `LocalSave`(이 기기) 또는 `Cloud`(계정). Discord 로그인은 [DISCORD_LOGIN.md](DISCORD_LOGIN.md)를 보세요.
+- **손님:** `Store`가 이 기기에서 계산하고 `LocalSave`에 저장합니다.
+- **로그인한 사람:** `Store`가 `Cloud.call`로 서버 함수를 부르고, 서버가 뽑은 결과를 받아 보여 줍니다. 규칙은 `backend/schema.src.sql`에 있고, 숫자와 소수 목록은 `js/core`와 `data/primes.json`에서 가져옵니다.
+- 뽑기 요청에는 열쇠가 하나씩 붙습니다. 답을 받기 전에 연결이 끊겨도 광자가 두 번 줄지 않고, 못 본 결과를 다음에 이어서 봅니다.
+- 계정을 켜는 방법은 [DISCORD_LOGIN.md](DISCORD_LOGIN.md)를 보세요.
+
 저장 데이터는 소수를 번호가 아니라 수 자체로 적으므로, 나중에 소수나 특징이 늘어도 기록이 유지됩니다.
 
 ## 5. 사실 확인
@@ -73,6 +77,8 @@
 ```sh
 node tools/build-data.mjs --table   # 등급 데이터를 다시 만들고 분포를 봅니다
 python tools/subset-fonts.py <@fontsource 폴더>   # 새 글자를 썼을 때 글꼴을 다시 만듭니다
+node tools/build-backend.mjs        # 규칙이나 데이터를 고친 뒤 서버 파일을 다시 만듭니다
+npm install --no-save @electric-sql/pglite   # 서버 검사를 돌릴 때 한 번 (없으면 건너뜁니다)
 node --test tests/*.test.mjs        # 검사
 node tools/stamp.mjs                # 올리기 전에 파일 버전을 적습니다
 ```

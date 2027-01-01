@@ -23,11 +23,19 @@ export class Director {
     this.busy = true;
     let again = 0;
     try {
-      const result = app.store.draw(n);
       app.sound.start();
       app.layout.cinema(true);
-      await this.#sieve(result.best);
-      again = n === 1 ? await this.#single(result.items[0]) : await this.#multi(result);
+      const late = setTimeout(() => app.toast('서버에서 뽑고 있어요'), 1500);
+      const result = await Promise.resolve(app.store.draw(n)).finally(() => clearTimeout(late));
+      if (result) {
+        await this.#sieve(result.best);
+        again = n === 1 ? await this.#single(result.items[0]) : await this.#multi(result);
+      }
+    } catch (e) {
+      if (!app.store.server) throw e;
+      app.sound.deny();
+      app.toast(e.message);
+      if (e.status) app.store.refresh().catch(() => {});
     } finally {
       clock.rate = 1;
       this.busy = false;

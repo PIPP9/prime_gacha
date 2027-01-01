@@ -1,0 +1,211 @@
+// 서버의 규칙(backend/schema.sql)을 진짜 PostgreSQL에서 돌려, 브라우저의 규칙과 같은지 견줍니다.
+// PGlite가 없으면 건너뜁니다. 돌리려면: npm install --no-save @electric-sql/pglite
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { build } from '../tools/build-backend.mjs';
+import { Pool } from '../js/core/pool.js';
+import { GRADES } from '../js/core/grades.js';
+import { PITY } from '../js/core/gacha.js';
+import { ACHIEVEMENTS } from '../js/core/achievements.js';
+import { Store, fresh } from '../js/core/store.js';
+
+const { PGlite } = await import('@electric-sql/pglite').catch(() => ({}));
+const it = (name, fn) => test(name, { skip: PGlite ? false : 'PGlite가 없습니다' }, fn);
+const pool = new Pool(JSON.parse(readFileSync(new URL('../data/primes.json', import.meta.url))));
+const sql = readFileSync(new URL('../backend/schema.sql', import.meta.url), 'utf8');
+
+test('schema.sql이 지금의 규칙과 데이터로 만들어져 있다', () => assert.ok(sql === build(), 'node tools/build-backend.mjs를 돌려 주세요'));
+
+// Supabase가 미리 만들어 두는 것들
+const SUPABASE = `
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  grant usage on schema public to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  create schema auth; grant usage on schema auth to anon, authenticated, service_role;
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
+  create table auth.identities (id uuid primary key default gen_random_uuid(), provider_id text not null, user_id uuid not null references auth.users (id) on delete cascade, identity_data jsonb not null, provider text not null, unique (provider_id, provider));
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`;
+
+let db;
+const q = async (s, p) => (await db.query(s, p)).rows;
+const as = (id, s, p) => db.transaction(async (t) => { await t.query(`select set_config('request.jwt.claim.sub', $1, true)`, [id || '']); await t.exec(`set local role ${id ? 'authenticated' : 'anon'}`); return (await t.query(s, p)).rows[0]; });
+const call = async (id, f, ...a) => (await as(id, `select public.${f}(${a.map((_, i) => `$${i + 1}`).join(',')}) as r`, a)).r;
+const person = async (discord, name = '사람') => {
+  const id = randomUUID();
+  await db.query('insert into auth.users values ($1, $2)', [id, { provider_id: '가짜', name: '가짜' }]);
+  if (discord) await db.query(`insert into auth.identities (provider_id, user_id, identity_data, provider) values ($1, $2, $3, 'discord')`, [discord, id, { full_name: name, custom_claims: { global_name: name }, avatar_url: 'https://cdn.discordapp.com/a.png' }]);
+  return id;
+};
+
+it('두 번 실행해도 되고, 소수와 등급이 사이트와 같다', async () => {
+  db = new PGlite();
+  await db.exec(SUPABASE);
+  await db.exec(sql);
+  await db.exec(sql);
+  const rows = await q('select n, score, grade, tags from game.primes order by ord');
+  assert.equal(rows.length, pool.size);
+  rows.forEach((r, i) => { assert.equal(r.n, pool.nums[i]); assert.equal(r.score, pool.score[i]); assert.equal(r.grade, pool.grade[i]); assert.deepEqual(r.tags, [...pool.tags[i]].sort((a, b) => a - b)); });
+});
+
+it('로그인하지 않았거나 Discord가 아니면 아무것도 못 한다', async () => {
+  await assert.rejects(call(null, 'game_state'), /permission denied/);
+  await assert.rejects(call(await person(null), 'game_state'), /Discord/);
+  await assert.rejects(call(await person('막힘'), 'game_draw', 1, randomUUID()), /시작하지 않은/);
+});
+
+it('표와 안쪽 함수는 브라우저에서 만질 수 없다', async () => {
+  const a = await person('1000', '가');
+  await call(a, 'game_state');
+  for (const s of ['select * from public.players', 'update public.players set photon = 999999', "insert into public.collection (user_id, n) values ('" + a + "', '2')", 'select * from public.profiles', 'select * from public.draws', "select game.claim('" + a + "', 'first')", 'select * from game.primes', 'select game.rnd()']) await assert.rejects(as(a, s), /permission denied/, s);
+});
+
+it('처음 만든 계정은 사이트의 새 기록과 모양이 같고, 이름은 Discord가 준 것이다', async () => {
+  const a = await person('2000', '나');
+  const s = await call(a, 'game_state');
+  const f = fresh();
+  for (const k of Object.keys(f)) assert.equal(typeof s[k], typeof f[k], k);
+  assert.deepEqual([s.photon, s.pulls, s.tally, s.own, s.log, s.pity, s.daily], [f.photon, 0, f.tally, {}, [], f.pity, f.daily]);
+  assert.deepEqual((await q('select discord_id, name from public.profiles where user_id = $1', [a]))[0], { discord_id: '2000', name: '나' });
+});
+
+it('뽑으면 광자가 줄고 기록이 쌓이며, 같은 열쇠로 다시 부르면 또 뽑지 않는다', async () => {
+  const a = await person('3000');
+  await call(a, 'game_state');
+  const key = randomUUID();
+  const r = await call(a, 'game_draw', 11, key);
+  assert.equal(r.items.length, 11);
+  assert.equal(r.photon, 4000 + r.refund);
+  assert.ok(r.items.some((x) => x.g >= 2));
+  for (const x of r.items) assert.equal(pool.grade[pool.index.get(x.n)], x.g);
+  assert.deepEqual(await call(a, 'game_draw', 11, key), r);
+  const s = await call(a, 'game_state');
+  assert.equal(s.pulls, 11);
+  assert.equal(Object.values(s.own).reduce((t, v) => t + v[0], 0), 11);
+  assert.deepEqual(s.log.map((l) => l[0]), r.items.map((x) => x.n));
+  assert.equal(s.rev, r.rev);
+  await assert.rejects(call(a, 'game_draw', 5, randomUUID()), /1회나 11연/);
+  await assert.rejects(call(a, 'game_draw', -11, randomUUID()), /1회나 11연/);
+  await q('update public.players set photon = 99, at = now() where user_id = $1', [a]);
+  await assert.rejects(call(a, 'game_draw', 1, randomUUID()), /모자라요/);
+  assert.equal((await call(a, 'game_state')).pulls, 11);
+});
+
+it('긴 뽑기에서 천장과 확률을 지키고 기록은 300개까지만 남는다', async () => {
+  const a = await person('4000');
+  await call(a, 'game_state');
+  const since = { 4: 0, 5: 0 };
+  const c = [0, 0, 0, 0, 0, 0];
+  const N = 4000;
+  await q('update public.players set photon = 100000000 where user_id = $1', [a]);
+  await q('update public.players set pity4 = 0, pity5 = 0 where user_id = $1', [a]);
+  for (let i = 0; i < N; i++) {
+    const { r } = (await q('select game.draw($1, 1, gen_random_uuid()) as r', [a]))[0];
+    const g = r.items[0].g; c[g]++;
+    for (const k of [4, 5]) { since[k] = g >= k ? 0 : since[k] + 1; assert.ok(since[k] < PITY[k]); assert.equal(r.pity[k], since[k]); }
+  }
+  GRADES.slice(0, 4).forEach((G, g) => assert.ok(Math.abs((100 * c[g]) / N - G.rate) < 4, `${G.name} ${c[g]}`));
+  const s = await call(a, 'game_state');
+  assert.equal(s.log.length, 300);
+  assert.deepEqual(s.tally, c);
+});
+
+it('광자는 1초에 1씩 한도까지만 차고, 넘치게 가진 것은 줄지 않는다', async () => {
+  const a = await person('5000');
+  await call(a, 'game_state');
+  const after = async (photon, gap) => { await q(`update public.players set photon = $2, at = now() - $3::interval where user_id = $1`, [a, photon, gap]); return (await call(a, 'game_state')).photon; };
+  assert.equal(await after(10, '100.5 seconds'), 110);
+  assert.equal(await after(10, '3 days'), 6000);
+  assert.equal(await after(9000, '3 days'), 9000);
+  assert.equal(await after(10, '-1 hour'), 10);
+});
+
+it('출석은 하루 한 번이고, 어제도 왔으면 이어진다', async () => {
+  const a = await person('6000');
+  await call(a, 'game_state');
+  const r = await call(a, 'game_daily');
+  assert.ok([3000, 6000].includes(r.amount));
+  assert.equal((await call(a, 'game_daily')).amount, 0);
+  await q(`update public.players set day = to_char((now() at time zone 'Asia/Seoul') - interval '1 day', 'YYYYMMDD') where user_id = $1`, [a]);
+  assert.equal((await call(a, 'game_daily')).daily.streak, 2);
+  assert.deepEqual((await q('select game.is_prime(20270101) a, game.is_prime(20150513) b, game.is_prime(1) c, game.is_prime(2) d'))[0], { a: false, b: true, c: false, d: true });
+});
+
+it('업적 값이 사이트의 계산과 같고, 보상은 한 번만 준다', async () => {
+  const a = await person('7000');
+  await call(a, 'game_state');
+  await q('update public.players set photon = 100000000 where user_id = $1', [a]);
+  for (let i = 0; i < 60; i++) await q('select game.draw($1, 11, gen_random_uuid())', [a]);
+  await q(`insert into public.collection (user_id, n, copies) select $1, n, 2 from game.primes where ord < 300 on conflict do nothing`, [a]);
+  const s = await call(a, 'game_state');
+  const store = new Store(pool, s, () => {});
+  for (const x of store.achievements()) {
+    const v = Number((await q('select game.progress($1, $2) v', [a, x.id]))[0].v);
+    assert.equal(Math.min(v, x.goal), x.now, x.id);
+    const r = await call(a, 'game_claim', x.id);
+    assert.equal(r.amount, x.ready ? x.reward : 0, x.id);
+    assert.equal((await call(a, 'game_claim', x.id)).amount, 0, x.id);
+  }
+  assert.equal((await call(a, 'game_claim', '없는 업적')).amount, 0);
+  assert.equal((await q('select count(*)::int c from game.achievements'))[0].c, ACHIEVEMENTS.length);
+});
+
+it('대표 소수는 만난 것만 세울 수 있다', async () => {
+  const a = await person('8000');
+  await call(a, 'game_state');
+  assert.equal((await call(a, 'game_face', '2')).face, '');
+  const n = (await call(a, 'game_draw', 1, randomUUID())).items[0].n;
+  assert.equal((await call(a, 'game_face', n)).face, n);
+  assert.equal((await call(a, 'game_face', '')).face, '');
+});
+
+it('사이트의 Store가 서버와 끝까지 맞물린다', async () => {
+  const a = await person('8500');
+  let cut = 0;
+  const rpc = async (f, args = {}) => {
+    const k = Object.keys(args);
+    const { r } = await as(a, `select public.${f}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as r`, Object.values(args));
+    if (cut > 0) { cut--; throw new Error('답을 못 받음'); }
+    return r;
+  };
+  const guest = { ...fresh(), pulls: 3 };
+  let saved = 0;
+  const st = new Store(pool, guest, () => { saved++; });
+  await st.link(rpc);
+  assert.equal(st.s.pulls, 0);
+  const one = await st.draw(11);
+  assert.equal(one.items.length, 11);
+  await st.draw(1); await st.claimDaily(); assert.equal(await st.claimDaily(), 0); await st.claim('first');
+  st.setFace(one.items[0].i); await st.line;
+  const same = async () => { const s = await rpc('game_state'); for (const k of ['own', 'log', 'pity', 'pulls', 'tally', 'daily', 'done', 'face', 'rev', 'photon']) assert.deepEqual(st.s[k], s[k], k); };
+  await same();
+
+  // 답을 못 받고 끊긴 뽑기는 다음에 이어서 보고, 광자는 한 번만 준다.
+  const before = (await rpc('game_state')).pulls;
+  cut = 1; await assert.rejects(st.draw(1));
+  const again = await st.draw(1);
+  assert.equal(again.items.length, 1);
+  assert.equal(st.s.pulls, before + 1);
+  await same();
+
+  // 다른 기기에서 뽑은 것도 따라잡는다.
+  await rpc('game_draw', { p_count: 11, p_key: randomUUID() });
+  await st.draw(1); await same();
+
+  assert.equal(saved, 0);
+  st.unlink();
+  assert.equal(st.s, guest);
+  assert.equal(st.draw(1).items.length, 1);
+  assert.equal(saved, 1);
+});
+
+it('다시 실행해도 기록이 남고, 계정을 지우면 기록도 지워진다', async () => {
+  const a = await person('9000');
+  await call(a, 'game_state'); await call(a, 'game_draw', 11, randomUUID());
+  await db.exec(sql);
+  assert.equal((await call(a, 'game_state')).pulls, 11);
+  await q('delete from auth.users where id = $1', [a]);
+  assert.equal((await q('select count(*)::int c from public.collection where user_id = $1', [a]))[0].c, 0);
+});

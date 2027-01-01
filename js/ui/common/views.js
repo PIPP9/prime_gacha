@@ -198,7 +198,7 @@ export function rewardView(app) {
   const el = h('div.rewards');
   // 오늘의 월일이 소수라면 바로 가 볼 수 있게 합니다.
   const todayNumber = (day) => { const i = app.pool.index.get(String(Number(day.slice(4)))); return i === undefined ? null : h('button.pill', { type: 'button', onclick: () => { app.sound.tap(); app.layout.openPrime(i); } }, emblem(app.pool.grade[i]), `오늘의 소수 ${app.pool.nums[i]}`); };
-  const got = (n, at) => { if (!n) return; app.sound.coin(); app.toast(`광자 ${ko(n)}개를 받았어요`); play(at, [{ transform: 'scale(.97)' }, { transform: 'none' }], 420); };
+  const got = async (ask, at) => { at.disabled = true; let n = 0; try { n = await ask; } catch (e) { app.toast(e.message); el.update(); } if (!n) return; app.sound.coin(); app.toast(`광자 ${ko(n)}개를 받았어요`); play(at, [{ transform: 'scale(.97)' }, { transform: 'none' }], 420); };
   el.update = () => {
     const t = app.store.today();
     const day = `${t.day.slice(0, 4)}.${t.day.slice(4, 6)}.${t.day.slice(6)}`;
@@ -276,8 +276,8 @@ export function settingsView(app) {
     const account = cloud.state === 'off'
       ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', 'Discord 계정 저장은 준비하고 있어요. 연결되면 여기에서 로그인할 수 있어요.')))
       : cloud.state === 'out'
-        ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', cloud.error || 'Discord로 로그인하면 다른 기기에서도 이어 할 수 있어요.')), h('button.btn.main.sm', { type: 'button', onclick: () => cloud.signIn().catch((e) => app.toast(e.message)) }, 'Discord로 로그인'))
-        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', cloud.error || '계정에 저장하고 있어요.')), h('button.btn.ghost.sm', { type: 'button', onclick: async () => { await app.keeper.flush(); app.keeper.unlink(); await cloud.signOut(); } }, '로그아웃'));
+        ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', cloud.error || 'Discord로 로그인하면 계정에 새 기록이 생기고, 어느 기기에서나 이어 할 수 있어요. 이 기기의 기록은 그대로 남아요.')), h('button.btn.main.sm', { type: 'button', onclick: () => cloud.signIn().catch((e) => app.toast(e.message)) }, 'Discord로 로그인'))
+        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '계정에 연결하지 못해 이 기기의 기록으로 하고 있어요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
     el.replaceChildren(
       h('h3', '계정'), account,
       h('h3', '화면과 소리'),
@@ -286,14 +286,14 @@ export function settingsView(app) {
       seg('움직임', 'motion', [['auto', '기기 설정'], ['full', '모두'], ['less', '줄이기']]),
       seg('화면 배치', 'layout', [['auto', '자동'], ['mobile', '모바일'], ['pc', 'PC']]),
       h('div.set-row.stat', h('span', h('strong', '무대 상태'), stat)),
-      h('h3', '저장 옮기기'),
+      ...(app.store.server ? [] : [h('h3', '저장 옮기기'),
       h('p.set-note', '저장 코드를 복사해 두면 다른 기기나 브라우저로 옮길 수 있어요.'),
       code,
       h('div.set-btns',
         h('button.btn.ghost.sm', { type: 'button', onclick: async () => { const c = app.exportCode(); code.value = c; try { await navigator.clipboard.writeText(c); msg.textContent = '저장 코드를 복사했어요.'; } catch { code.select(); msg.textContent = '위 칸의 코드를 직접 복사해 주세요.'; } } }, '코드 복사'),
         h('button.btn.ghost.sm', { type: 'button', onclick: () => { msg.textContent = app.importCode(code.value.trim()) ? '저장 데이터를 불러왔어요.' : '올바른 저장 코드가 아니에요.'; } }, '불러오기'),
         h('button.btn.ghost.sm.danger', { type: 'button', onclick: (e) => { if (!arm) { arm = true; e.currentTarget.textContent = '정말 지울까요?'; msg.textContent = '한 번 더 누르면 이 기기의 기록이 모두 사라져요. 되돌릴 수 없어요.'; return; } arm = false; app.wipe(); msg.textContent = '처음부터 다시 시작해요.'; e.currentTarget.textContent = '기록 지우기'; } }, '기록 지우기')),
-      msg,
+      msg]),
       h('p.set-note.credits', '글꼴: Chakra Petch, IBM Plex Sans KR (SIL Open Font License). 무료로 즐기는 게임이며 결제 기능이 없어요.'));
   };
   return el;
