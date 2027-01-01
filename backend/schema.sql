@@ -8,8 +8,8 @@
 begin;
 
 -- 예전 판에서 쓰던 것을 정리합니다. 비어 있지 않은 표는 지우지 않습니다.
-drop trigger if exists on_auth_user_changed on auth.users;
-drop function if exists public.sync_profile();
+-- auth.users의 트리거는 직접 지울 권한이 없을 수 있어, 그 트리거가 부르는 함수와 함께 지웁니다.
+drop function if exists public.sync_profile() cascade;
 drop function if exists public.push_save(jsonb, bigint);
 do $$
 declare n bigint;

@@ -50,6 +50,25 @@ it('두 번 실행해도 되고, 소수와 등급이 사이트와 같다', async
   rows.forEach((r, i) => { assert.equal(r.n, pool.nums[i]); assert.equal(r.score, pool.score[i]); assert.equal(r.grade, pool.grade[i]); assert.deepEqual(r.tags, [...pool.tags[i]].sort((a, b) => a - b)); });
 });
 
+it('예전 판을 실행한 곳에도, auth.users의 주인이 아닌 계정으로 올릴 수 있다', async () => {
+  const old = new PGlite();
+  await old.exec(SUPABASE);
+  await old.exec(`create role runner nologin; grant anon, authenticated, service_role to runner; grant create on database ${(await old.query('select current_database() d')).rows[0].d} to runner; grant create, usage on schema public to runner with grant option;
+    grant usage on schema auth to runner with grant option; grant select, references, trigger on all tables in schema auth to runner; set role runner;`);
+  await old.exec(`create table public.profiles (user_id uuid primary key references auth.users (id) on delete cascade, discord_id text unique, name text not null default '', avatar_url text not null default '', created_at timestamptz not null default now());
+    create table public.saves (user_id uuid primary key references auth.users (id) on delete cascade, data jsonb not null, rev bigint not null default 1);
+    create policy "자기 프로필 읽기" on public.profiles for select to authenticated using (auth.uid() = user_id);
+    create function public.push_save(p_data jsonb, p_base bigint) returns jsonb language sql as $$ select p_data $$;
+    create function public.sync_profile() returns trigger language plpgsql as $$ begin return new; end $$;
+    create trigger on_auth_user_changed after insert on auth.users for each row execute function public.sync_profile();`);
+  await assert.rejects(old.exec('drop trigger on_auth_user_changed on auth.users'), /must be owner/);
+  await old.exec(sql);
+  await old.exec(sql);
+  const r = (await old.query(`select to_regclass('public.saves') saves, (select count(*)::int from pg_trigger where tgname = 'on_auth_user_changed') trg, (select count(*)::int from game.primes) n`)).rows[0];
+  assert.deepEqual(r, { saves: null, trg: 0, n: pool.size });
+  await old.close();
+});
+
 it('로그인하지 않았거나 Discord가 아니면 아무것도 못 한다', async () => {
   await assert.rejects(call(null, 'game_state'), /permission denied/);
   await assert.rejects(call(await person(null), 'game_state'), /Discord/);
