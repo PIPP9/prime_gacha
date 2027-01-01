@@ -36,10 +36,11 @@ class App {
   async start() {
     const kind = pickLayout(this.prefs.layout);
     document.documentElement.dataset.layout = kind;
-    const css = h('link', { rel: 'stylesheet', href: `css/${kind}.css` });
+    const file = (f) => JSON.parse(document.getElementById('files')?.textContent || '{}')[f] || f;
+    const css = h('link', { rel: 'stylesheet', href: file(`css/${kind}.css`) });
     const styled = new Promise((ok, no) => { css.onload = ok; css.onerror = no; });
     document.head.append(css);
-    const [pool, mod] = await Promise.all([loadPool('data/primes.json'), kind === 'mobile' ? import('./ui/mobile/layout.js') : import('./ui/pc/layout.js'), styled, document.fonts?.load('600 20px "PG Num"').catch(() => {})]);
+    const [pool, mod] = await Promise.all([loadPool(file('data/primes.json')), kind === 'mobile' ? import('./ui/mobile/layout.js') : import('./ui/pc/layout.js'), styled, document.fonts?.load('600 20px "PG Num"').catch(() => {})]);
     this.pool = pool;
     this.cloud = new Cloud(CONFIG);
     this.keeper = new Keeper(this.cloud, { onconflict: (x) => this.#choose(x) });

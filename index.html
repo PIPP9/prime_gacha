@@ -13,14 +13,18 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="assets/fonts/pg-num-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="data/primes.json" as="fetch" crossorigin>
-<link rel="stylesheet" href="css/base.css">
+<!-- 버전: tools/stamp.mjs가 씁니다 -->
+<link rel="stylesheet" href="css/base.css?v=502b41bd">
+<link rel="preload" href="data/primes.json?v=d8639cb7" as="fetch" crossorigin>
+<script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=e0e89b32","./js/config.js":"./js/config.js?v=e7cb3efc","./js/core/achievements.js":"./js/core/achievements.js?v=0a880087","./js/core/gacha.js":"./js/core/gacha.js?v=3e1d583b","./js/core/grades.js":"./js/core/grades.js?v=737ab7db","./js/core/pool.js":"./js/core/pool.js?v=66d43ea2","./js/core/store.js":"./js/core/store.js?v=dcc45c7b","./js/stage/flat.js":"./js/stage/flat.js?v=f6cc0232","./js/stage/geometry.js":"./js/stage/geometry.js?v=7c1b70a9","./js/stage/gl.js":"./js/stage/gl.js?v=81420c99","./js/stage/math.js":"./js/stage/math.js?v=12eba706","./js/stage/shaders.js":"./js/stage/shaders.js?v=dce1f375","./js/stage/stage.js":"./js/stage/stage.js?v=5d54e7de","./js/storage/cloud.js":"./js/storage/cloud.js?v=dfe551db","./js/storage/keeper.js":"./js/storage/keeper.js?v=4e42247d","./js/storage/local.js":"./js/storage/local.js?v=0a7645c9","./js/ui/common/anim.js":"./js/ui/common/anim.js?v=51228001","./js/ui/common/director.js":"./js/ui/common/director.js?v=928e38f8","./js/ui/common/dom.js":"./js/ui/common/dom.js?v=4e26b226","./js/ui/common/filters.js":"./js/ui/common/filters.js?v=d20d9857","./js/ui/common/parts.js":"./js/ui/common/parts.js?v=08590254","./js/ui/common/sound.js":"./js/ui/common/sound.js?v=6e62a39a","./js/ui/common/views.js":"./js/ui/common/views.js?v=fc7536b2","./js/ui/mobile/layout.js":"./js/ui/mobile/layout.js?v=802d005a","./js/ui/pc/layout.js":"./js/ui/pc/layout.js?v=2a52c1e3"}}</script>
+<script type="application/json" id="files">{"css/mobile.css":"css/mobile.css?v=43c9117f","css/pc.css":"css/pc.css?v=fbb41dbc","data/primes.json":"data/primes.json?v=d8639cb7"}</script>
+<!-- 버전 끝 -->
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="app"></div>
 <div id="boot"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 37 78 92H22L4 37Z"/></svg><p>소수를 거르고 있어요</p></div></div>
 <noscript>이 게임은 자바스크립트가 필요해요.</noscript>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=e0e89b32"></script>
 </body>
 </html>
