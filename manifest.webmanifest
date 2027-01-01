@@ -1,0 +1,1 @@
+{ "name": "소수 가챠", "short_name": "소수 가챠", "start_url": "./", "display": "standalone", "background_color": "#e9f4ff", "theme_color": "#e9f4ff", "lang": "ko", "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

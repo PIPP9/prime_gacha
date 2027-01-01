@@ -1,0 +1,185 @@
+// 시작점: 데이터를 읽고, 기기에 맞는 레이아웃 하나를 골라 불러옵니다.
+import { CONFIG } from './config.js';
+import { loadPool } from './core/pool.js';
+import { Store, repair, fresh } from './core/store.js';
+import { json } from './storage/local.js';
+import { Cloud } from './storage/cloud.js';
+import { Keeper } from './storage/keeper.js';
+import { Stage } from './stage/stage.js';
+import { FlatStage } from './stage/flat.js';
+import { h, ko, date } from './ui/common/dom.js';
+import { clock, tick, play } from './ui/common/anim.js';
+import { Sound } from './ui/common/sound.js';
+import { Director } from './ui/common/director.js';
+
+const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
+const TABS = ['draw', 'codex', 'traits', 'log', 'reward'];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** 손가락으로 쓰는 좁은 기기면 모바일, 나머지는 PC */
+export const pickLayout = (pref) => {
+  const q = new URLSearchParams(location.search).get('view');
+  if (q === 'mobile' || q === 'pc') return q;
+  if (pref !== 'auto') return pref;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  return innerWidth < 760 || (touch && Math.min(innerWidth, innerHeight) < 620) ? 'mobile' : 'pc';
+};
+
+class App {
+  constructor() {
+    this.root = document.getElementById('app');
+    this.prefs = { ...PREFS, ...json.get('pg.prefs', {}) };
+    this.tab = 'draw';
+    this.sound = new Sound(this.prefs.sound);
+  }
+
+  async start() {
+    const kind = pickLayout(this.prefs.layout);
+    document.documentElement.dataset.layout = kind;
+    const css = h('link', { rel: 'stylesheet', href: `css/${kind}.css` });
+    const styled = new Promise((ok, no) => { css.onload = ok; css.onerror = no; });
+    document.head.append(css);
+    const [pool, mod] = await Promise.all([loadPool('data/primes.json'), kind === 'mobile' ? import('./ui/mobile/layout.js') : import('./ui/pc/layout.js'), styled, document.fonts?.load('600 20px "PG Num"').catch(() => {})]);
+    this.pool = pool;
+    this.cloud = new Cloud(CONFIG);
+    this.keeper = new Keeper(this.cloud, { onconflict: (x) => this.#choose(x) });
+    this.store = new Store(pool, this.keeper.load(), (d) => this.keeper.save(d));
+    this.#stage();
+    this.motion();
+    this.director = new Director(this);
+    this.layout = new (kind === 'mobile' ? mod.MobileLayout : mod.PcLayout)(this);
+    this.layout.mount();
+    this.store.addEventListener('change', (e) => { if (!this.director.busy) this.layout.update(e.detail); });
+    this.cloud.addEventListener('change', () => this.layout.body?.update?.());
+    addEventListener('hashchange', () => this.go(location.hash.slice(1), false));
+    addEventListener('popstate', () => { this.layout.closeSheet?.(); });
+    addEventListener('resize', () => this.resize());
+    addEventListener('pointerdown', () => this.sound.wake(), { once: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.flush(); else this.last = 0; });
+    setInterval(() => { if (!document.hidden && !this.director.busy) this.layout.wallet.update(); }, 1000);
+    const at = location.hash.slice(1);
+    this.tab = TABS.includes(at) ? at : 'draw';
+    this.layout.show(this.tab, true);
+    this.layout.update('enter');
+    this.last = 0;
+    requestAnimationFrame((t) => this.#frame(t));
+    const boot = document.getElementById('boot');
+    boot?.classList.add('out');
+    setTimeout(() => boot?.remove(), 900);
+    play(this.root, [{ opacity: 0 }, { opacity: 1 }], 700);
+    if (await this.cloud.start()) this.keeper.link(this.store).catch(() => this.toast('계정 기록을 불러오지 못했어요. 이 기기에는 계속 저장돼요.'));
+  }
+
+  #stage() {
+    let canvas = document.getElementById('stage');
+    try {
+      this.stage = new Stage(canvas, { font: '"PG Num", sans-serif' });
+      canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+      canvas.addEventListener('webglcontextrestored', () => location.reload());
+    } catch (e) {
+      console.warn('간단한 무대로 바꿉니다:', e.message);
+      const c = canvas.cloneNode();
+      canvas.replaceWith(c);
+      canvas = c;
+      this.stage = new FlatStage(canvas);
+      document.documentElement.dataset.flat = '';
+    }
+    this.quality();
+    if (document.documentElement.dataset.layout === 'mobile') {
+      // 기울이면 결정이 살짝 따라 돕니다. 따로 허락을 받아야 하는 기기에서는 쓰지 않습니다.
+      addEventListener('deviceorientation', (e) => { if (e.gamma !== null) this.stage.pointer = [Math.max(-1, Math.min(1, e.gamma / 28)), Math.max(-1, Math.min(1, (e.beta - 45) / 40))]; }, { passive: true });
+    }
+  }
+
+  quality() {
+    const q = this.prefs.quality;
+    this.cap = q === 'high' ? 2.5 : q === 'low' ? 1 : 1.75;
+    if (this.stage.samples !== undefined) { this.stage.samples = q === 'low' ? 0 : 4; this.stage.mirror = q !== 'low'; this.stage.scale = 1; this.stage.main?.free(); this.stage.main = null; }
+    this.resize();
+  }
+  resize() { this.stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, this.cap)); }
+
+  motion() {
+    const m = this.prefs.motion;
+    clock.reduced = m === 'less' || (m === 'auto' && calm.matches);
+    document.documentElement.toggleAttribute('data-calm', clock.reduced);
+  }
+
+  #frame(t) {
+    requestAnimationFrame((n) => this.#frame(n));
+    const ms = this.last ? Math.min(100, t - this.last) : 16;
+    // 뽑기 화면이 아닐 때는 무대를 절반만 그려 배터리를 아낍니다.
+    const idle = this.tab !== 'draw' && !this.director.busy;
+    this.odd = !this.odd;
+    tick(ms);
+    this.last = t;
+    this.acc = (this.acc || 0) + ms;
+    if (this.lost || (idle && this.odd)) return;
+    this.stage.render((this.acc / 1000) * Math.min(3, clock.rate));
+    this.acc = 0;
+    if (this.prefs.quality === 'auto' && !document.hidden) this.stage.adapt(idle ? ms * 0.7 : ms);
+  }
+
+  go(tab, push = true) {
+    if (!TABS.includes(tab) || this.director.busy) return;
+    this.layout.closeSheet?.(true);
+    this.tab = tab;
+    if (push && location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);
+    this.layout.show(tab);
+    this.layout.update('tab');
+  }
+
+  /** 화면이 바뀔 때 지나가는 비스듬한 유리 날 */
+  wipe_() {
+    if (clock.reduced) return;
+    const el = h('div.wipe', { 'aria-hidden': 'true' }, [0, 1, 2, 3, 4].map(() => h('i')));
+    this.root.append(el);
+    const a = [...el.children].map((c, i) => c.animate([{ transform: 'translate3d(-140%,0,0) skewX(-18deg)' }, { transform: 'translate3d(560%,0,0) skewX(-18deg)' }], { duration: 760, delay: i * 48, easing: 'cubic-bezier(.6,.05,.2,1)', fill: 'both' }));
+    a[a.length - 1].finished.then(() => el.remove());
+  }
+
+  toast(text) {
+    document.querySelector('.toast')?.remove();
+    const el = h('div.toast', { role: 'status' }, text);
+    this.root.append(el);
+    play(el, [{ opacity: 0, transform: 'translate(-50%, 18px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], 320);
+    setTimeout(() => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.then(() => el.remove()), 2800);
+  }
+
+  setPref(k, v) {
+    this.prefs[k] = v;
+    json.set('pg.prefs', this.prefs);
+    if (k === 'sound') { this.sound.set(v); if (v) this.sound.coin(); }
+    if (k === 'quality') this.quality();
+    if (k === 'motion') this.motion();
+    if (k === 'layout' && pickLayout(v) !== document.documentElement.dataset.layout) location.reload();
+  }
+
+  exportCode() { return `PG1.${btoa(unescape(encodeURIComponent(JSON.stringify(this.store.s))))}`; }
+  importCode(c) {
+    try {
+      const d = repair(JSON.parse(decodeURIComponent(escape(atob(c.replace(/^PG1\./, ''))))));
+      if (!d) return false;
+      this.store.replace(d);
+      return true;
+    } catch { return false; }
+  }
+  wipe() { this.store.replace(fresh()); }
+
+  /** 기기와 계정에 서로 다른 기록이 있을 때 무엇을 이어 갈지 묻습니다. */
+  #choose({ device, account }) {
+    return new Promise((done) => {
+      const box = (k, t, d) => h('button.choice.panel', { type: 'button', onclick: () => { el.remove(); done(k); } }, h('strong', t), h('span', `소수 ${ko(Object.keys(d.own).length)}개`), h('span', `${ko(d.pulls)}회 뽑음`), h('small', `마지막 저장 ${date(d.updated)}`));
+      const el = h('div.modal.ask', h('div.modal-card.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': '이어 할 기록 고르기' }, h('header', h('h2', '어떤 기록으로 이어 할까요?')), h('p', '이 기기와 계정에 서로 다른 기록이 있어요. 고르지 않은 쪽은 덮어써져요.'), h('div.choices', box('account', '계정의 기록', account), box('device', '이 기기의 기록', device))));
+      this.root.append(el);
+    });
+  }
+}
+
+const app = new App();
+app.start().catch((e) => {
+  console.error(e);
+  const b = document.getElementById('boot');
+  if (b) { b.classList.add('fail'); b.querySelector('p').textContent = '불러오지 못했어요. 새로 고침해 주세요.'; }
+});
+export { app };

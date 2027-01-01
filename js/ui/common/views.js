@@ -1,0 +1,250 @@
+// 두 레이아웃이 내용만 함께 쓰는 화면들: 결과 공개, 11연 결과판, 보상, 기록, 설정.
+// 어디에 어떻게 놓을지는 css/mobile.css와 css/pc.css가 완전히 따로 정합니다.
+import { h, ko, ago } from './dom.js';
+import { clock, tween, wait, ease, play, stagger } from './anim.js';
+import { emblem, icon, number, featureRow, meter, gradeChip, photon, short, rates, dossier } from './parts.js';
+import { GRADES } from '../../core/grades.js';
+import { COST, MULTI, MULTI_COST, PITY } from '../../core/gacha.js';
+import { CHARGE } from '../../core/store.js';
+import { eun } from './filters.js';
+
+const SLICES = 7;
+
+/** 수를 비스듬한 조각으로 나눠, 조각들이 미끄러져 들어와 하나로 맞물리게 합니다. */
+function slicedNumber(s, width, max) {
+  const base = number(s, width, max);
+  const box = h('div.sliced', { 'aria-label': s });
+  const parts = Array.from({ length: SLICES }, (_, k) => {
+    const c = base.cloneNode(true);
+    const a = (k / SLICES) * 124 - 12, b = ((k + 1) / SLICES) * 124 - 12 + 0.25, d = 12;
+    c.style.clipPath = `polygon(${a + d}% -10%, ${b + d}% -10%, ${b - d}% 110%, ${a - d}% 110%)`;
+    c.setAttribute('aria-hidden', 'true');
+    return c;
+  });
+  box.append(...parts);
+  box.enter = async () => {
+    if (clock.reduced) { box.replaceChildren(base); return; }
+    parts.forEach((p, k) => play(p, [
+      { opacity: 0, transform: `translate3d(${(k % 2 ? 1 : -1) * 34}px, ${(k % 2 ? -1 : 1) * 70}px, 0)`, filter: 'blur(6px)' },
+      { opacity: 1, filter: 'blur(0)', offset: 0.55 },
+      { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 760, delay: k * 34 }));
+    await wait(760 + SLICES * 34);
+    box.replaceChildren(base);
+  };
+  return box;
+}
+
+/** 소수 한 개를 크게 공개합니다. */
+export function revealView(app, item, { single, width, max }) {
+  const { pool, store } = app;
+  const G = GRADES[item.g];
+  const s = pool.nums[item.i];
+  const tags = pool.tags[item.i].map((k) => pool.features[k]);
+  const score = pool.score[item.i];
+  let finish;
+  const result = new Promise((r) => { finish = r; });
+  const num = slicedNumber(s, width, max);
+  const val = h('b', '0');
+  const mt = meter(score);
+  const rows = tags.map((f) => featureRow(pool, f, item.i));
+  const ord = pool.ordinal(item.i);
+  const buttons = single
+    ? [h('button.btn.ghost', { type: 'button', onclick: () => done(0) }, '확인'), h('button.btn.main', { type: 'button', onclick: () => done(1) }, h('span', '한 번 더'), photon(COST))]
+    : [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '계속')];
+  const done = (v) => { app.sound.tap(); removeEventListener('keydown', keys); finish(v); };
+  const keys = (e) => { if (e.key === 'Escape') done(0); else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) done(0); };
+  addEventListener('keydown', keys);
+  const el = h(`section.reveal.g${item.g}`, { role: 'dialog', 'aria-label': `${G.name} 등급 소수 ${s}` },
+    h('div.rv-main',
+      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.isNew ? h('em.new', '첫 만남') : h('em', `${item.copies}번째 만남`, photon(item.refund, '.plus'))),
+      num,
+      h('p.rv-sub', [ord && `${ko(ord)}번째 소수`, s.length > 5 && `${s.length}자리`].filter(Boolean).join(' · '))),
+    h('div.rv-info',
+      h('div.rv-score', h('span', '희소성 값'), val, h('small', `특징 ${tags.length}가지의 가중치 합`)),
+      mt, h('div.feats.scroll', rows)),
+    h('div.rv-foot', buttons));
+  return {
+    el, result,
+    enter() {
+      num.enter();
+      play(el.querySelector('.rv-grade'), [{ opacity: 0, transform: 'translateY(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 260 });
+      play(el.querySelector('.rv-sub'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 700 });
+      play(el.querySelector('.rv-info'), [{ opacity: 0, transform: 'translate3d(0,40px,0)' }, { opacity: 1, transform: 'none' }], { duration: 720, delay: 620 });
+      play(el.querySelector('.rv-foot'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 760 });
+      stagger(rows.slice(0, 9), { delay: 860, step: 62, y: 14 });
+      const pin = mt.querySelector('b');
+      const end = pin.style.left;
+      pin.style.left = '0%';
+      wait(820).then(() => { pin.style.left = end; return tween(900, (t) => { val.textContent = ko(Math.round(score * t)); }, ease.out); });
+    },
+  };
+}
+
+/** 11연 결과판. 판이 차례로 열리고, 성좌 이상은 따로 크게 공개합니다. */
+export function summaryView(app, r, { spotlight, open }) {
+  const { pool, sound } = app;
+  let finish;
+  const result = new Promise((res) => { finish = res; });
+  let fast = false;
+  const foot = h('div.sm-foot',
+    h('button.btn.ghost', { type: 'button', onclick: () => end(0) }, '확인'),
+    h('button.btn.main', { type: 'button', onclick: () => end(MULTI) }, h('span', `${MULTI}연 다시`), photon(MULTI_COST)));
+  const end = (v) => { sound.tap(); removeEventListener('keydown', keys); finish(v); };
+  const keys = (e) => { if (e.target instanceof HTMLButtonElement && e.key === 'Enter') return; if (e.key === 'Escape' || e.key === 'Enter') { if (foot.classList.contains('on')) end(0); else fast = true; } };
+  addEventListener('keydown', keys);
+  const plates = r.items.map((item) => {
+    const s = pool.nums[item.i];
+    const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}`, onclick: () => { if (el.classList.contains('open')) { sound.tap(); open(item.i); } else fast = true; } },
+      h('span.pl-in', h('span.pl-back', icon('draw')),
+        h('span.pl-face', emblem(item.g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('small', item.isNew ? '첫 만남' : `×${item.copies}`))));
+    return el;
+  });
+  const news = r.items.filter((x) => x.isNew).length;
+  const el = h('section.summary', { role: 'dialog', 'aria-label': `${MULTI}연 결과`, onclick: (e) => { if (e.target === el) fast = true; } },
+    h('header', h('h2', `${MULTI}연 결과`), h('p', `새로 만난 소수 ${news}개`, r.refund > 0 && [' · 돌려받은 광자 ', h('b', ko(r.refund))])),
+    h('div.plates', plates), foot);
+  return {
+    el, result,
+    async enter() {
+      play(el.querySelector('header'), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], 460);
+      stagger(plates, { step: 42, y: 46, ms: 620 });
+      await wait(clock.reduced ? 50 : 620);
+      for (let k = 0; k < plates.length; k++) {
+        const g = r.items[k].g;
+        if (!fast && !clock.reduced) await wait(g >= 3 ? 420 : 130);
+        if (g >= 3) plates[k].classList.add('charge');
+        if (g >= 3 && !fast && !clock.reduced) { sound.step(g); await wait(380); }
+        if (g >= 4) await spotlight(r.items[k]);
+        plates[k].classList.add('open');
+        if (!fast) sound.flip(k, g);
+      }
+      foot.classList.add('on');
+      play(foot, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 420);
+    },
+  };
+}
+
+/** 뽑기 단추 두 개 */
+export function drawButtons(app, keys = false) {
+  const mk = (n, label, sub) => h(`button.btn.draw${n > 1 ? '.main' : ''}`, { type: 'button', 'data-n': n, onclick: () => app.director.run(n) },
+    h('span.draw-l', h('strong', label), h('small', sub)), photon(app.store.cost(n)), keys && h('kbd', n > 1 ? 'W' : 'Q'));
+  return h('div.draws', mk(1, '1회 뽑기', '소수 하나'), mk(MULTI, `${MULTI}연 뽑기`, '프리즘 이상 1개 보장'));
+}
+
+/** 천장까지 남은 횟수 */
+export function pityView(app) {
+  const row = (g) => { const i = h('i'); const b = h('b'); return { g, i, b, el: h(`div.pity.g${g}`, h('span', emblem(g), g === 4 ? '성좌 이상 확정' : '특이점 확정'), b, h('div.bar', i)) }; };
+  const rows = [row(4), row(5)];
+  const el = h('div.pities', rows.map((r) => r.el));
+  el.update = () => rows.forEach(({ g, i, b }) => { const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / PITY[g]})`; b.textContent = `${PITY[g] - n}회 남음`; });
+  return el;
+}
+
+/** 광자 표시: 초마다 갱신됩니다. */
+export function photonView(app) {
+  const b = h('b'), t = h('small'), i = h('i');
+  const el = h('div.wallet', icon('photon'), h('div.w-t', b, t), h('div.bar', i));
+  let shown = app.store.photons();
+  el.update = () => {
+    const n = app.store.photons();
+    if (Math.abs(n - shown) > 20) { const from = shown; tween(600, (k) => { b.textContent = ko(Math.round(from + (n - from) * k)); }); } else b.textContent = ko(n);
+    shown = n;
+    i.style.transform = `scaleX(${Math.min(1, n / CHARGE.cap)})`;
+    t.textContent = n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
+  };
+  return el;
+}
+
+/** 보상: 출석과 업적 */
+export function rewardView(app) {
+  const el = h('div.rewards');
+  const got = (n, at) => { if (!n) return; app.sound.coin(); app.toast(`광자 ${ko(n)}개를 받았어요`); play(at, [{ transform: 'scale(.97)' }, { transform: 'none' }], 420); };
+  el.update = () => {
+    const t = app.store.today();
+    const day = `${t.day.slice(0, 4)}.${t.day.slice(4, 6)}.${t.day.slice(6)}`;
+    const list = app.store.achievements().sort((a, b) => b.ready - a.ready || a.done - b.done || b.now / b.goal - a.now / a.goal);
+    el.replaceChildren(
+      h(`section.daily.panel${t.prime ? '.prime' : ''}`, h('div', h('small', day), h('h3', t.prime ? '오늘은 소수의 날' : '오늘의 출석'),
+        h('p', t.prime ? `${eun(t.day)} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`)),
+      h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받았어요' : photon(t.amount))),
+      h('div.sec-head', h('h3', '업적'), h('small', `${list.filter((a) => a.done).length} / ${list.length}`)),
+      h('div.achs', list.map((a) => h(`div.ach.panel${a.done ? '.done' : ''}${a.ready ? '.ready' : ''}`,
+        h('div', h('strong', a.name), h('p', a.desc)),
+        h('div.ach-r', h('small', `${ko(a.now)} / ${ko(a.goal)}`), a.ready ? h('button.btn.main.sm', { type: 'button', onclick: (e) => got(app.store.claim(a.id), e.currentTarget) }, photon(a.reward)) : h('span.ach-p', a.done ? '받음' : photon(a.reward))),
+        h('div.bar', h('i', { style: { transform: `scaleX(${a.now / a.goal})` } }))))));
+  };
+  return el;
+}
+
+/** 기록: 통계와 최근 뽑기 */
+export function logView(app, { onopen }) {
+  const el = h('div.logs');
+  el.update = () => {
+    const { s } = app.store;
+    const max = Math.max(0.01, ...s.tally.map((n) => n / (s.pulls || 1)), ...GRADES.map((G) => G.rate / 100));
+    const sum = app.store.summary;
+    el.replaceChildren(
+      h('div.stats', [['뽑은 횟수', ko(s.pulls)], ['모은 소수', `${ko(sum.own)} / ${ko(app.pool.size)}`], ['찾은 특징', `${sum.seen} / ${app.pool.features.length}`], ['최고 희소성 값', ko(sum.best)]].map(([k, v]) => h('div.stat.panel', h('small', k), h('b', v)))),
+      h('section.dist.panel', h('div.sec-head', h('h3', '등급 분포'), h('small', '막대는 내 결과, 세로 금은 기준 확률')),
+        GRADES.map((G, g) => { const p = s.pulls ? s.tally[g] / s.pulls : 0; return h(`div.dist-row.g${g}`, h('span', emblem(g), G.name), h('div.bar', h('i', { style: { transform: `scaleX(${p / max})` } }), h('u', { style: { left: `${(G.rate / 100 / max) * 100}%` } })), h('b', `${(p * 100).toFixed(1)}%`), h('small', `${ko(s.tally[g])}개`)); })),
+      h('div.sec-head', h('h3', '최근 기록'), h('small', '최근 300개까지')),
+      s.log.length ? h('div.history', [...s.log].reverse().slice(0, 120).filter(([n]) => app.pool.index.has(n)).map(([n, t, isNew]) => { const i = app.pool.index.get(n); return h(`button.hist.g${app.pool.grade[i]}`, { type: 'button', onclick: () => onopen(i) }, emblem(app.pool.grade[i]), h('b', short(n, 14)), isNew ? h('em', '첫 만남') : h('span'), h('small', ago(t))); }))
+        : h('p.empty', '아직 뽑은 소수가 없어요. 첫 소수를 만나러 가 보세요.'));
+  };
+  return el;
+}
+
+/** 희소성 값이 정해지는 방법 */
+export function howView(app) {
+  const ex = app.pool.index.get('1031');
+  return h('div.how',
+    h('p', '소수마다 여러 특징이 있고, 특징마다 가중치가 있어요. 같은 특징을 가진 소수가 적을수록 가중치가 커져요. 가진 특징의 가중치를 모두 더하면 그 소수의 희소성 값이고, 그 값으로 등급이 정해져요.'),
+    h('div.formula', h('span', '가중치 = 10 × log₂('), h('b', '전체 소수 수'), h('span', ' ÷ '), h('b', '특징을 가진 소수 수'), h('span', ')')),
+    h('div.how-ex', h('p', '예를 들어 핼러윈 날짜인 1031은 이렇게 계산돼요.'), app.pool.tags[ex].slice(0, 4).map((k) => { const f = app.pool.features[k]; return h('div', h('span', f.name), h('small', `${ko(f.n)}개`), h('b', `+${f.w}`)); }), h('div', h('span', '나머지 특징'), h('small', ''), h('b', `+${app.pool.tags[ex].slice(4).reduce((a, k) => a + app.pool.features[k].w, 0)}`)), h('div.total', h('span', '희소성 값'), gradeChip(app.pool.grade[ex]), h('b', app.pool.score[ex]))));
+}
+
+/** 확률과 규칙 */
+export const ratesView = (app) => h('div.rules', rates(app.pool), h('ul',
+  h('li', '같은 등급 안에서는 모든 소수가 같은 확률로 나와요.'),
+  h('li', `성좌 이상은 ${PITY[4]}회, 특이점은 ${PITY[5]}회 안에 반드시 나와요.`),
+  h('li', `${MULTI}연은 ${MULTI - 1}회 값이고, 프리즘 이상이 하나 이상 나와요.`),
+  h('li', '이미 만난 소수가 나오면 등급에 따라 광자를 돌려받아요.'),
+  h('li', '광자는 돈으로 살 수 없어요. 시간이 지나거나 출석, 업적으로만 모여요.')), howView(app));
+
+/** 설정 */
+export function settingsView(app) {
+  const el = h('div.settings');
+  const sw = (label, desc, key) => h('label.set-row', h('span', h('strong', label), h('small', desc)), h('input', { type: 'checkbox', role: 'switch', checked: app.prefs[key], onchange: (e) => app.setPref(key, e.target.checked) }));
+  const seg = (label, key, opts) => h('div.set-row', h('span', h('strong', label)), h('div.seg', { role: 'group', 'aria-label': label }, opts.map(([v, t]) => h(`button${app.prefs[key] === v ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(app.prefs[key] === v), onclick: () => { app.setPref(key, v); el.update(); } }, t))));
+  const code = h('textarea', { id: 'save-code', rows: 3, placeholder: '다른 기기에서 복사한 저장 코드를 붙여 넣으세요', spellcheck: 'false' });
+  const msg = h('p.set-msg', { role: 'status' });
+  let arm = false;
+  el.update = () => {
+    const { cloud } = app;
+    const u = cloud.user;
+    const account = cloud.state === 'off'
+      ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', 'Discord 계정 저장은 준비하고 있어요. 연결되면 여기에서 로그인할 수 있어요.')))
+      : cloud.state === 'out'
+        ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', cloud.error || 'Discord로 로그인하면 다른 기기에서도 이어 할 수 있어요.')), h('button.btn.main.sm', { type: 'button', onclick: () => cloud.signIn().catch((e) => app.toast(e.message)) }, 'Discord로 로그인'))
+        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', cloud.error || '계정에 저장하고 있어요.')), h('button.btn.ghost.sm', { type: 'button', onclick: async () => { await app.keeper.flush(); app.keeper.unlink(); await cloud.signOut(); } }, '로그아웃'));
+    el.replaceChildren(
+      h('h3', '계정'), account,
+      h('h3', '화면과 소리'),
+      sw('효과음', '뽑기와 버튼 소리', 'sound'),
+      seg('화질', 'quality', [['auto', '자동'], ['high', '높음'], ['low', '가볍게']]),
+      seg('움직임', 'motion', [['auto', '기기 설정'], ['full', '모두'], ['less', '줄이기']]),
+      seg('화면 배치', 'layout', [['auto', '자동'], ['mobile', '모바일'], ['pc', 'PC']]),
+      h('h3', '저장 옮기기'),
+      h('p.set-note', '저장 코드를 복사해 두면 다른 기기나 브라우저로 옮길 수 있어요.'),
+      code,
+      h('div.set-btns',
+        h('button.btn.ghost.sm', { type: 'button', onclick: async () => { const c = app.exportCode(); code.value = c; try { await navigator.clipboard.writeText(c); msg.textContent = '저장 코드를 복사했어요.'; } catch { code.select(); msg.textContent = '위 칸의 코드를 직접 복사해 주세요.'; } } }, '코드 복사'),
+        h('button.btn.ghost.sm', { type: 'button', onclick: () => { msg.textContent = app.importCode(code.value.trim()) ? '저장 데이터를 불러왔어요.' : '올바른 저장 코드가 아니에요.'; } }, '불러오기'),
+        h('button.btn.ghost.sm.danger', { type: 'button', onclick: (e) => { if (!arm) { arm = true; e.currentTarget.textContent = '정말 지울까요?'; msg.textContent = '한 번 더 누르면 이 기기의 기록이 모두 사라져요. 되돌릴 수 없어요.'; return; } arm = false; app.wipe(); msg.textContent = '처음부터 다시 시작해요.'; e.currentTarget.textContent = '기록 지우기'; } }, '기록 지우기')),
+      msg,
+      h('p.set-note.credits', '글꼴: Chakra Petch, IBM Plex Sans KR (SIL Open Font License). 무료로 즐기는 게임이며 결제 기능이 없어요.'));
+  };
+  return el;
+}
+
+export { dossier };

@@ -1,0 +1,175 @@
+// 모바일 전용 레이아웃: 세로 화면, 엄지가 닿는 아래쪽 조작, 시트로 여는 상세 정보
+import { h, ko } from '../common/dom.js';
+import { play, stagger, to, clock } from '../common/anim.js';
+import { emblem, icon, cell, Grid, featureRow, dossier, gradeChip } from '../common/parts.js';
+import { GRADES } from '../../core/grades.js';
+import { factor } from '../../core/pool.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
+import { select, explain, SORTS } from '../common/filters.js';
+
+const TABS = [['draw', '뽑기'], ['codex', '도감'], ['traits', '특징'], ['log', '기록'], ['reward', '보상']];
+
+export class MobileLayout {
+  constructor(app) {
+    this.app = app;
+    const flat = { yaw: 0, pitch: 1.02, dist: 10.5, height: 0, fx: 0, fy: 0.45, scale: 0.6, y: 0, ring: 0.5, floorA: 0.8 };
+    this.poses = {
+      draw: { yaw: 0, pitch: 0.36, dist: 7.9, height: 0, fx: 0, fy: 0.13, scale: 1, y: 0, ring: 1, floorA: 1 },
+      codex: flat, traits: { ...flat, yaw: 0.4 }, log: { ...flat, yaw: 0.8 }, reward: { ...flat, yaw: 1.2 },
+      sieve: { pitch: 0.70, dist: 9.6, height: 0.1, fx: 0, fy: 0.02, y: 0.75, ring: 0.8, floorA: 1 },
+      gather: { pitch: 0.42, dist: 8.2, fy: 0.08, y: 0.2 },
+      reveal: { yaw: 0, pitch: 0.22, dist: 8.8, height: 0, fx: 0, fy: 0.46, scale: 0.62, y: 0, ring: 0.9, floorA: 0.55 },
+      summary: { yaw: 0, pitch: 0.5, dist: 10, height: 0, fx: 0, fy: 0.7, scale: 0.4, y: 0, ring: 0.5, floorA: 0.5 },
+    };
+    this.width = () => innerWidth - 44;
+  }
+
+  mount() {
+    const { app } = this;
+    this.wallet = photonView(app);
+    this.pity = pityView(app);
+    this.badge = h('i.badge');
+    this.top = h('header.top', h('div.brand', h('b', 'PRIME'), h('span', 'GACHA')), this.wallet, h('button.ic', { type: 'button', 'aria-label': '설정', onclick: () => this.sheet('설정', settingsView(app)) }, icon('set')));
+    this.main = h('main.stage-ui');
+    this.nav = h('nav.tabs', { 'aria-label': '메뉴' }, TABS.map(([id, t]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { app.sound.move(); app.go(id); } }, icon(id), h('span', t), id === 'reward' && this.badge)), h('i.tab-mark'));
+    app.root.append(this.top, this.main, this.nav);
+    this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
+  }
+
+  #draw() {
+    const { app } = this;
+    this.hint = h('p.stage-hint');
+    const el = h('section.screen.s-draw', h('div.draw-top', this.hint, h('button.pill', { type: 'button', onclick: () => this.sheet('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')), h('div.draw-bottom', this.pity, drawButtons(app)));
+    return { el, update: () => { this.pity.update(); const s = app.store.summary; this.hint.replaceChildren(h('b', ko(s.own)), ` / ${ko(app.pool.size)}개 수집`); } };
+  }
+
+  #codex() {
+    const { app } = this;
+    const f = (this.filter = { grades: new Set(), own: false, sort: 'num', feature: null, query: '' });
+    const scroller = h('div.scroll.codex-grid');
+    const count = h('small');
+    const empty = h('p.empty');
+    const input = h('input', { id: 'codex-q', type: 'search', inputmode: 'numeric', placeholder: '수로 찾기', autocomplete: 'off', oninput: (e) => { f.query = e.target.value; refresh(); } });
+    const grades = h('div.chips', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', 'aria-pressed': 'false', 'aria-label': G.name, onclick: (e) => { f.grades.has(g) ? f.grades.delete(g) : f.grades.add(g); e.currentTarget.setAttribute('aria-pressed', String(f.grades.has(g))); app.sound.tap(); refresh(); } }, emblem(g), h('span', G.name))));
+    const own = h('button.pill', { type: 'button', 'aria-pressed': 'false', onclick: () => { f.own = !f.own; own.setAttribute('aria-pressed', String(f.own)); app.sound.tap(); refresh(); } }, '만난 소수만');
+    const sort = h('select', { id: 'codex-sort', 'aria-label': '정렬', onchange: (e) => { f.sort = e.target.value; refresh(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t)));
+    const tag = h('button.pill.tag', { type: 'button', hidden: true, onclick: () => { f.feature = null; refresh(); } });
+    let grid;
+    const refresh = () => {
+      const list = select(app, f);
+      count.textContent = `${ko(list.length)}개`;
+      tag.hidden = !f.feature;
+      if (f.feature) tag.replaceChildren(app.pool.featureById.get(f.feature).name, icon('close'));
+      empty.textContent = list.length ? '' : explain(f.query, factor);
+      grid?.set(list);
+    };
+    const el = h('section.screen.s-codex', h('div.bar-row', h('label.search', icon('search'), input), sort), grades, h('div.bar-row.thin', own, tag, count), scroller, empty);
+    return {
+      el, update: (why) => { if (why !== 'enter' && why !== 'replace') return; grid ??= new Grid({ scroller, rowH: 84, gap: 7, cols: (w) => Math.max(3, Math.floor(w / 88)), render: (i) => cell(app, i, () => { app.sound.tap(); this.openPrime(i); }) }); refresh(); },
+      refresh,
+    };
+  }
+
+  #traits() {
+    const { app } = this;
+    const cats = Object.entries(app.pool.categories);
+    let cat = cats[0][0];
+    const list = h('div.scroll.trait-list');
+    const seg = h('div.chips.cats', cats.map(([id, t]) => h('button', { type: 'button', 'data-c': id, onclick: () => { cat = id; app.sound.tap(); paint(true); } }, t)));
+    const paint = (anim) => {
+      for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.c === cat));
+      const seen = app.store.summary.feat;
+      const fs = app.pool.features.filter((x) => x.cat === cat).sort((a, b) => a.w - b.w || a.k - b.k);
+      list.replaceChildren(h('button.how-open', { type: 'button', onclick: () => this.sheet('희소성 값이 정해지는 방법', howView(app)) }, icon('info'), '희소성 값은 어떻게 정해지나요?'), ...fs.map((x) => this.#trait(x, seen.get(x.id) || 0)));
+      list.scrollTop = 0;
+      if (anim) stagger([...list.children].slice(0, 12), { step: 26, y: 12, ms: 380 });
+    };
+    return { el: h('section.screen.s-traits', seg, list), update: (why) => { if (why === 'enter' || why === 'replace') paint(); } };
+  }
+
+  #trait(f, seen) {
+    const secret = f.story && !seen;
+    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.#openTrait(f, seen); } },
+      h('div.tr-t', h('strong', secret ? '아직 만나지 못한 이야기' : f.name), h('b', `+${f.w}`)),
+      h('p', secret ? '이 이야기를 가진 소수를 뽑으면 열려요.' : f.desc),
+      h('div.tr-b', h('div.bar', h('i', { style: { transform: `scaleX(${seen / f.n})` } })), h('small', `${ko(seen)} / ${ko(f.n)}`)));
+  }
+
+  #openTrait(f, seen) {
+    if (f.story) { if (seen) this.openPrime(f.members[0]); else this.app.sound.deny(); return; }
+    const go = () => { this.closeSheet(); Object.assign(this.filter, { feature: f.id, query: '', own: false, grades: new Set() }); this.app.go('codex'); };
+    this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이고, 지금까지 ${ko(seen)}개를 만났어요.`), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 모아 보기')));
+  }
+
+  #log() { const v = logView(this.app, { onopen: (i) => this.openPrime(i) }); return { el: h('section.screen.s-log', h('div.scroll', v)), update: (w) => { if (w === 'enter' || w === 'replace') v.update(); } }; }
+  #reward() { const v = rewardView(this.app); return { el: h('section.screen.s-reward', h('div.scroll', v)), update: () => { if (this.app.tab === 'reward') v.update(); } }; }
+
+  /** 화면 전환: 비스듬한 유리 날이 지나가며 다음 화면을 꺼냅니다. */
+  show(tab, first) {
+    const { app } = this;
+    const next = this.screens[tab];
+    const old = this.main.firstElementChild;
+    const i = TABS.findIndex(([id]) => id === tab);
+    this.nav.style.setProperty('--at', i);
+    for (const b of this.nav.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+    if (old === next.el) return;
+    this.main.replaceChildren(next.el);
+    next.update('enter');
+    to(app.stage.v, { ...this.poses[tab] }, first ? 0 : 900);
+    if (!first) { app.wipe_(); stagger(next.el.children, { y: 26, step: 45, delay: 90 }); }
+  }
+
+  update(why) {
+    this.wallet.update();
+    const n = this.app.store.pending;
+    this.badge.textContent = n || '';
+    this.badge.hidden = !n;
+    this.screens[this.app.tab]?.update(why);
+  }
+
+  cinema(on) {
+    for (const el of [this.top, this.main, this.nav]) { el.inert = on; el.classList.toggle('away', on); }
+  }
+
+  reveal(item, { single }) { return revealView(this.app, item, { single, width: this.width(), max: 128 }); }
+  summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }
+  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width(), onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
+  shortage(n) {
+    const need = this.app.store.cost(n) - this.app.store.photons();
+    this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`);
+  }
+
+  /** 아래에서 올라오는 시트. 손잡이를 끌어내리거나 바깥을 누르면 닫힙니다. */
+  sheet(title, body) {
+    this.closeSheet(true);
+    const close = () => this.closeSheet();
+    const grip = h('div.grip', h('i'));
+    const card = h('div.sheet-card', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '소수 정보' }, grip, title && h('h2', title), h('button.ic.x', { type: 'button', 'aria-label': '닫기', onclick: close }, icon('close')), h('div.scroll', body));
+    const el = (this.open = h('div.sheet', { onclick: (e) => { if (e.target === el) close(); } }, card));
+    this.app.root.append(el);
+    body.update?.();
+    this.body = body;
+    this.app.sound.move();
+    play(el, [{ opacity: 0 }, { opacity: 1 }], 240);
+    play(card, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 520);
+    let y0 = null;
+    grip.addEventListener('pointerdown', (e) => { y0 = e.clientY; grip.setPointerCapture(e.pointerId); });
+    grip.addEventListener('pointermove', (e) => { if (y0 !== null) card.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+    const up = (e) => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d > 90) close(); else { card.style.transition = 'transform .25s'; card.style.transform = ''; setTimeout(() => { card.style.transition = ''; }, 260); } };
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+    if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
+  }
+
+  closeSheet(quiet) {
+    const el = this.open;
+    if (!el) return false;
+    this.open = null;
+    this.body = null;
+    if (!quiet) this.app.sound.tap();
+    const card = el.firstElementChild;
+    card.animate([{ transform: getComputedStyle(card).transform }, { transform: 'translateY(100%)' }], { duration: clock.reduced ? 1 : 260, easing: 'ease-in', fill: 'forwards' });
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: clock.reduced ? 1 : 260, fill: 'forwards' }).finished.then(() => el.remove());
+    return true;
+  }
+}

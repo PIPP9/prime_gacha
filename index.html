@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>소수 가챠</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="수의 체를 통과한 소수를 뽑아 모으는 게임. 소수마다 가진 특징이 희소성을 정하고, 희소성이 등급을 정합니다.">
+<meta name="theme-color" content="#e9f4ff">
+<meta name="color-scheme" content="light">
+<meta property="og:title" content="소수 가챠">
+<meta property="og:description" content="수의 체를 통과한 소수를 뽑아 모으세요.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/fonts/pg-num-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/primes.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="app"></div>
+<div id="boot"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 37 78 92H22L4 37Z"/></svg><p>소수를 거르고 있어요</p></div></div>
+<noscript>이 게임은 자바스크립트가 필요해요.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
