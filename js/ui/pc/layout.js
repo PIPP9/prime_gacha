@@ -45,7 +45,7 @@ export class PcLayout {
   #key(e) {
     const { app } = this;
     if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (this.dialog) { if (e.key === 'Escape') this.closeModal(); return; }
+    if (this.dialog) return;
     if (app.director.busy) return;
     const k = e.key.toLowerCase();
     const t = TABS.find(([, , n]) => n === k);
@@ -193,6 +193,7 @@ export class PcLayout {
     this.app.sound.move();
     play(el, [{ opacity: 0 }, { opacity: 1 }], 240);
     play(card, [{ opacity: 0, transform: 'perspective(1200px) rotateX(-9deg) translateY(34px)' }, { opacity: 1, transform: 'perspective(1200px)' }], 560);
+    this.leave = this.app.layers.open(() => this.closeModal());
     card.focus({ preventScroll: true });
   }
 
@@ -200,6 +201,7 @@ export class PcLayout {
     const el = this.dialog;
     if (!el) return false;
     this.dialog = null;
+    this.leave();
     this.body = null;
     if (!quiet) this.app.sound.tap();
     el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => el.remove());

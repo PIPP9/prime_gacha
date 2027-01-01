@@ -86,7 +86,9 @@ export class Director {
     const count = h('b', ko(CELLS * CELLS - 1));
     const label = h('span', '체를 준비하고 있어요');
     const ticks = SIEVE_PRIMES.map((p) => h('i', String(p)));
-    const skip = h('button.skip', { type: 'button', onclick: (e) => { e.stopPropagation(); clock.rate = 40; sound.tap(); } }, '건너뛰기', icon('right'));
+    const hurry = () => { clock.rate = 40; sound.tap(); };
+    const leave = app.layers.open(hurry, hurry);
+    const skip = h('button.skip', { type: 'button', onclick: (e) => { e.stopPropagation(); hurry(); } }, '건너뛰기', icon('right'));
     const hud = h('div.cine', { onclick: () => { if (clock.rate < 3) clock.rate = 3; } },
       h('div.cine-hud', h('small', '남은 수'), count, label, h('div.ticks', ticks)), skip);
     app.root.append(hud);
@@ -99,6 +101,7 @@ export class Director {
       await to(v, { ...pose.sieve, dim: 0.5, tintAmt: 0.6, tint: GRADES[best].tint }, 500);
       v.sides = GRADES[best].sides;
       await wait(300);
+      leave();
       hud.remove();
       return;
     }
@@ -148,6 +151,7 @@ export class Director {
     to(v, { scale: 0.42, charge: 1, rays: 1, star: best >= 3 ? 1 : 0.4, ca: 0.8 }, 300, ease.in);
     await wait(310);
     clock.rate = Math.min(clock.rate, 1);
+    leave();
     hud.remove();
   }
 

@@ -10,6 +10,7 @@ import { FlatStage } from './stage/flat.js';
 import { h, ko, date } from './ui/common/dom.js';
 import { clock, tick, play } from './ui/common/anim.js';
 import { Sound } from './ui/common/sound.js';
+import { Layers } from './ui/common/layers.js';
 import { Director } from './ui/common/director.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
@@ -47,13 +48,13 @@ class App {
     this.store = new Store(pool, this.keeper.load(), (d) => this.keeper.save(d));
     this.#stage();
     this.motion();
+    this.layers = new Layers(() => `${location.search}#${this.tab}`);
     this.director = new Director(this);
     this.layout = new (kind === 'mobile' ? mod.MobileLayout : mod.PcLayout)(this);
     this.layout.mount();
     this.store.addEventListener('change', (e) => { if (this.director.busy) return; this.layout.update(e.detail); if (e.detail === 'face' || e.detail === 'replace') this.director.dress(); });
     this.cloud.addEventListener('change', () => this.layout.body?.update?.());
     addEventListener('hashchange', () => this.go(location.hash.slice(1), false));
-    addEventListener('popstate', () => { this.layout.closeSheet?.(); });
     addEventListener('resize', () => this.resize());
     addEventListener('pointerdown', () => this.sound.wake(), { once: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.flush(); else this.last = 0; });
@@ -128,7 +129,7 @@ class App {
     if (!TABS.includes(tab) || this.director.busy) return;
     this.layout.closeSheet?.(true);
     this.tab = tab;
-    if (push && location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);
+    if (push && location.hash.slice(1) !== tab) history.replaceState(history.state, '', `#${tab}`);
     this.layout.show(tab);
     this.layout.update('tab');
   }

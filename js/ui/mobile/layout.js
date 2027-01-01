@@ -161,13 +161,14 @@ export class MobileLayout {
     const up = (e) => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d > 90) close(); else { card.style.transition = 'transform .25s'; card.style.transform = ''; setTimeout(() => { card.style.transition = ''; }, 260); } };
     grip.addEventListener('pointerup', up);
     grip.addEventListener('pointercancel', up);
-    if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
+    this.leave = this.app.layers.open(close);
   }
 
   closeSheet(quiet) {
     const el = this.open;
     if (!el) return false;
     this.open = null;
+    this.leave();
     this.body = null;
     if (!quiet) this.app.sound.tap();
     const card = el.firstElementChild;

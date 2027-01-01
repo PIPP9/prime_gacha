@@ -52,9 +52,8 @@ export function revealView(app, item, { single, width, max }) {
   const buttons = item.demo ? [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '확인')] : single
     ? [h('button.btn.ghost', { type: 'button', onclick: () => done(0) }, '확인'), h('button.btn.main', { type: 'button', onclick: () => done(1) }, h('span', '한 번 더'), photon(COST))]
     : [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '계속')];
-  const done = (v) => { app.sound.tap(); removeEventListener('keydown', keys); finish(v); };
-  const keys = (e) => { if (e.key === 'Escape') done(0); else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) done(0); };
-  addEventListener('keydown', keys);
+  const done = (v) => { app.sound.tap(); leave(); finish(v); };
+  const leave = app.layers.open(() => done(0), () => done(0));
   const el = h(`section.reveal.g${item.g}`, { role: 'dialog', 'aria-label': `${G.name} 등급 소수 ${s}` },
     h('div.rv-main',
       h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.demo ? h('em', item.demo) : item.isNew ? h('em.new', '첫 만남') : h('em', `${item.copies}번째 만남`, photon(item.refund, '.plus'))),
@@ -90,9 +89,9 @@ export function summaryView(app, r, { spotlight, open }) {
   const foot = h('div.sm-foot',
     h('button.btn.ghost', { type: 'button', onclick: () => end(0) }, '확인'),
     h('button.btn.main', { type: 'button', onclick: () => end(MULTI) }, h('span', `${MULTI}연 다시`), photon(MULTI_COST)));
-  const end = (v) => { sound.tap(); removeEventListener('keydown', keys); finish(v); };
-  const keys = (e) => { if (e.target instanceof HTMLButtonElement && e.key === 'Enter') return; if (e.key === 'Escape' || e.key === 'Enter') { if (foot.classList.contains('on')) end(0); else fast = true; } };
-  addEventListener('keydown', keys);
+  const end = (v) => { sound.tap(); leave(); finish(v); };
+  const next = () => { if (foot.classList.contains('on')) end(0); else fast = true; };
+  const leave = app.layers.open(next, next);
   const plates = r.items.map((item) => {
     const s = pool.nums[item.i];
     const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}`, onclick: () => { if (el.classList.contains('open')) { sound.tap(); open(item.i); } else fast = true; } },
