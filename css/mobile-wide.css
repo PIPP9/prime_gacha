@@ -37,7 +37,7 @@
 [data-turn=wide] .draw-l strong { font-size: 17px; }
 
 /* 도감: 거르는 단추는 왼쪽 기둥, 칸은 높이를 다 씁니다. */
-[data-turn=wide] .s-codex { display: grid; grid-template: "bar bar" 48px "chips cells" auto "own cells" minmax(0, 1fr) / 128px minmax(0, 1fr); gap: 0 12px; overflow: hidden; }
+[data-turn=wide] .s-codex { display: grid; grid-template: "bar bar" 48px "chips cells" auto "own cells" minmax(0, 1fr) / 138px minmax(0, 1fr); gap: 0 12px; overflow: hidden; }
 [data-turn=wide] .s-codex > .bar-row:not(.thin) { grid-area: bar; margin-right: calc(var(--hud, 220px) - var(--pr) + 8px); }
 [data-turn=wide] .s-codex .search, [data-turn=wide] .s-codex select { height: 40px; }
 [data-turn=wide] .s-codex .chips { grid-area: chips; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start; }
@@ -47,7 +47,7 @@
 [data-turn=wide] .s-codex > .thin .pill { justify-content: center; min-height: 40px; padding: 0 8px; white-space: normal; text-align: center; line-height: 1.25; }
 [data-turn=wide] .s-codex > .thin small { margin: 0; padding: 0; text-align: center; }
 [data-turn=wide] .s-codex .codex-grid { grid-area: cells; margin-left: 0; padding-left: 2px; }
-[data-turn=wide] .s-codex .empty { inset: 84px var(--pr) auto 160px; }
+[data-turn=wide] .s-codex .empty { inset: 84px var(--pr) auto 172px; }
 
 /* 특징: 분류는 첫 줄, 목록은 여러 줄로 */
 [data-turn=wide] .s-traits .cats { height: 48px; align-items: center; margin: 0 calc(var(--hud, 220px) - var(--pr) + 6px) 0 -14px; padding: 0 20px 0 14px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
@@ -56,9 +56,10 @@
 [data-turn=wide] .trait-list > .trait { display: flex; flex-direction: column; }
 [data-turn=wide] .trait-list > .trait > :last-child { margin-top: auto; }
 
-/* 기록과 보상: 첫 줄에 화면 이름, 아래는 두 줄로 */
-[data-turn=wide] .s-log::before, [data-turn=wide] .s-reward::before { content: "기록"; flex: none; font-size: 19px; font-weight: 600; line-height: 48px; margin-bottom: -6px; }
+/* 기록, 보상, 대전: 첫 줄에 화면 이름, 아래는 두 줄로 */
+[data-turn=wide] .s-log::before, [data-turn=wide] .s-reward::before, [data-turn=wide] .s-battle::before { content: "기록"; flex: none; font-size: 19px; font-weight: 600; line-height: 48px; margin-bottom: -6px; }
 [data-turn=wide] .s-reward::before { content: "보상"; }
+[data-turn=wide] .s-battle::before { content: "대전"; }
 [data-turn=wide] .logs { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px 14px; align-items: start; }
 [data-turn=wide] .logs > .trial-note { grid-column: 1 / -1; }
 [data-turn=wide] .log-a, [data-turn=wide] .log-b { display: grid; gap: 10px; }
