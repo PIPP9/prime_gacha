@@ -116,6 +116,16 @@
 [data-turn=wide] .bt-go { grid-template-columns: 1fr; gap: 7px; }
 [data-turn=wide] .bt-go .bt-foe > small { display: none; }
 [data-turn=wide] .bt-go .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+[data-turn=wide] .bt-go .seg button { padding: 0 2px; text-align: center; white-space: nowrap; }
+[data-turn=wide] .bt-slot.void.bench { display: none; }
+[data-turn=wide] .bt-fuse { gap: 8px; }
+[data-turn=wide] .bt-fuse .set-note { margin: 0; }
+[data-turn=wide] .bt-fuse .btn.main ~ .set-note { order: 9; }
 [data-turn=wide] .bt-start .btn { min-height: 46px; padding-inline: 8px; }
+[data-turn=wide] .bt-online { flex-direction: column; gap: 0; line-height: 1.25; }
 [data-turn=wide] .bt-slot { min-height: 66px; }
+[data-turn=wide] .bt-slot b { white-space: nowrap; }
+[data-turn=wide] .bt-note { padding: 9px 13px; }
+[data-turn=wide] .bt-note p { font-size: 12.5px; line-height: 1.4; }
+@media (max-width: 640px) { [data-turn=wide] .bt-slot b { font-size: 12.5px; } [data-turn=wide] .bt-note p { display: none; } [data-turn=wide] .bt-note { flex-wrap: nowrap; } }
 [data-turn=wide] .bt-top { gap: 8px; }

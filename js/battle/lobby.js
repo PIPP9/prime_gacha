@@ -130,7 +130,7 @@ const record = (b) => (b.win + b.lose + b.draw ? `${ko(b.win)}승 ${ko(b.lose)}�
 const seg = (items, now, pick) => h('div.seg', items.map(([t, v]) => h(`button${v === now ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(v === now), onclick: () => pick(v) }, t)));
 
 /** 필드 크기와 상대 고르기, 시작 단추 */
-const say = (L) => { const S = SIZES[L.k]; return h('div.bt-say', h('p.set-note', `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전하는 법', howto()); } }, '하는 법')); };
+const say = (L, brief) => { const S = SIZES[L.k]; return h('div.bt-say', h('p.set-note', brief ? `소수 ${S.deck}개, ${S.turns}턴까지` : `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전하는 법', howto()); } }, '하는 법')); };
 function starter(L, paint, note = say(L)) {
   return h('div.bt-start.panel',
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
@@ -260,7 +260,7 @@ export function mobileLobby(app, { sheet, close }) {
   const paint = () => {
     L.probe(paint);
     const flat = wide(), start = starter(L, paint, flat ? null : say(L));
-    bar.replaceChildren(...(flat ? [h('h2', '대전'), say(L)] : []));
+    bar.replaceChildren(...(flat ? [h('h2', '대전'), say(L, true)] : []));
     go.replaceChildren(...(flat ? [start] : []));
     top.replaceChildren(...[notice(L), !flat && start,
       h('div.sec-head', L.on ? tabs(L, paint) : h('h3', '견본 덱'), L.on ? h('button.pill', { type: 'button', onclick: async (e) => { await L.auto(e.currentTarget); } }, '자동 편성') : null),
