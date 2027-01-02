@@ -1,5 +1,5 @@
 // 대전이 그려지는 판. 캔버스와 카메라, 손짓, 칸 위에 떠오르는 글자를 맡습니다.
-//   한 손가락으로 밀면 돌고, 두 손가락으로 벌리면 다가가고, 두 손가락으로 밀면 옆으로 갑니다.
+//   한 손가락으로 밀면 땅을 끌어 옮기고, 두 손가락으로 밀면 기울고 돌고, 벌리면 다가갑니다. (hands.js)
 //   마우스는 왼쪽으로 끌면 돌고, 오른쪽으로 끌면 옆으로 가고, 휠로 다가갑니다.
 import { h } from '../ui/common/dom.js';
 import { clamp } from '../stage/math.js';
@@ -7,8 +7,9 @@ import { to, ease, clock } from '../ui/common/anim.js';
 import { Gfx } from './view/gfx.js';
 import { FlatGfx } from './view/flat.js';
 import { Board } from './view/board.js';
+import { Hands } from './hands.js';
 
-const TAP = 9, LONG = 420;
+const LONG = 420;
 
 export class Arena {
   constructor(host, view, { flat = false, cap = 1.75, low = false, font = '"PG Num", sans-serif', ontap = () => {}, onlong = () => {}, onhover } = {}) {
@@ -20,7 +21,8 @@ export class Arena {
     this.cam = this.board.cam;
     this.floats = new Set();
     this.free = false;            // 손짓으로 카메라를 움직여도 되는지
-    this.spin = 0;
+    this.spin = 0;                // 마우스로 돌리다 놓았을 때의 남은 힘
+    this.slide = null;            // 손가락으로 밀다 놓았을 때의 남은 힘
     this.#hands();
     this.resize();
   }
@@ -47,48 +49,69 @@ export class Arena {
 
   #hands() {
     const c = this.canvas;
-    const P = new Map();
-    let start = null, pair = null, moved = 0, timer = 0, held = false;
+    let timer = 0, last = 0;
     const local = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    const two = () => { const [a, b] = [...P.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+    const free = (f) => (...a) => { if (!this.free) return; f(...a); this.cam.clamp(); this.touched = true; };
+    const H = new Hands({
+      grab: () => { this.spin = 0; this.slide = null; this.held = true; },
+      tap: (p) => this.ontap(this.at(...p)),
+      move: free((a, b, mouse) => {
+        if (mouse) { this.pan(b[0] - a[0], b[1] - a[1]); return; }
+        const { cam } = this, x = cam.x, z = cam.z, now = performance.now(), dt = Math.max(8, now - last) / 1000;
+        this.#grip();
+        this.drag(a, b);
+        const v = this.slide || [0, 0], k = last ? 0.35 : 0;
+        this.slide = [lerp2(v[0], (cam.x - x) / dt, k), lerp2(v[1], (cam.z - z) / dt, k)];
+        last = now;
+      }),
+      orbit: free((dx, dy, mouse) => {
+        const { cam } = this, k = 4.2 / Math.min(700, this.size[0]);
+        this.#grip();
+        cam.yaw -= dx * k; cam.pitch += dy * k * 0.75;
+        if (mouse) this.spin = lerp2(this.spin, -dx * k * 60, 0.35);
+        last = performance.now();
+      }),
+      // 두 손가락 사이의 땅이 그 자리에 머물게 다가가고 돕니다.
+      pinch: free((k, a, p, q) => {
+        const { cam } = this;
+        this.#grip();
+        cam.update(...cam.size);
+        const on = this.#land(p);
+        cam.yaw += a; this.zoom(k); cam.update(...cam.size);
+        const now = on && this.#land(q);
+        if (now) this.#shift(on, now);
+      }),
+      drop: () => {
+        const v = this.slide, top = this.cam.dist * 2.2;
+        if (v) { const m = Math.hypot(...v); if (m > top) { v[0] *= top / m; v[1] *= top / m; } }
+        if (performance.now() - last > 80 || clock.reduced) { this.spin = 0; this.slide = null; }
+        last = 0;
+      },
+    });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
       try { c.setPointerCapture(e.pointerId); } catch { /* 이미 떼어진 손가락 */ }
-      P.set(e.pointerId, local(e));
-      this.spin = 0;
-      if (P.size === 1) {
-        start = local(e); moved = 0; held = false;
-        clearTimeout(timer);
-        timer = setTimeout(() => { if (P.size === 1 && moved < TAP) { held = true; const i = this.at(...start); if (i >= 0) this.onlong(i); } }, LONG);
-      } else { clearTimeout(timer); pair = two(); moved = 99; }
-    });
-    c.addEventListener('pointermove', (e) => {
-      const q = local(e), p = P.get(e.pointerId);
-      if (!p) { if (this.onhover && e.pointerType === 'mouse') this.onhover(this.at(...q)); return; }
-      P.set(e.pointerId, q);
-      const dx = q[0] - p[0], dy = q[1] - p[1];
-      moved += Math.hypot(dx, dy);
-      if (moved < TAP || !this.free || held) return;
-      if (P.size >= 2) {
-        const n = two();
-        if (pair) { this.zoom(pair.d / Math.max(20, n.d)); this.pan(n.x - pair.x, n.y - pair.y); let t = n.a - pair.a; t = Math.atan2(Math.sin(t), Math.cos(t)); if (Math.abs(t) < 0.4) this.cam.yaw += t; }
-        pair = n;
-      } else if (e.buttons & 6) this.pan(dx, dy);
-      else { const k = 4.2 / Math.min(700, this.size[0]); this.cam.yaw -= dx * k; this.cam.pitch = clamp(this.cam.pitch + dy * k * 0.75, 0.32, 1.5); this.spin = lerp2(this.spin, -dx * k * 60, 0.35); this.touched = true; }
-      this.cam.clamp();
-    });
-    const up = (e) => {
-      if (!P.delete(e.pointerId)) return;
+      const p = local(e);
+      last = 0;
+      H.down(e.pointerId, p, { mouse: e.pointerType === 'mouse', right: e.button > 0 });
       clearTimeout(timer);
-      if (P.size === 1) pair = null;
-      if (P.size) return;
-      if (moved < TAP && !held && e.type === 'pointerup' && e.button === 0) { const i = this.at(...start); this.ontap(i); }
-      if (performance.now() - (this.stamp || 0) > 80) this.spin = 0;
-    };
+      if (H.count === 1) timer = setTimeout(() => { if (!H.resting) return; H.hush(); const i = this.at(...p); if (i >= 0) this.onlong(i); }, LONG);
+    });
+    c.addEventListener('pointermove', (e) => { if (!H.move(e.pointerId, local(e)) && this.onhover && e.pointerType === 'mouse') this.onhover(this.at(...local(e))); });
+    const up = (e) => { clearTimeout(timer); H.up(e.pointerId, e.type === 'pointerup'); this.held = H.count > 0; };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
-    c.addEventListener('pointermove', () => { this.stamp = performance.now(); });
     c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.free) { this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0018)); this.cam.clamp(); } }, { passive: false });
+  }
+  /** 손이 닿으면 스스로 움직이던 카메라를 그 자리에서 멈춥니다. */
+  #grip() { to(this.cam, this.cam.get(['x', 'z', 'yaw', 'pitch', 'dist']), 0); }
+  /** 화면의 점 아래에 있는 땅. 하늘 가까이면 null */
+  #land(p) { const { cam } = this, k = cam.size[0] / this.size[0], d = cam.ray(p[0] * k, p[1] * k); if (d[1] / Math.hypot(...d) > -0.12) return null; const t = (cam.y - cam.eye[1]) / d[1]; return [cam.eye[0] + d[0] * t, cam.eye[2] + d[2] * t]; }
+  #shift(p, q) { const { cam } = this, dx = p[0] - q[0], dz = p[1] - q[1], s = Math.min(1, (cam.dist * 0.8) / (Math.hypot(dx, dz) || 1)); cam.x += dx * s; cam.z += dz * s; }
+  /** 손가락 아래의 땅이 손가락을 따라오게 옮깁니다. 하늘 가까이를 밀면 가운데를 기준으로 옮깁니다. */
+  drag(a, b) {
+    const p = this.#land(a), q = this.#land(b);
+    if (p && q) this.#shift(p, q); else this.pan(b[0] - a[0], b[1] - a[1]);
   }
   /** 화면의 점이 가리키는 칸. 유닛을 누르면 그 유닛이 선 칸 */
   at(x, y) {
@@ -112,6 +135,7 @@ export class Arena {
 
   /** 카메라를 칸 앞으로 옮깁니다. */
   look(i, { dist, ms = 620, pitch, yaw } = {}) {
+    this.slide = null;
     const p = this.cam.spot(i), { cam } = this;
     const [w, hh] = this.size;
     const m = Math.max(0, this.view.F.n / 2 - Math.min(5, (dist || cam.dist) * 0.3 * Math.min(1, w / hh)));
@@ -124,7 +148,7 @@ export class Arena {
   }
   /** 그 칸이 점수판과 아래쪽 판에 가리지 않고 보이는지 */
   sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, low = this.board.lift > 0.1 ? 0.6 : 0.78; return !!p && p[0] > w * 0.12 && p[0] < w * 0.88 && p[1] > hh * 0.16 && p[1] < hh * low; }
-  home(ms = 700) { const { cam, board } = this; const now = cam.get(); board.home(); const h2 = cam.get(); cam.mix(now, now, 1); const yaw = h2.yaw + Math.round((now.yaw - h2.yaw) / (Math.PI * 2)) * Math.PI * 2; return to(cam, { ...h2, yaw }, clock.reduced ? 1 : ms, ease.inOut); }
+  home(ms = 700) { this.slide = null; const { cam, board } = this; const now = cam.get(); board.home(); const h2 = cam.get(); cam.mix(now, now, 1); const yaw = h2.yaw + Math.round((now.yaw - h2.yaw) / (Math.PI * 2)) * Math.PI * 2; return to(cam, { ...h2, yaw }, clock.reduced ? 1 : ms, ease.inOut); }
   turn(d) { const q = Math.PI / 2; const want = (Math.round(this.cam.yaw / q) + d) * q; return to(this.cam, { yaw: want }, 380, ease.out); }
 
   /** 칸 위에 글자를 띄웁니다. */
@@ -144,6 +168,8 @@ export class Arena {
     const { cam } = this;
     if (this.free) {
       if (Math.abs(this.spin) > 0.02) { cam.yaw += this.spin * dt; this.spin *= Math.exp(-dt * 5); }
+      const v = this.slide;
+      if (v && !this.held) { cam.x += v[0] * dt; cam.z += v[1] * dt; const e = Math.exp(-dt * 5.5); v[0] *= e; v[1] *= e; cam.clamp(); if (Math.hypot(...v) < 0.05) this.slide = null; }
       cam.y += (cam.ground(cam.x, cam.z) * 0.6 - cam.y) * (1 - Math.exp(-dt * 4));
     }
     this.board.frame(dt);

@@ -299,3 +299,23 @@ test('자동 대전이 끝까지 가고, 셈이 어긋나지 않으며, 숨긴 �
     assert.deepEqual(R.result, M.result); assert.deepEqual(R.own, M.own);
   }
 });
+
+test('손짓: 한 손가락은 이동, 두 손가락은 기울이기와 벌리기, 누르기는 그대로', async () => {
+  const { Hands } = await import('../js/battle/hands.js');
+  const play = (steps) => { const log = []; const H = new Hands({ tap: () => log.push('tap'), move: () => log.push('move'), orbit: (x, y) => log.push('orbit', x, y), pinch: (k) => log.push(k > 1 ? 'pinch 멀리' : 'pinch 가까이') }); for (const [f, ...a] of steps) H[f](...a); return log.filter((x) => typeof x === 'string').filter((x, i, l) => x !== l[i - 1]); };
+  // 손이 조금 떨려도 누른 것입니다. 여러 번 떨려 온 길이 길어도 마찬가지입니다.
+  assert.deepEqual(play([['down', 1, [100, 100]], ...Array.from({ length: 20 }, (_, i) => ['move', 1, [100 + (i % 2) * 5, 102]]), ['up', 1]]), ['tap']);
+  assert.deepEqual(play([['down', 1, [100, 100]], ...[8, 20, 40, 60].map((d) => ['move', 1, [100 + d, 100]]), ['up', 1]]), ['move']);
+  assert.deepEqual(play([['down', 1, [100, 100]], ['up', 1, false]]), []);                                   // 취소된 손가락
+  const two = [['down', 1, [150, 300]], ['down', 2, [250, 300]]], lift = [['up', 1], ['up', 2]];
+  const both = (f) => [3, 9, 20, 45, 80].flatMap((d) => [1, 2].map((id) => ['move', id, f(id, d)]));
+  for (const f of [(id, d) => [(id > 1 ? 250 : 150) + d, 300], (id, d) => [id > 1 ? 250 : 150, 300 - d], (id, d) => [(id > 1 ? 250 : 150) - d, 300 + d]]) assert.deepEqual(play([...two, ...both(f), ...lift]), ['orbit']);
+  assert.deepEqual(play([...two, ...both((id, d) => [id > 1 ? 250 + d : 150 - d, 300]), ...lift]), ['pinch 가까이']);
+  assert.deepEqual(play([...two, ...[5, 15, 32, 60].map((d) => ['move', 2, [250 + d, 300]]), ...lift]), ['pinch 가까이']);   // 하나는 짚고 하나만 벌리기
+  // 빠르게 밀어 한 번에 크게 움직여도 벌리기로 잘못 보지 않습니다.
+  assert.deepEqual(play([...two, ...[28, 70, 120].flatMap((d) => [1, 2].map((id) => ['move', id, [(id > 1 ? 250 : 150) + d, 300]])), ...lift]), ['orbit']);
+  // 한 손가락을 먼저 떼어도 누른 것이 되지 않고, 남은 손가락은 문턱을 넘어야 밉니다.
+  assert.deepEqual(play([...two, ...both((id, d) => [(id > 1 ? 250 : 150) + d, 300]), ['up', 1], ['move', 2, [334, 302]], ['up', 2]]), ['orbit']);
+  // 마우스는 왼쪽이 돌리기, 오른쪽이 이동
+  for (const [right, want] of [[false, 'orbit'], [true, 'move']]) assert.deepEqual(play([['down', 1, [9, 9], { mouse: true, right }], ['move', 1, [40, 9]], ['move', 1, [60, 9]], ['up', 1]]), [want]);
+});
