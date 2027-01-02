@@ -56,7 +56,8 @@
 [data-turn=wide] .b-uh .emblem { width: 20px; height: 20px; }
 [data-turn=wide] .b-uh b { font-size: 18px; }
 [data-turn=wide] .b-uh span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-[data-turn=wide] .b-stats { gap: 4px 8px; }
+[data-turn=wide] .b-stats { gap: 4px 6px; grid-template-columns: 1.17fr 1.17fr 1.04fr .96fr; }
+[data-turn=wide] .b-stats :is(.s-move, .s-range) dt { letter-spacing: -.05em; }
 [data-turn=wide] .b-stats dt { font-size: 11px; }
 [data-turn=wide] .b-stats dd, [data-turn=wide] .b-stats dd .w { font-size: 13px; }
 [data-turn=wide] .b-stats div { gap: 0 5px; }
