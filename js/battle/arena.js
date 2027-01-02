@@ -167,7 +167,7 @@ export class Arena {
     }
     if (!best) return null;
     const mid = (k) => { const v = best.map((s) => s[k]); return (Math.min(...v) + Math.max(...v)) / 2; };
-    const n = this.view.F.n, edge = (half) => Math.max(0, n / 2 - Math.max(1, half - 0.6));
+    const n = this.view.F.n, edge = (half) => Math.max(0, n / 2 - Math.max(0.8, half === hz ? half * 0.5 : half - 0.6));   // 아래쪽 단추에 가리지 않게 앞뒤는 더 넉넉히
     return to(cam, { x: clamp(mid(0), -edge(X), edge(X)), z: clamp(mid(2), -edge(Z), edge(Z)) }, clock.reduced ? 1 : ms, ease.inOut);
   }
   sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, [l, t, r, b] = this.board.box || [0.12, 0.16, 0.88, 0.78]; return !!p && p[0] > w * l && p[0] < w * r && p[1] > hh * t && p[1] < hh * b; }
