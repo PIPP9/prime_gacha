@@ -81,3 +81,28 @@ test('움직임 줄이기에서는 결과판만 보여 준다', async () => {
   assert.equal(s.log.length, 0);
   assert.ok(s.order.every((x) => x.back));
 });
+
+test('무한의 연출이 끝까지 돌고, 공개할 때 ∞가 펼쳐졌다가 끝나면 걷힌다', async () => {
+  const { initial } = await import('../js/stage/stage.js');
+  for (const rate of [1, 40]) {
+    let at = null, free = null;
+    const s = stage({ press: (l) => { free = () => l.at(-1)(); } });
+    Object.assign(s.app, { pool: { grade: [6], byGrade: [0, 0, 0, 0, 0, 0, [0]] } });
+    s.app.stage.v = initial();
+    clock.rate = rate;
+    let over = false;
+    const p = new Director(s.app).demo(6).then(() => { over = true; });
+    let held = 0;
+    for (let k = 0; k < 4000 && !over; k++) {
+      tick(40); await new Promise((r) => setImmediate(r));
+      if (free && ++held === 120) { at = { ...s.app.stage.v }; free(); free = null; }
+    }
+    await p;
+    const num = (v) => Object.values(v).flat().every(Number.isFinite);
+    assert.ok(at && num(at) && num(s.app.stage.v));
+    assert.deepEqual([at.sides, at.shock, +at.loop.toFixed(2)], [17, 0, 1]);
+    assert.ok(Math.abs(s.app.stage.v.loop) < 1e-9 && s.app.stage.v.star === 0);
+    assert.equal(s.root.kids.length, 0, '봉인 그림까지 모두 걷힌다');
+  }
+  clock.rate = 1;
+});
