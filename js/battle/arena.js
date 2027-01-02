@@ -147,7 +147,13 @@ export class Arena {
     return to(cam, aim, clock.reduced ? 1 : ms, ease.inOut);
   }
   /** 그 칸이 점수판과 아래쪽 판에 가리지 않고 보이는지 */
-  sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, low = this.board.lift > 0.1 ? 0.6 : 0.78; return !!p && p[0] > w * 0.12 && p[0] < w * 0.88 && p[1] > hh * 0.16 && p[1] < hh * low; }
+  sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, [l, t, r, b] = this.board.box || [0.12, 0.16, 0.88, 0.78]; return !!p && p[0] > w * l && p[0] < w * r && p[1] > hh * t && p[1] < hh * b; }
+  /** 화면의 모양이 바뀌었을 때(가로세로 돌리기), 보던 곳은 그대로 두고 새 판에 가리지 않는 자리로 옮깁니다. */
+  refit(f) {
+    const { board, cam } = this, was = board.wide || 1;
+    Object.assign(board, f);
+    if (this.free) to(cam, { fx: board.shift || 0, fy: board.lift || 0, dist: clamp(cam.dist * (board.wide || 1) / was, 4.5, cam.far) }, clock.reduced ? 1 : 320, ease.inOut);
+  }
   home(ms = 700) { this.slide = null; const { cam, board } = this; const now = cam.get(); board.home(); const h2 = cam.get(); cam.mix(now, now, 1); const yaw = h2.yaw + Math.round((now.yaw - h2.yaw) / (Math.PI * 2)) * Math.PI * 2; return to(cam, { ...h2, yaw }, clock.reduced ? 1 : ms, ease.inOut); }
   turn(d) { const q = Math.PI / 2; const want = (Math.round(this.cam.yaw / q) + d) * q; return to(this.cam, { yaw: want }, 380, ease.out); }
 

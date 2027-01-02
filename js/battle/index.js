@@ -38,7 +38,7 @@ class Battle {
     this.root = h(`div.battle.b-${document.documentElement.dataset.layout}`, { role: 'application', 'aria-label': '소수 대전' }, this.stage, this.host);
     this.shutter = new Shutter(this.host, 900);
     this.keys = (e) => this.#key(e);
-    this.size_ = () => this.arena?.resize();
+    this.size_ = () => { const { arena } = this; if (!arena) return; arena.resize(); arena.refit(this.Layout.frame(arena.size) || {}); };
   }
 
   async start(make, label) {
@@ -82,7 +82,7 @@ class Battle {
     const q = app.prefs.quality;
     this.arena = new Arena(this.stage, this.view, { flat: this.flat ?? !!app.stage.x, cap: q === 'high' ? 2 : q === 'low' ? 1 : 1.6, low: q === 'low', ontap: (i) => this.tap(i), onlong: (i) => this.peek(i), onhover: document.documentElement.dataset.layout === 'pc' ? (i) => this.hover(i) : undefined });
     const board = this.arena.board;
-    Object.assign(board, this.Layout.frame(this.size) || {});
+    Object.assign(board, this.Layout.frame(this.arena.size) || {});
     board.home();
     this.arena.gfx.v.numT = this.arena.gfx.v.rise = this.arena.gfx.v.fall = clock.reduced ? 1 : 0;
   }
@@ -124,6 +124,7 @@ class Battle {
     this.phase = 'place';
     for (const u of V.units) if (u) u.at = -1;
     this.#stand();
+    this.size_();                 // 시작 연출 도중에 화면을 돌렸을 수 있습니다.
     this.sel = V.units.find((u) => u?.side === V.side).id;
     this.#zone();
     this.ui.update();

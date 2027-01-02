@@ -1,11 +1,15 @@
-// 모바일 대전 화면: 세로 화면에서 필드를 넓게 쓰고, 조작은 모두 엄지가 닿는 아래쪽에 둡니다.
+// 모바일 대전 화면. 세로에서는 조작을 아래에, 가로에서는 양쪽 가장자리에 둡니다. 자리는 css/battle-mobile.css가 정합니다.
 import { h } from '../../ui/common/dom.js';
 import { play } from '../../ui/common/anim.js';
 import { board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon } from './parts.js';
 
 export default class MobileBattle {
-  /** 아래쪽 판에 가리는 만큼 필드의 가운데를 위로 올려 봅니다. */
-  static frame() { return innerHeight > innerWidth ? { lift: 0.2, wide: 1.45 } : { lift: 0.1, shift: -0.25 }; }
+  /** 판에 가리지 않은 곳의 가운데로 필드를 옮겨 봅니다. box는 가리지 않은 곳의 왼쪽, 위, 오른쪽, 아래(화면에 대한 비율) */
+  static frame([w, hh] = [innerWidth, innerHeight]) {
+    if (hh > w) return { lift: 0.2, shift: 0, wide: 1.45, box: [0.12, 0.16, 0.88, 0.6] };
+    const l = 108 / w, r = 1 - (Math.min(232, Math.max(184, w * 0.25)) + 24) / w;
+    return { lift: 0.04, shift: l + r - 1, wide: 1.1, box: [l + 0.03, 60 / hh, r - 0.03, 1 - 70 / hh] };
+  }
 
   constructor(b) { this.b = b; }
 

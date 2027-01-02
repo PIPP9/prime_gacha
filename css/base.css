@@ -468,7 +468,7 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .bt-unit .b-stats dd { font: 700 18px/1.2 var(--num); }
 .bt-unit h3 { margin: 16px 0 6px; }
 .bt-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.bt-unit .btn:not(.main), .bt-fuse .btn:not(.main) { background: linear-gradient(112deg, #e3effd 0 46%, #d2e5fb 46.2%); }
+.bt-unit .btn:not(.main, .short), .bt-fuse .btn:not(.main, .short) { background: linear-gradient(112deg, #e3effd 0 46%, #d2e5fb 46.2%); }
 .bt-grow { display: grid; gap: 7px; margin-top: 12px; }
 .bt-g { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; align-items: center; padding: 11px 13px 12px; background: rgba(31, 107, 255, .07); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
 .bt-g > div:first-child { display: grid; }
