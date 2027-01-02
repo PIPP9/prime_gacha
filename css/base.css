@@ -153,7 +153,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .feat em { display: block; font-style: normal; font-weight: 600; font-size: 13.5px; line-height: 1.5; color: var(--gi, var(--blue2)); overflow-wrap: anywhere; }
 .feat.locked { opacity: .72; }
 
-.meter { position: relative; height: 8px; margin: 10px 0 12px; }
+.meter { position: relative; flex: none; height: 8px; margin: 10px 0 12px; }
 .scroll:has(.meter) { overflow-x: hidden; }
 .meter i { position: absolute; top: 2px; bottom: 2px; background: var(--g); opacity: .55; border-right: 2px solid #fff; }
 .meter u { position: absolute; inset: -4px 0; transition: transform 1s cubic-bezier(.16, 1, .3, 1); }
@@ -177,6 +177,7 @@ h3 { font-size: 15px; font-weight: 600; }
 
 .dos-act, .daily-b { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .dos-act .pill, .daily-b .pill { min-height: 40px; --glass: #e2effd; --glass2: #f4f9ff; }
+.dos-act .pill[aria-disabled=true] { opacity: .55; }
 .dos-act .pill[aria-pressed=true] { background: var(--gi); }
 .daily-b .emblem { width: 18px; height: 18px; }
 

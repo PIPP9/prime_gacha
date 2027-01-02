@@ -101,7 +101,7 @@ export class Director {
   /** 결과 화면을 먼저 다 거둔 뒤에 다음 화면으로 넘어갑니다. */
   async #clear() {
     const el = this.view;
-    this.view = null;
+    this.view = this.over = null;
     if (!el) return;
     await fade(el, 200);
     el.remove();
@@ -266,10 +266,17 @@ export class Director {
     return this.#show(app.layout.reveal(item, { single: true }));
   }
 
+  /** 결과를 보던 중이면 더 뽑지 않고 거둔 뒤, 첫 화면으로 돌아올 때까지 기다립니다. */
+  async idle() {
+    this.over?.();
+    while (this.busy) await new Promise((r) => setTimeout(r, 30));
+  }
+
   /** 결과 화면을 띄우고 사람이 고를 때까지 기다립니다. 다시 뽑을 횟수(없으면 0)를 돌려줍니다. */
   #show(view) {
     const old = this.view;
     this.view = view.el;
+    this.over = view.over;
     this.app.root.append(view.el);
     old?.remove();
     view.enter?.();

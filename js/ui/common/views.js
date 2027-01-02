@@ -113,7 +113,7 @@ export function summaryView(app, r, { spotlight, open }) {
     h('header', h('h2', `${MULTI}연 뽑기 결과`), h('p', `새로운 소수 ${news}개`, r.refund > 0 && [' · 돌려받은 광자 ', h('b', ko(r.refund))])),
     star, h('div.plates', plates), foot);
   return {
-    el, result,
+    el, result, over: () => { leave(); finish(0); },
     async enter() {
       play(el.querySelector('header'), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], 460);
       stagger(plates, { step: 42, y: 46, ms: 620 });

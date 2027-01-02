@@ -133,7 +133,21 @@ function actions(app, i) {
   paint();
   return h('div.dos-act', face,
     !app.director.busy && h('button.pill', { type: 'button', onclick: () => app.director.demo(app.pool.grade[i], i) }, '연출 다시 보기'),
-    h('button.pill', { type: 'button', onclick: () => app.share(i) }, '카드 만들기'));
+    h('button.pill', { type: 'button', onclick: () => app.share(i) }, '카드 만들기'),
+    drill(app, i));
+}
+
+/** 그 소수를 데리고 바로 연습합니다. 결과 화면에서 눌렀으면 결과를 먼저 거둡니다. */
+function drill(app, i) {
+  const d = app.drill?.(i);
+  return d && h('button.pill', { type: 'button', 'aria-disabled': d.no && 'true', onclick: async () => {
+    if (d.no) { app.sound.deny(); app.toast(d.no); return; }
+    app.sound.tap();
+    app.layout.closeSheet?.(true);
+    app.layout.closeModal?.(true);
+    await app.director.idle();
+    d.go();
+  } }, d.label);
 }
 
 /** 확률 안내 표 */

@@ -15,6 +15,7 @@ import { Layers } from './ui/common/layers.js';
 import { reprice } from './ui/common/price.js';
 import { Director } from './ui/common/director.js';
 import { News } from './ui/common/news.js';
+import { Lobby } from './battle/lobby.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
 const TABS = ['draw', 'battle', 'codex', 'traits', 'log', 'reward'];
@@ -231,6 +232,13 @@ class App {
     if (push && location.hash.slice(1) !== tab) history.replaceState(history.state, '', `#${tab}`);
     this.layout.show(tab);
     this.layout.update('tab');
+  }
+
+  /** 소수 정보에서 바로 연습하는 버튼. 저장된 덱은 바꾸지 않습니다. 계정의 소수가 없으면 기본 덱으로 연습합니다. */
+  drill(i) {
+    const L = new Lobby(this);
+    if (!L.on) return { label: '기본 덱으로 연습', go: () => L.practice() };
+    return { label: '이 소수로 연습', no: L.units.includes(i) ? '' : '합성 재료로 모두 사용해서 지금은 대전에 나갈 수 없어요', go: () => L.practice(i) };
   }
 
   toast(text) {
