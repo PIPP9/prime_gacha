@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { randomUUID, generateKeyPairSync, sign } from 'node:crypto';
 import { SUPABASE } from './supabase.mjs';
 import { Pool } from '../js/core/pool.js';
@@ -187,6 +188,15 @@ test('꾸밈 문자가 든 이름과 아주 긴 수', () => {
   assert.deepEqual(wanted({ best: -1, own: 0 }), []);
   assert.deepEqual(wanted({ best: 4, own: 997 }), ['g4', 'c997']);
   assert.deepEqual(inputs([{ type: 18, component: { custom_id: 'a', value: ' 가 ' } }, { type: 1, components: [{ custom_id: 'b', value: '나' }] }]), { a: '가', b: '나' });
+});
+
+test('안내의 SQL은 setup.sql과 같고, 안내가 가리키는 봇은 지금의 봇과 같다', () => {
+  const doc = file('docs/DISCORD_BOT.md').toString();
+  assert.equal(doc.match(/```sql\n([^]*?)```/)[1], file('backend/setup.sql').toString());
+  const sha = doc.match(/prime_gacha\/([0-9a-f]{40})\/bot\/main\.js/)[1];
+  const git = (...a) => execFileSync('git', a, { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try { git('cat-file', '-e', `${sha}^{commit}`); } catch { return; }      // 기록을 다 받지 않은 곳에서는 견줄 수 없습니다.
+  assert.equal(git('diff', '--stat', sha, '--', 'bot', 'js/core'), '', '봇을 고쳤으면 먼저 올리고, 안내의 주소를 그 커밋으로 바꿔 주세요');
 });
 
 // ── 연결 ──

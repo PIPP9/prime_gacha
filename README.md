@@ -5,6 +5,7 @@
 - 플레이: https://pipp9.github.io/prime_gacha/
 - 설계와 기본값: [docs/DESIGN.md](docs/DESIGN.md)
 - Discord 로그인 연결 방법: [docs/DISCORD_LOGIN.md](docs/DISCORD_LOGIN.md)
+- Discord 서버와 봇 연결 방법: [docs/DISCORD_BOT.md](docs/DISCORD_BOT.md)
 
 빌드 과정이 없습니다. `index.html`을 웹 서버로 열면 바로 실행됩니다.
 
