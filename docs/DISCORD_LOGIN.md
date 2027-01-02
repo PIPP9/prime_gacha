@@ -63,6 +63,8 @@ Supabase의 `http` 기능을 켜서, 이 저장소의 [`schema.sql`](../backend/
 1. Supabase의 Discord 설정에서 **Discord Enabled**를 켜고, 방금 복사한 Client ID와 Client Secret을 넣고 **Save**를 누릅니다.
 2. **Authentication → URL Configuration**에서 **Site URL**과 **Redirect URLs**에 모두 `https://pipp9.github.io/prime_gacha/` 를 넣습니다.
 
+3. 같은 **Sign In / Providers**에서 **Email**은 끕니다. 게임은 Discord 계정만 받으므로, 켜 두면 쓸모없는 계정만 쌓일 수 있습니다.
+
 ### 4. 공개 값 두 개 알려 주기
 Supabase 프로젝트 화면 위쪽의 **Connect**를 누르면 아래 두 가지가 함께 나옵니다. 휴대폰에서는 **Framework**와 **Next.js**가 골라진 그대로 두고 화면을 아래로 내리면, `.env.local` 칸에 있습니다. 이 둘만 알려 주세요. 두 줄을 통째로 보내도 됩니다. `js/config.js`에 들어가며, 공개되어도 되는 값입니다.
 
@@ -75,7 +77,7 @@ Supabase 프로젝트 화면 위쪽의 **Connect**를 누르면 아래 두 가�
 
 - `js/storage/cloud.js`: PKCE 방식으로 로그인하고, 만료된 로그인을 스스로 갱신합니다. 설정이 비어 있으면 로그인 단추를 아예 만들지 않습니다.
 - `js/core/store.js`: 로그인하지 않으면 이 기기에서 계산하고 저장합니다. 로그인하면 뽑기, 광자, 출석, 업적을 서버에 부탁하고 결과를 받아 적습니다.
-- `backend/schema.sql`: 그 계산을 하는 서버입니다. 브라우저는 표를 직접 읽거나 고칠 수 없고 정해진 함수 다섯 개만 부를 수 있어서, 개발자 도구로 기록을 고칠 수 없습니다. 나중의 봇도 이 기록을 그대로 쓸 수 있습니다.
+- `backend/schema.sql`: 그 계산을 하는 서버입니다. 브라우저는 표를 직접 읽거나 고칠 수 없고 정해진 함수 다섯 개만 부를 수 있어서, 개발자 도구로 기록을 고칠 수 없습니다. 광자가 바뀐 까닭은 장부에 남고, 너무 잦은 요청은 거절합니다. 나중의 봇도 이 기록을 그대로 쓸 수 있습니다.
 
 ## 알아 둘 점
 

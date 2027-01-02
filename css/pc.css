@@ -96,7 +96,7 @@ body { font-size: 15px; }
 .cell b { font-size: 18px; }
 .col-grid .empty { position: absolute; inset: 70px 0 auto; }
 .detail { --c: 18px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.detail > .scroll { flex: 1; padding: 22px 20px; }
+.detail > .scroll { flex: 1; padding: 22px 20px; overflow-x: hidden; }
 
 .s-traits { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: minmax(0, 1fr); gap: 20px; padding-bottom: 0; }
 .trait-wrap { padding: 4px 10px 40px 0; display: grid; gap: 30px; align-content: start; }

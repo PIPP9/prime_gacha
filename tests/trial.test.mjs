@@ -24,3 +24,17 @@ test('고친 체험 기록은 로그인해도 서버에 가지 않고, 계정의
   s.unlink();
   assert.equal(s.owned.length, pool.size);
 });
+
+test('잠깐 막힌 뽑기는 열쇠를 간직했다가 이어서 보고, 거절된 뽑기는 새로 시작한다', async () => {
+  const keys = [];
+  let fail = null;
+  const s = new Store(pool, fresh(), () => {});
+  await s.link(async (name, args) => {
+    if (name === 'game_state') return { ...fresh(), now: Date.now(), rev: 1 };
+    keys.push(args.p_key);
+    throw Object.assign(new Error('안 됨'), { status: fail });
+  });
+  for (fail of [undefined, 429, 401, 500, 400, 400]) await assert.rejects(s.draw(1));
+  assert.equal(new Set(keys.slice(0, 5)).size, 1);
+  assert.notEqual(keys[5], keys[4]);
+});

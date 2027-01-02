@@ -2,7 +2,7 @@
 // 디스코드 흉내는 공식 문서의 제한(이름 규칙, 글자 수, 단추 수)을 어기면 거절합니다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID, generateKeyPairSync, sign } from 'node:crypto';
 import { SUPABASE } from './supabase.mjs';
@@ -201,7 +201,9 @@ test('안내의 SQL은 setup.sql과 같고, 안내가 가리키는 봇은 지금
   const sha = doc.match(/prime_gacha\/([0-9a-f]{40})\/bot\/main\.js/)[1];
   const git = (...a) => execFileSync('git', a, { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   try { git('cat-file', '-e', `${sha}^{commit}`); } catch { return; }      // 기록을 다 받지 않은 곳에서는 견줄 수 없습니다.
-  assert.equal(git('diff', '--stat', sha, '--', 'bot', 'js/core'), '', '봇을 고쳤으면 먼저 올리고, 안내의 주소를 그 커밋으로 바꿔 주세요');
+  const used = [...new Set(readdirSync(new URL('../bot/', import.meta.url)).filter((f) => f.endsWith('.js')).flatMap((f) => [...file(`bot/${f}`).toString().matchAll(/from '\.\.\/(js\/[\w./-]+)'/g)].map((m) => m[1])))];   // 봇이 함께 쓰는 사이트의 파일
+  assert.ok(used.includes('js/core/pool.js'));
+  assert.equal(git('diff', '--stat', sha, '--', 'bot', ...used), '', '봇을 고쳤으면 먼저 올리고, 안내의 주소를 그 커밋으로 바꿔 주세요');
 });
 
 // ── 연결 ──
