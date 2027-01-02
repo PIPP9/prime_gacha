@@ -15,11 +15,10 @@ import { Layers } from './ui/common/layers.js';
 import { reprice } from './ui/common/price.js';
 import { Director } from './ui/common/director.js';
 import { News } from './ui/common/news.js';
-import { Lobby } from './battle/lobby.js';
+import { Lobby, fuseView } from './battle/lobby.js';
+import { openShared } from './battle/puzzle/view.js';
 import * as target from './core/goal.js';
-import { REAL } from './core/odds.js';
 import { MULTI } from './core/gacha.js';
-import { GRADES } from './core/grades.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
 const TABS = ['draw', 'battle', 'codex', 'traits', 'log', 'reward'];
@@ -90,6 +89,7 @@ class App {
     await place.enter();
     lift();
     if (cloud.taken) this.#taken();
+    else await openShared(this);
     this.news.check();
   }
 
@@ -246,14 +246,27 @@ class App {
     return { label: '이 소수로 연습', no: L.units.includes(i) ? '' : '합성 재료로 모두 사용해서 지금은 대전에 나갈 수 없어요', go: () => L.practice(i) };
   }
 
+  /** 도감에서 고른 수를 합성 창에 미리 넣습니다. 실제 합성은 재료를 확인하고 버튼을 눌러야 합니다. */
+  materials(i) {
+    if (this.director.busy || !this.growth?.on) return;
+    const show = (x) => {
+      this.layout.closeSheet?.(true);
+      this.layout.closeModal?.(true);
+      this.layout.openPrime(x);
+    };
+    this.layout.pop('합성', fuseView(new Lobby(this), -1, show, i));
+  }
+
   /** 목표로 둔 소수나 특징. 이 기기에만 적어 둡니다. */
   get goal() { return target.read(this.pool, json.get('pg.goal', null)); }
   setGoal(goal) { json.set('pg.goal', target.write(this.pool, goal)); this.layout.update('goal'); }
   isGoal(x) { const g = this.goal; return !!g && (x.f ? g.f === x.f : g.i === x.i); }
   /** 11연 뽑기 한 번에 그 목표의 새 소수가 나올 확률을 한 문장으로 */
   goalOdds(goal) {
-    const p = target.chance(this.pool, this.store, goal, this.store.dated ? GRADES.map((G) => G.rate) : REAL, MULTI);
-    return p > 0.985 ? `${MULTI}연 뽑기 한 번이면 거의 항상 새로 나와요.` : `${MULTI}연 뽑기 한 번에 ${goal.f ? '새로 ' : ''}나올 확률은 약 ${target.percent(p)}예요.`;
+    if (this.store.dated) return '서버의 등급표가 바뀌면 목표 확률을 볼 수 있어요.';
+    const p = target.chance(this.pool, this.store, goal);
+    if (p >= 1 - 1e-12) return `다음 ${MULTI}연 뽑기에서 반드시 새로 나와요.`;
+    return p > 0.985 ? `다음 ${MULTI}연 뽑기에서 거의 확실히 새로 나와요.` : `다음 ${MULTI}연 뽑기에서 ${goal.f ? '새로 ' : ''}나올 확률은 약 ${target.percent(p)}예요.`;
   }
 
   toast(text) {

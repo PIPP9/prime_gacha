@@ -129,11 +129,12 @@ export class PcLayout {
       h('div.col-grid', h('div.sec-head', h('h2', '소수 도감'), count), scroller, empty), detail);
     return {
       el, refresh, update: (why) => {
-        if (why !== 'enter' && why !== 'replace') return;
+        if (!['enter', 'replace', 'grow'].includes(why)) return;
+        const old = sel;
         grid ??= new Grid({ scroller, rowH: 92, gap: 8, cols: (w) => Math.max(4, Math.floor(w / 104)), render: (i) => cell(app, i, () => { app.sound.tap(); pick(i); }, i === sel) });
         fill();
         refresh();
-        if (why === 'replace' && sel >= 0) pick(sel);
+        if (old >= 0) pick(old);
       },
     };
   }

@@ -136,7 +136,13 @@ export function goalPill(app, goal) {
 }
 
 /** 아직 없는 소수로 할 수 있는 일 */
-const wish = (app, goal) => h('div.wish', h('div.dos-act', goalPill(app, goal)), h('p.set-note', app.goalOdds(goal)));
+function wish(app, goal) {
+  const n = app.pool.nums[goal.i];
+  const find = app.growth?.on && !app.director.busy && n.length <= 15 && +n >= 7;
+  return h('div.wish', h('div.dos-act', goalPill(app, goal),
+    find && h('button.pill', { type: 'button', onclick: () => app.materials(goal.i) }, '합성 재료 찾기')),
+    h('p.set-note', app.goalOdds(goal)));
+}
 
 /** 획득한 소수로 할 수 있는 일 */
 function actions(app, i) {

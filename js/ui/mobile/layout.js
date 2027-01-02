@@ -99,7 +99,7 @@ export class MobileLayout {
     };
     const el = h('section.screen.s-codex', h('div.bar-row', h('label.search', icon('search'), input), sort), grades, h('div.bar-row.thin', own, tag, count), scroller, empty);
     return {
-      el, update: (why) => { if (why !== 'enter' && why !== 'replace') return; grid ??= new Grid({ scroller, rowH: 84, gap: 7, cols: (w) => Math.max(3, Math.floor(w / 88)), render: (i) => cell(app, i, () => { app.sound.tap(); this.openPrime(i); }) }); refresh(); },
+      el, update: (why) => { if (!['enter', 'replace', 'grow'].includes(why)) return; grid ??= new Grid({ scroller, rowH: 84, gap: 7, cols: (w) => Math.max(3, Math.floor(w / 88)), render: (i) => cell(app, i, () => { app.sound.tap(); this.openPrime(i); }) }); refresh(); },
       refresh,
     };
   }

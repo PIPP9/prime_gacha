@@ -163,4 +163,6 @@
 .b-ui.puz .b-tell { font-size: 14.5px; }
 .b-ui.puz .b-map, .b-ui.puz .b-strip:has(> :only-child) { display: none; }
 .b-ui.puz .b-act.go { display: none; }
-.o-why { padding: 34px 26px 10px; margin-top: -26px; background: #f4f9ff; font-size: 15px; line-height: 1.6; word-break: keep-all; }
+.b-puz .o-card { min-width: 0; max-height: 100%; overflow: auto; }
+.b-puz .o-b .btn { min-width: 0; padding: 0 4px; font-size: 14px; }
+.o-why { overflow-wrap: anywhere; padding: 34px 26px 10px; margin-top: -26px; background: #f4f9ff; font-size: 15px; line-height: 1.6; word-break: keep-all; }

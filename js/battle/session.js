@@ -16,7 +16,10 @@ export const sample = (pool) => SAMPLE.map((n) => pool.index.get(n)).filter((i) 
  *  빌린 소수(lent)는 연습에서만 쓰고 아무 데도 저장하지 않습니다. 온라인은 lent가 비어 있을 때만 할 수 있습니다. */
 export function lineup(pool, { deck, units, count, power }) {
   const mine = deck.slice(0, count), auto = [], lent = [];
-  for (const i of units.filter((x) => !mine.includes(x)).sort((a, b) => power(b) - power(a))) { if (mine.length + auto.length >= count) break; auto.push(i); }
+  if (mine.length < count) {
+    const rest = units.filter((i) => !mine.includes(i)).map((i) => [i, power(i)]);
+    for (const [i] of rest.sort((a, b) => b[1] - a[1]).slice(0, count - mine.length)) auto.push(i);
+  }
   const used = new Set([...mine, ...auto]);
   for (const i of sample(pool)) { if (used.size >= count) break; if (!used.has(i)) { used.add(i); lent.push(i); } }
   return { mine, auto, lent, list: [...used] };
