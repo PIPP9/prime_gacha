@@ -6,7 +6,7 @@ export const SITE = 'https://pipp9.github.io/prime_gacha/';
 export const ko = (n) => Number(n).toLocaleString('ko-KR');
 export const color = (g) => parseInt(GRADES[g].color.slice(1), 16);
 export const BLUE = 0x2ba4ff;
-const MARK = ['▱', '△', '⬠', '✦', '❖', '✺'];   // 그림 글자를 올리지 못했을 때 대신 씁니다.
+const MARK = ['▱', '△', '⬠', '✦', '❖', '✺', '∞'];   // 그림 글자를 올리지 못했을 때 대신 씁니다.
 
 /** 긴 수는 앞뒤만 남깁니다. */
 export const num = (s, max = 15) => (s.length <= max ? comma(s) : `${s.slice(0, 5)}…${s.slice(-5)} (${ko(s.length)}자리)`);
