@@ -3,7 +3,7 @@
 // 휴대폰 GPU에서 지켜야 할 것: 규격이 정하지 않은 계산은 기기마다 다르게 나와, 한 점의 NaN이
 // 화면 전체로 번질 수 있습니다. 그래서 pow에는 음수를 넣지 않고(제곱은 sq), atan(0, 0)과
 // 거꾸로 된 smoothstep을 쓰지 않습니다. sampler2D는 따로 적지 않으면 lowp라서 highp로 정합니다.
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -12,7 +12,7 @@ float fres(float ndv,float p){return pow(clamp(1.-ndv,0.,1.),p);}
 `;
 
 // 반사와 굴절에 비치는 가상의 스튜디오: 밝은 하늘, 비스듬한 조명 판, 윤곽을 잡아 주는 짙은 띠
-const ENV = `
+export const ENV = `
 uniform vec3 uTint; uniform float uDim;
 float band(float x,float c,float w,float s){return smoothstep(c-w-s,c-w,x)-smoothstep(c+w,c+w+s,x);}
 vec3 env(vec3 d){

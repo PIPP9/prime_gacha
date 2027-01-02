@@ -371,7 +371,7 @@ begin
     'v', 1, 'created', game.ms(p.created_at), 'updated', game.ms(p.updated_at), 'pity', jsonb_build_object('4', p.pity4, '5', p.pity5), 'pulls', p.pulls, 'tally', to_jsonb(p.tally),
     'daily', jsonb_build_object('day', p.day, 'streak', p.streak, 'total', p.days), 'done', p.done, 'face', p.face,
     'own', (select coalesce(jsonb_object_agg(n, jsonb_build_array(copies, game.ms(first_at))), '{}') from public.collection where user_id = p_user),
-    'log', (select coalesce(jsonb_agg(jsonb_build_array(n, game.ms(at), is_new::integer) order by id), '[]') from public.draws where user_id = p_user));
+    'log', (select coalesce(jsonb_agg(jsonb_build_array(n, game.ms(at), is_new::integer) order by id), '[]') from public.draws where user_id = p_user)) || game.grown(p_user);
 end $$;
 
 -- ───────────── 4. 디스코드 봇 ─────────────
@@ -613,6 +613,8 @@ begin
   execute 'select cron.schedule(''prime-gacha-bot'', ''* * * * *'', ''select game.tick()'')';
 exception when others then raise notice '예약 작업을 켜지 못했어요: %', sqlerrm;
 end $$;
+
+/*@BATTLE@*/
 
 -- ───────────── 5. 브라우저가 부르는 함수 ─────────────
 

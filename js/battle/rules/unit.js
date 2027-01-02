@@ -2,12 +2,7 @@
 import { MAX, KINDS, lg, factor, isPrime, digitSum, share, rarity } from './num.js';
 import { BIG } from './big.js';
 import { skillsOf } from './skills.js';
-
-export const LEVEL_MAX = 11;
-export const STACK_MAX = 5;
-const LEVEL_UP = 0.02, STACK_UP = 0.04;
-/** 강화와 겹침이 위력, 공격, 체력에 곱하는 값 */
-export const growth = (lv = 1, st = 0) => (1 + LEVEL_UP * (lv - 1)) * (1 + STACK_UP * st);
+import { growth } from '../../core/growth.js';
 
 // 수 도약의 열쇠: 이 특징을 가진 소수는, 알맞은 수가 적힌 칸으로 멀리 뛰어오릅니다. 드문 특징부터 봅니다.
 const KEYS = {
@@ -44,7 +39,7 @@ export function base(pool, i) {
   for (const k of pool.tags[i]) { const f = pool.features[k]; part[group(f)] += f.w / S; }
   const near = nearest(pool, i);
   const role = near <= 4 ? 0 : near <= 10 ? 1 : 2;
-  const B = 20 + 6 * lg(S / 25);
+  const B = 26 + 3.6 * lg(S / 25);
   const pyth = s === '2' ? false : Number(s.slice(-2)) % 4 === 1;
   const big = BIG[s];
   const leap = !pyth ? null : big ? [big[1], big[2]] : squares(+s);
@@ -54,7 +49,7 @@ export function base(pool, i) {
   const u = {
     i, n: s, grade: pool.grade[i], part, near, role,
     power: B * (1 + 0.3 * (part.theory - 0.3)),
-    atk: B * 0.85 * [1, 0.8, 0.66][role] * (1 + 0.5 * (part.form - 0.45)),
+    atk: B * 1.3 * [1, 0.8, 0.66][role] * (1 + 0.5 * (part.form - 0.45)),
     hp: 26 + B * 0.6 + 10 * Math.sqrt(Math.min(40, digitSum(s))),
     ratio: 0.2 + 0.12 * Math.min(1, part.theory) + (pyth ? 0 : 0.07),
     move: [4, 3, 2][role] + (part.near > 0.3 ? 1 : 0),

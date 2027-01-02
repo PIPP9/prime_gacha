@@ -35,6 +35,7 @@ export function repair(raw) {
     log: (Array.isArray(raw.log) ? raw.log : []).filter((l) => Array.isArray(l) && /^\d+$/.test(l[0])).slice(-LOG_MAX),
     daily: { day: String(raw.daily?.day || ''), streak: num(raw.daily?.streak, 0), total: num(raw.daily?.total, 0) },
     face: own[raw.face] ? String(raw.face) : '',
+    ...(raw.units && raw.decks ? { units: raw.units, decks: raw.decks, battle: raw.battle } : {}),   // 계정에만 있습니다.
     done: Object.fromEntries(Object.entries(raw.done || {}).filter(([, t]) => Number.isFinite(t))),
   };
 }
@@ -88,6 +89,8 @@ export class Store extends EventTarget {
     this.line = next.catch(() => {});
     return next;
   }
+  /** 서버 함수 하나를 부르고, 받은 답을 기록에 옮겨 적습니다. (js/core/growth.js) */
+  ask(...a) { return this.#ask(...a); }
   #ask(name, args, what, take) {
     return this.#turn(async () => {
       const r = await this.server(name, args).catch((e) => { if (e.status >= 400 && e.status < 500) this.open = null; throw e; });
