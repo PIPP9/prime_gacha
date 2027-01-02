@@ -1,5 +1,6 @@
 // 대전 탭의 내용: 덱 짜기, 소수 키우기, 대전 시작. 자리는 mobileLobby와 pcLobby가 각각 정합니다.
 import { h, ko } from '../ui/common/dom.js';
+import { priced, lack } from '../ui/common/price.js';
 import { emblem, icon, short, photon, Grid, number } from '../ui/common/parts.js';
 import { play } from '../ui/common/anim.js';
 import { GRADES } from '../core/grades.js';
@@ -178,9 +179,9 @@ export function unitView(L, i, { width = 300, onfuse } = {}) {
     const gain = (a, b) => `+${Math.round((growth(...a) / growth(...b) - 1) * 1000) / 10}%`;
     const grow = L.on && h('div.bt-grow',
       h('div.bt-g', h('div', h('strong', `레벨 ${lv}`), h('small', lv < LEVEL_MAX ? `다음 레벨에서 능력치 ${gain([lv + 1, st], [lv, st])}` : '가장 높은 레벨이에요')), h('div.bt-pips', Array.from({ length: LEVEL_MAX - 1 }, (_, k) => h(`i${k < lv - 1 ? '.on' : ''}`))),
-        lv < LEVEL_MAX && h('button.btn.main.sm', { type: 'button', disabled: app.store.photons() < LEVEL_COST[lv - 1], onclick: (e) => run(e, () => G.enhance(i), '레벨이 올랐어요') }, '강화', photon(LEVEL_COST[lv - 1]))),
+        lv < LEVEL_MAX && priced(app, h('button.btn.main.sm', { type: 'button', onclick: (e) => run(e, () => G.enhance(i), '레벨이 올랐어요', '광자가 모이면 강화할 수 있어요') }, '강화', photon(LEVEL_COST[lv - 1])), LEVEL_COST[lv - 1])),
       h('div.bt-g', h('div', h('strong', `겹침 ${st}단계`), h('small', st >= STACK_MAX ? '끝까지 겹쳤어요' : G.free(i) > 1 ? `여분 ${G.free(i) - 1}개. 겹치면 ${gain([lv, st + 1], [lv, st])}` : '같은 소수를 하나 더 뽑으면 겹칠 수 있어요')), h('div.bt-pips.p5', Array.from({ length: STACK_MAX }, (_, k) => h(`i${k < st ? '.on' : ''}`))),
-        st < STACK_MAX && h('button.btn.sm', { type: 'button', disabled: G.free(i) < 2, onclick: (e) => run(e, () => G.pile(i), '한 겹 더 단단해졌어요') }, '겹치기')));
+        st < STACK_MAX && lack(h('button.btn.sm', { type: 'button', onclick: (e) => run(e, () => G.pile(i), '한 겹 더 단단해졌어요', '같은 소수를 하나 더 뽑으면 겹칠 수 있어요') }, '겹치기'), G.free(i) < 2 ? '같은 소수 1개 부족' : '')));
     el.replaceChildren(h(`div.dossier.g${g}`,
       h('header', emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '역할'), h('b', ROLES[u.role]))),
       h('div.dos-num', number(pool.nums[i], width, 62)),
@@ -193,8 +194,9 @@ export function unitView(L, i, { width = 300, onfuse } = {}) {
       h('h3', '잘 맞는 수'), h('p.set-note', '이 수가 적힌 칸을 얻으면 대전 동안 위력이 더 크게 올라요.'),
       h('div.bt-best', best.map(([n, why]) => h('div', h('b', ko(n)), h('small', why.join(', ')))))));
   };
-  const run = async (e, job, said) => {
+  const run = async (e, job, said, no) => {
     const at = e.currentTarget;
+    if (at.classList.contains('short')) { app.sound.deny(); app.toast(no); return; }
     const r = await L.ask(job, at);
     if (r === undefined) { el.update(); return; }
     app.sound.step(Math.min(5, r));
@@ -224,7 +226,8 @@ export function fuseView(L, first = -1, done = () => {}) {
     el.replaceChildren(
       h('div.bt-eq', slot(0), h('i', '+'), slot(1), h('i', '+'), slot(2), h('i', '='), h(`div.bt-slot.out${out ? `.g${pool.grade[r.i]}` : '.void'}`, out ? [emblem(pool.grade[r.i]), h('b', short(pool.nums[r.i], 7))] : h('span', '?'))),
       h('p.set-note', text),
-      h('button.btn.main', { type: 'button', disabled: at.length < 3 || !!r.why, onclick: (e) => go(e.currentTarget) }, '합성'),
+      lack(h('button.btn.main', { type: 'button', onclick: (e) => { if (e.currentTarget.classList.contains('short')) { app.sound.deny(); app.toast(text); } else go(e.currentTarget); } }, '합성'),
+        at.length < 3 ? `재료 ${3 - at.length}개 부족` : r.why === 'worth' ? `희소성 ${ko(pool.score[r.i] - r.worth)} 부족` : r.why ? '합이 맞지 않음' : '', at.length < 3 ? at.length / 3 : r.why === 'worth' ? r.worth / pool.score[r.i] : 0),
       h('p.set-note', '재료로 쓴 소수는 유닛에서 사라지지만, 도감의 만난 기록은 남아요.'),
       ...(list ? [h('h3', head), h('div.bt-picks', list)] : []));
   };
