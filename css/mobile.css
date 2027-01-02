@@ -78,6 +78,9 @@
 .rv-main { display: grid; gap: 14px; }
 .rv-grade em { margin-left: auto; }
 .rv-info { display: flex; flex-direction: column; min-height: 0; margin: 0 -8px; padding: 14px 14px 0; background: linear-gradient(180deg, rgba(250, 253, 255, .93), rgba(244, 250, 255, .8)); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
+/* 좁은 판에서는 희소성 값이 네 자리여도 한 줄에 서게 설명을 줄입니다. */
+.rv-info { container-type: inline-size; }
+@container (max-width: 290px) { .rv-score small i { display: none; } }
 .rv-info .feats { flex: 1; margin: 0 -14px; padding: 2px 14px 14px; }
 .rv-foot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 9px; }
 .rv-foot .btn:only-child { grid-column: 1 / -1; }

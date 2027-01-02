@@ -253,7 +253,7 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 /* 결과 공개 */
 .reveal, .summary, .cine { position: absolute; inset: 0; z-index: 30; }
 .summary.aside { visibility: hidden; }
-.rv-grade { display: flex; align-items: center; gap: 10px; }
+.rv-grade { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .rv-grade > span { display: grid; line-height: 1.15; }
 .rv-grade small { font: 600 12px var(--num); letter-spacing: .1em; color: var(--ink2); }
 .rv-grade strong { font-size: 22px; font-weight: 600; color: var(--gi); }
@@ -265,7 +265,9 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 .rv-sub { color: var(--ink2); font-size: 14px; }
 .rv-score { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 10px; }
 .rv-score b { font: 700 34px/1 var(--num); color: var(--gi); }
+.rv-score > * { white-space: nowrap; }
 .rv-score small { color: var(--ink2); font-size: 12.5px; }
+.rv-score small i { font-style: normal; }
 
 /* 추첨 중 화면 */
 .cine { color: #fff; cursor: pointer; }

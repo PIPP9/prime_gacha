@@ -65,7 +65,7 @@ export function revealView(app, item, { single, width, max }) {
       num,
       h('p.rv-sub', [ord && `${ko(ord)}번째 소수`, s.length > 5 && `${s.length}자리`].filter(Boolean).join(' · '))),
     h('div.rv-info',
-      h('div.rv-score', h('span', '희소성 값'), val, h('small', `특징 ${tags.length}가지의 가중치 합`)),
+      h('div.rv-score', h('span', '희소성 값'), val, h('small', `특징 ${tags.length}가지`, h('i', '의 가중치 합'))),
       mt, h('div.feats.scroll', rows)),
     h('div.rv-foot', buttons));
   return {
