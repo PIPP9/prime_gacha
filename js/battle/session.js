@@ -6,9 +6,6 @@ import { deploy, plan } from './rules/ai.js';
 import { SIZES } from './rules/field.js';
 import { rng } from './rules/num.js';
 
-/** 한 판이 끝까지 되는지 확인하는 동안에는 주소에 ?battle을 붙였을 때만 대전 탭을 냅니다. */
-export const SHOWN = new URLSearchParams(globalThis.location?.search).has('battle');
-
 const ME = 1;      // 연습에서는 늘 아래쪽에서 시작합니다.
 
 /** 견본 덱. 로그인하지 않은 사람이 연습할 때 씁니다. 역할과 이동이 고루 섞이게 골랐습니다. */

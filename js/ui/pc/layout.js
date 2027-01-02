@@ -7,10 +7,9 @@ import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
 import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
 import { pcLobby } from '../../battle/lobby.js';
-import { SHOWN } from '../../battle/session.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
-const TABS = [['draw', '뽑기', '1'], ['battle', '대전', '2'], ['codex', '도감', '3'], ['traits', '특징', '4'], ['log', '기록', '5'], ['reward', '보상', '6']].filter(([id]) => id !== 'battle' || SHOWN);
+const TABS = [['draw', '뽑기', '1'], ['battle', '대전', '2'], ['codex', '도감', '3'], ['traits', '특징', '4'], ['log', '기록', '5'], ['reward', '보상', '6']];
 
 export class PcLayout {
   constructor(app) {

@@ -133,7 +133,7 @@ export class FlatGfx {
     for (const u of list) {
       const gy = [u.at[0], u.ground ?? u.at[1], u.at[2]];
       const team = TEAM[u.team];
-      ring(gy, 0.58, rgb(team, 0.25 * u.alpha), W / 130); ring(gy, 0.58, rgb(team, 0.95 * u.alpha), W / 130, Math.max(0.02, u.hp));
+      ring(gy, 0.58, rgb(team, 0.25 * u.alpha), Math.min(W / 130, H / 220)); ring(gy, 0.58, rgb(team, 0.95 * u.alpha), Math.min(W / 130, H / 220), Math.max(0.02, u.hp));
       const s = 0.37 * u.scale, y = u.at[1] + 0.76 * u.scale + Math.sin(t * 1.6 + u.id * 1.7) * 0.035;
       const N = GRADES[u.grade].sides === 2 ? 4 : Math.min(7, GRADES[u.grade].sides), spin = t * 0.5 + u.id * 1.3 + (u.spin || 0);
       const mid = Array.from({ length: N }, (_, k) => { const a = (k / N) * 6.283 + spin; return [Math.cos(a), Math.sin(a)]; });
