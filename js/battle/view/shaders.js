@@ -73,7 +73,7 @@ void main(){
   ivec2 c=vTop>.5?clamp(ivec2(floor(vW.xz+half_)),ivec2(0),ivec2(uN-1)):vC;
   uvec4 s=texelFetch(uState,c,0); vec4 g=texelFetch(uGlow,c,0);
   uint fl=s.r;
-  float h=s.a==0u?0.:float(s.a)-128.;
+  float h=(s.a==0u?0.:float(s.a)-128.)*uRise;
   vec3 N=normalize(vN),V=normalize(uEye-vW);
   vec3 L=normalize(vec3(-.52,.78,.36));
   float far=length(uEye-vW);
@@ -132,10 +132,10 @@ void main(){
     if(mk>0){
       float beat=.5+.5*sin(uTime*3.2-length(vW.xz-uEye.xz)*.25);
       vec3 mc=mk==1?vec3(.10,.70,1.):mk==2?vec3(1.):mk==3?vec3(.05,.45,1.):mk==4?vec3(1.,.22,.52):mk==5?vec3(.50,.28,1.):mk==6?vec3(.15,.62,1.):mk==7?vec3(.45,.75,1.):mk==8?vec3(.10,.80,.74):vec3(1.);
-      float fill=mk==1?.30:mk==2?.16:mk==3?.55:mk==4?.45:mk==5?.38:mk==6?.20:mk==7?.12:mk==8?.45:.3;
+      float fill=mk==1?.30:mk==2?.16:mk==3?.55:mk==4?.45:mk==5?.38:mk==6?.34:mk==7?.12:mk==8?.45:.3;
       float ln=1.-smoothstep(.055,.055+w,abs(ed-.07));
       col=mix(col,mc,fill*(.8+.2*beat)*(1.-k*.7*near));
-      col=mix(col,mix(mc,vec3(1.),.35)*1.12,ln*(mk==7||mk==6?.35:.85)*fine);
+      col=mix(col,mix(mc,vec3(1.),.35)*1.12,ln*(mk==7?.35:.85)*fine);
     }
     col+=(own>0.?mix(team,vec3(1.),.5):vec3(.6,.85,1.))*g.g*1.15;
     // 높은 이웃 곁의 그늘과, 해를 가린 언덕의 그림자

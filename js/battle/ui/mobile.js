@@ -5,7 +5,7 @@ import { board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon }
 
 export default class MobileBattle {
   /** 아래쪽 판에 가리는 만큼 필드의 가운데를 위로 올려 봅니다. */
-  static frame() { return innerHeight > innerWidth ? { lift: 0.24 } : { lift: 0.1, shift: -0.25 }; }
+  static frame() { return innerHeight > innerWidth ? { lift: 0.2, wide: 1.45 } : { lift: 0.1, shift: -0.25 }; }
 
   constructor(b) { this.b = b; }
 

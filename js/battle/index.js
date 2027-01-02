@@ -45,6 +45,7 @@ class Battle {
     addEventListener('keydown', this.keys, true);
     addEventListener('resize', this.size_);
     this.shutter.go(pane(), () => {}, true);
+    app.layout.cinema(true);          // 사이트의 화면을 먼저 비워, 막이 빈 무대 위를 지나가게 합니다.
     let gone = false;
     const look = matching(this.size, label, () => { gone = true; this.quit(); });
     this.shutter.go(pane(look.el), () => {});
@@ -318,6 +319,7 @@ class Battle {
     } else await this.#swept();
     this.shutter.go(pane(), () => {});
     await this.#swept();
+    app.layout.cinema(false);
     this.root.remove();
   }
 

@@ -9,7 +9,7 @@ const h21 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; 
 const wave = (x, y) => 0.5 + 0.25 * Math.sin(x * 0.21 + Math.sin(y * 0.13) * 2) + 0.25 * Math.sin(y * 0.17 - x * 0.07 + 1.7);
 const rgb = (c, a = 1) => `rgba(${c.map((v) => Math.round(clamp(v) * 255)).join()},${a})`;
 const mix = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
-const MARKS = [null, [0.1, 0.7, 1, 0.4], [1, 1, 1, 0.3], [0.05, 0.45, 1, 0.6], [1, 0.22, 0.52, 0.5], [0.5, 0.28, 1, 0.45], [0.15, 0.62, 1, 0.26], [0.45, 0.75, 1, 0.18], [0.1, 0.8, 0.74, 0.5], [1, 1, 1, 0.3]];
+const MARKS = [null, [0.1, 0.7, 1, 0.4], [1, 1, 1, 0.3], [0.05, 0.45, 1, 0.6], [1, 0.22, 0.52, 0.5], [0.5, 0.28, 1, 0.45], [0.2, 0.75, 1, 0.45], [0.45, 0.75, 1, 0.18], [0.1, 0.8, 0.74, 0.5], [1, 1, 1, 0.3]];
 const SUN = norm([-0.52, 0.78, 0.36]);
 
 export class FlatGfx {
@@ -77,7 +77,7 @@ export class FlatGfx {
       const P = [pj([X, y, Z]), pj([X + L, y, Z]), pj([X + L, y, Z + L]), pj([X, y, Z + L])];
       if (P.includes(null)) continue;
       const S = state[i * 4], own = S & 3, seen = lerp(1, glow[i * 4] / 255, v.seen);
-      const r = h21(cx + 3, cy), hh = state[i * 4 + 3] ? state[i * 4 + 3] - 128 : 0;
+      const r = h21(cx + 3, cy), hh = (state[i * 4 + 3] ? state[i * 4 + 3] - 128 : 0) * v.rise;
       const team = own === 1 ? TEAM[0] : TEAM[1];
       let col = mix([0.60, 0.76, 0.955], [0.95, 0.985, 1], clamp(0.6 + hh * 0.075 + (r - 0.5) * 0.07));
       if (own) col = mix(col, team, 0.42 * lerp(0.55, 1, seen));
@@ -106,7 +106,7 @@ export class FlatGfx {
       quad(P, rgb(col));
       const gl = glow[i * 4 + 1] / 255;
       const mk = MARKS[glow[i * 4 + 2]];
-      if (mk) quad(P, rgb(mk, mk[3] * (0.82 + 0.18 * Math.sin(t * 3.2))));
+      if (mk) quad(P, rgb(mk.slice(0, 3), mk[3] * (0.82 + 0.18 * Math.sin(t * 3.2))));
       if (size > 9) { x.strokeStyle = own ? rgb(mix(team, [1, 1, 1], 0.25), 0.9 * (1 - haze)) : `rgba(255,255,255,${0.75 * (1 - haze)})`; x.lineWidth = own ? Math.max(1, size * 0.045) : 1; x.beginPath(); P.forEach((p, k) => (k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.stroke(); }
       if (S & 4) { x.strokeStyle = '#fff'; x.lineWidth = Math.max(1, size * 0.05); x.beginPath(); x.moveTo(P[0][0], P[0][1]); x.lineTo(P[2][0], P[2][1]); x.moveTo(P[1][0], P[1][1]); x.lineTo(P[3][0], P[3][1]); x.stroke(); }
       if (gl > 0.02) { x.globalCompositeOperation = 'lighter'; quad(P, rgb(own ? mix(team, [1, 1, 1], 0.5) : [0.6, 0.85, 1], gl * 0.8)); x.globalCompositeOperation = 'source-over'; }
@@ -135,12 +135,12 @@ export class FlatGfx {
       const team = TEAM[u.team];
       ring(gy, 0.58, rgb(team, 0.25 * u.alpha), W / 130); ring(gy, 0.58, rgb(team, 0.95 * u.alpha), W / 130, Math.max(0.02, u.hp));
       const s = 0.37 * u.scale, y = u.at[1] + 0.76 * u.scale + Math.sin(t * 1.6 + u.id * 1.7) * 0.035;
-      const N = GRADES[u.grade].sides === 2 ? 4 : GRADES[u.grade].sides, spin = t * 0.5 + u.id * 1.3 + (u.spin || 0);
+      const N = GRADES[u.grade].sides === 2 ? 4 : Math.min(7, GRADES[u.grade].sides), spin = t * 0.5 + u.id * 1.3 + (u.spin || 0);
       const mid = Array.from({ length: N }, (_, k) => { const a = (k / N) * 6.283 + spin; return [Math.cos(a), Math.sin(a)]; });
       const faces = [];
       for (let k = 0; k < N; k++) for (const e of [1, -1]) { const p = mid[k], q = mid[(k + 1) % N], m = norm([(p[0] + q[0]) / 2, e * 0.7, (p[1] + q[1]) / 2]); const C = [[0, e * (e > 0 ? 1 : 1.15), 0], [p[0] * 0.92, 0.12, p[1] * 0.92], [q[0] * 0.92, 0.12, q[1] * 0.92]].map((w) => pj([u.at[0] + w[0] * s, y + w[1] * s, u.at[2] + w[2] * s])); if (C.includes(null)) continue; if (m[0] * (ex - u.at[0]) + m[1] * (cam.eye[1] - y) + m[2] * (ez - u.at[2]) < 0) continue; faces.push([C, m]); }
       x.globalAlpha = u.alpha;
-      for (const [C, m] of faces) { const li = clamp(0.35 + 0.65 * (m[0] * SUN[0] + m[1] * SUN[1] + m[2] * SUN[2])); let c = mix(mix(GRADES[u.grade].tint, [0.03, 0.1, 0.3], 0.35), [1, 1, 1], li * 0.85); c = mix(c, [1, 1, 1], u.hot); quad(C, rgb(c)); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1; x.stroke(); }
+      for (const [C, m] of faces) { const li = clamp(0.35 + 0.65 * (m[0] * SUN[0] + m[1] * SUN[1] + m[2] * SUN[2])); let c = mix(mix(GRADES[u.grade].tint, [0.03, 0.1, 0.3], 0.35), [1, 1, 1], li * 0.62); c = mix(c, [1, 1, 1], u.hot); quad(C, rgb(c)); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1; x.stroke(); }
       x.globalAlpha = 1;
     }
     for (const b of scene.beams || []) {

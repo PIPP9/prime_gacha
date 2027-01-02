@@ -106,7 +106,7 @@ function starter(L, paint) {
   return h('div.bt-start.panel',
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
     h('p.set-note', `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`),
-    h('div.bt-go', h('label', h('small', '상대의 실력'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h('button.btn.main', { type: 'button', onclick: () => L.practice() }, '연습 대전')));
+    h('div.bt-go', h('div.bt-foe', h('small', '상대의 실력'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h('button.btn.main', { type: 'button', onclick: () => L.practice() }, '연습 대전')));
 }
 
 /** 덱의 칸들 */

@@ -30,7 +30,7 @@ export class Board {
   rebind(gfx) { const { v } = this.gfx; this.gfx = gfx; gfx.field(this.F); Object.assign(gfx.v, v); this.names = ''; this.sync(true); this.#stamp(new Set(this.marks.keys())); }
 
   /** 내 진영 뒤에서 상대 쪽을 봅니다. */
-  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: 0, z: s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: 0.92, dist: Math.min(26, Math.max(17, n * 0.5)), fx: this.shift || 0, fy: this.lift || 0 }); }
+  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: 0, z: s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: 0.92, dist: Math.min(26, Math.max(17, n * 0.5)) * (this.wide || 1), fx: this.shift || 0, fy: this.lift || 0 }); }
 
   #tags() {
     const list = this.view.units.filter(Boolean);
