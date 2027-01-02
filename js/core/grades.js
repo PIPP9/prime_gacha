@@ -7,7 +7,7 @@ export const GRADES = [
   { id: 'radiance', name: '광휘', en: 'RADIANCE', sides: 7, min: 241, rate: 7, color: '#3f5bff', ink: '#2f45d6', tint: [0.24, 0.38, 1], iri: 0.1, refund: 130 },
   { id: 'astral', name: '성좌', en: 'ASTRAL', sides: 11, min: 331, rate: 1.77, color: '#8f4dff', ink: '#7331dd', tint: [0.58, 0.3, 1], iri: 0.3, refund: 500 },
   { id: 'singular', name: '특이점', en: 'SINGULARITY', sides: 13, min: 503, rate: 0.2, color: '#b04dff', ink: '#6a2fd0', tint: [0.66, 0.5, 1], iri: 1, refund: 2000 },
-  { id: 'infinite', name: '무한', en: 'INFINITY', sides: 17, min: 997, rate: 0.03, color: '#1496e8', ink: '#0b3f8f', tint: [0.46, 0.74, 1], iri: 1.3, refund: 7000 },
+  { id: 'infinite', name: '무한', en: 'INFINITY', sides: 17, min: 997, rate: 0.03, color: '#14b8f0', ink: '#16327f', tint: [0.46, 0.74, 1], iri: 1.3, refund: 7000 },
 ];
 
 export const gradeOf = (score) => {

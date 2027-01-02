@@ -7,6 +7,10 @@ import { levels, gem as grownGem } from './look.js';
 const poly = (n, r, rot = -90) => Array.from({ length: n }, (_, i) => { const a = ((rot + (i * 360) / n) * Math.PI) / 180; return [50 + Math.cos(a) * r, 50 + Math.sin(a) * r]; });
 const pts = (a) => a.map((p) => p.map((v) => v.toFixed(1)).join()).join(' ');
 
+/** 무한의 빛깔: 하늘빛에서 남빛, 보랏빛을 지나 다시 하늘빛으로 */
+export const spectrum = (k) => { const S = [[24, 206, 255], [52, 112, 255], [150, 84, 255], [88, 160, 255]], a = k * 4, i = Math.floor(a) % 4, f = a - Math.floor(a); return `rgb(${S[i].map((v, j) => Math.round(v + (S[(i + 1) % 4][j] - v) * f)).join()})`; };
+const KNOT = Array.from({ length: 34 }, (_, i) => { const a = (i / 34) * Math.PI * 2, d = 1 + Math.sin(a) ** 2; return [50 + (20 * Math.cos(a)) / d, 50 + (25 * Math.sin(a) * Math.cos(a)) / d]; });
+
 /** 등급 문양: 변의 수가 소수인 보석. 면마다 밝기가 달라 깎인 돌처럼 보입니다. */
 export function emblem(g, cls = '') {
   const G = GRADES[g];
@@ -16,18 +20,20 @@ export function emblem(g, cls = '') {
     [[[50, 4], [72, 50], [50, 50]], [[72, 50], [50, 96], [50, 50]], [[50, 96], [28, 50], [50, 50]], [[28, 50], [50, 4], [50, 50]]].forEach((t, i) => el.append(svg('polygon', { points: pts(t), fill: 'currentColor', opacity: [0.95, 0.55, 0.35, 0.7][i] })));
     return el;
   }
+  const max = g === GRADES.length - 1;
   const o = poly(G.sides, 47);
   const m = poly(G.sides, 24);
   o.forEach((p, i) => {
     const j = (i + 1) % o.length;
-    el.append(svg('polygon', { points: pts([p, o[j], m[j], m[i]]), fill: 'currentColor', opacity: shade(i, o.length).toFixed(2) }));
+    el.append(svg('polygon', { points: pts([p, o[j], m[j], m[i]]), fill: max ? spectrum(i / o.length) : 'currentColor', opacity: (max ? 0.5 + shade(i, o.length) * 0.55 : shade(i, o.length)).toFixed(2) }));
   });
+  if (max) { el.append(svg('polygon', { points: pts(m), fill: 'currentColor', opacity: 0.1 }), svg('polygon', { points: pts(KNOT), fill: 'none', stroke: 'currentColor', 'stroke-width': 4.4, 'stroke-linejoin': 'round' })); return el; }
   el.append(svg('polygon', { points: pts(m), fill: 'currentColor', opacity: 0.16 }), svg('polygon', { points: pts(m), fill: 'none', stroke: 'currentColor', 'stroke-width': 2, opacity: 0.9 }));
   return el;
 }
 
 /** 도감 칸처럼 한꺼번에 많이 보이는 곳의 문양. 그림 한 장을 함께 써서, 넘길 때 만들 것이 줄어듭니다. */
-const GEM = ['#7f9bb8', '#2ba4ff', '#10c4bb', '#3f5bff', '#8f4dff', '#9a5cff'];
+const GEM = ['#7f9bb8', '#2ba4ff', '#10c4bb', '#3f5bff', '#8f4dff', '#9a5cff', '#16327f'];
 let drawn = false;
 function gem(g) {
   if (!drawn) {

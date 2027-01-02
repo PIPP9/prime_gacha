@@ -28,8 +28,9 @@
 .stage-hint { color: var(--ink2); font-size: 13.5px; padding-left: 4px; }
 .stage-hint b { font: 700 17px var(--num); color: var(--ink); }
 .draw-bottom { display: grid; gap: 14px; }
-.pities { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 11px 15px 13px; background: rgba(246, 251, 255, .97); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.pities { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 12px; padding: 11px 15px 13px; background: rgba(246, 251, 255, .97); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .pities .pity { grid-template-columns: 1fr; }
+.pities .pity em { display: none; }
 .greet { padding: 12px 16px 13px; background: rgba(246, 251, 255, .97); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .draws { display: grid; grid-template-columns: 1fr 1.35fr; gap: 9px; }
 .btn.draw { --c: 15px; min-height: 76px; flex-direction: column; gap: 5px; padding: 8px 10px; }
@@ -42,7 +43,7 @@
 .bar-row { display: flex; gap: 8px; align-items: center; }
 .bar-row .search { flex: 1; }
 .bar-row.thin small { margin-left: auto; font: 600 13px var(--num); color: var(--ink2); padding-right: 4px; }
-.s-codex .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.s-codex .chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .s-codex .chips button { flex-direction: column; gap: 2px; min-height: 52px; padding: 0; font-size: 12px; }
 .s-codex .empty { position: absolute; inset: 210px 20px auto; }
 .cats { overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; flex: none; }
