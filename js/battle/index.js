@@ -329,6 +329,7 @@ class Battle {
   async #over() {
     const { app, view: V } = this;
     this.phase = 'over';
+    if (this.match.puzzle) this.focus = -1;
     this.arena.board.mark([]); this.arena.board.choose(-1);
     this.ui.update();
     const win = V.result.win === 1;
