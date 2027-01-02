@@ -173,7 +173,8 @@ class App {
     this.step = Math.min(this.step || 16.7, Math.max(4, ms * 0.1 + (this.step || 16.7) * 0.9));
     if (!idle && !sweep && this.step < 12) this.rough = lerp(this.rough || 0, ms > this.step * 1.6 ? 1 : 0, 0.02);
     if (this.rough > 0.12) this.even = true;
-    if (this.lost || this.acc < (idle ? 29 : sweep || this.even ? 12 : 0)) return;
+    const plain = this.stage instanceof FlatStage; // 간단한 무대는 그리는 데 손이 많이 가므로, 막이 지나갈 때도 드물게 그립니다.
+    if (this.lost || this.acc < (idle || (sweep && plain) ? 29 : sweep || this.even ? 12 : 0)) return;
     try { this.stage.render((this.acc / 1000) * Math.min(3, clock.rate)); } catch (e) { if (this.stage instanceof FlatStage) throw e; this.#flat(e.message); this.quality(); }
     this.pace = lerp(this.pace || 16.7, this.acc, 0.05);
     this.acc = 0;
