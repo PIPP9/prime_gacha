@@ -1,6 +1,7 @@
 // PC 전용 레이아웃: 왼쪽 메뉴, 가운데 무대, 오른쪽 정보판. 마우스와 키보드로 다룹니다.
 import { h, ko } from '../common/dom.js';
-import { play, stagger, to, between } from '../common/anim.js';
+import { play, between } from '../common/anim.js';
+import { Shutter, turnStage } from '../common/shutter.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
@@ -34,6 +35,8 @@ export class PcLayout {
     this.main = h('main.desk');
     app.root.append(this.rail, this.main);
     this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
+    this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', x.el)]));
+    this.shutter = new Shutter(this.main, 880);
     addEventListener('keydown', (e) => this.#key(e));
     addEventListener('pointermove', (e) => {
       app.stage.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1];
@@ -155,15 +158,9 @@ export class PcLayout {
 
   show(tab, first) {
     const { app } = this;
-    const next = this.screens[tab];
     this.rail.style.setProperty('--at', TABS.findIndex(([id]) => id === tab));
     for (const b of this.rail.querySelectorAll('nav button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-    if (this.main.firstElementChild === next.el) return;
-    this.main.replaceChildren(next.el);
-    next.update('enter');
-    app.director.dress(first ? 0 : 1000);
-    to(app.stage.v, { ...this.poses[tab] }, first ? 0 : 1000);
-    if (!first) { app.wipe_(); stagger(next.el.children, { x: 36, y: 0, step: 60, delay: 110, ms: 620 }); }
+    if (this.shutter.go(this.panes[tab], () => this.screens[tab].update('enter'), first)) turnStage(app, this.poses[tab], 1000, first);
   }
 
   update(why) {
@@ -174,7 +171,10 @@ export class PcLayout {
     this.screens[this.app.tab]?.update(why);
   }
 
-  cinema(on) { for (const el of [this.rail, this.main]) { el.inert = on; el.classList.toggle('away', on); } }
+  cinema(on) {
+    if (on) this.shutter.finish();
+    for (const el of [this.rail, this.main]) { el.inert = on; el.classList.toggle('away', on); }
+  }
 
   reveal(item, { single }) { return revealView(this.app, item, { single, width: Math.min(820, innerWidth * 0.5), max: 190 }); }
   summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }

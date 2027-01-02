@@ -32,6 +32,10 @@ body { font-size: 15px; }
 .pill:hover, .ic:hover { color: var(--blue2); }
 
 .desk { position: absolute; inset: 0 0 0 var(--rail); }
+.shutter { left: var(--rail); }
+.crest { font-size: 38px; }
+.crest svg { width: 236px; height: 236px; margin-bottom: 18px; }
+.crest span { font-size: 19px; }
 .screen { position: absolute; inset: 0; padding: 30px 34px; }
 
 .s-draw { pointer-events: none; }

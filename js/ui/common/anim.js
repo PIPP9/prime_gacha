@@ -10,9 +10,13 @@ export const ease = {
 
 export const clock = { rate: 1, reduced: false };
 const live = new Set();
+const loops = new Set();
+/** 프레임마다 fn(지난 시간)을 부릅니다. 돌려주는 함수를 부르면 멈춥니다. */
+export const loop = (fn) => { loops.add(fn); return () => loops.delete(fn); };
 
 export function tick(ms) {
   const d = ms * clock.rate;
+  for (const fn of [...loops]) fn(d);
   for (const a of [...live]) {
     a.t += d;
     const k = Math.min(1, a.t / a.ms);
@@ -74,15 +78,3 @@ export async function aside(el, show) {
 /** 여러 요소가 차례로 떠오르며 나타납니다. */
 export const stagger = (els, { y = 18, x = 0, step = 38, ms = 520, delay = 0 } = {}) =>
   [...els].forEach((el, i) => play(el, [{ opacity: 0, transform: `translate3d(${x}px,${y}px,0)` }, { opacity: 1, transform: 'none' }], { duration: ms, delay: delay + i * step }));
-
-/**
- * 화면을 가로지르는 빗금의 길. 화면의 크기(px)를 받아, 기울어진 몫까지 셈해 모든 빗금이 왼쪽 바깥에서 들어와 오른쪽 바깥으로 나가게 합니다.
- * 굵기가 달라도 같은 길을 같은 빠르기로 가므로 사이가 벌어지거나 뒤처지지 않습니다.
- */
-export function sweep(w, h) {
-  const lean = 18, tall = h * 1.1;
-  const wide = Math.round(Math.min(300, Math.max(96, w * 0.22))), thin = Math.round(wide * 0.36);
-  const side = (tall / 2) * Math.tan((lean * Math.PI) / 180); // 빗금의 위아래 끝이 옆으로 밀려 나가는 길이
-  const from = -Math.ceil(wide + side + 4), to = Math.ceil(w + side + 4 + w * 0.12);
-  return { lean, tall, side, widths: [wide, thin, wide, thin, wide], from, to };
-}

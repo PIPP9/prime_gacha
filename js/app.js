@@ -8,7 +8,7 @@ import { Stage } from './stage/stage.js';
 import { FlatStage } from './stage/flat.js';
 import { lerp } from './stage/math.js';
 import { h, ko, date } from './ui/common/dom.js';
-import { clock, tick, play, sweep } from './ui/common/anim.js';
+import { clock, tick, play } from './ui/common/anim.js';
 import { Sound } from './ui/common/sound.js';
 import { Layers } from './ui/common/layers.js';
 import { Director } from './ui/common/director.js';
@@ -182,24 +182,6 @@ class App {
     if (push && location.hash.slice(1) !== tab) history.replaceState(history.state, '', `#${tab}`);
     this.layout.show(tab);
     this.layout.update('tab');
-  }
-
-  /** 화면이 바뀔 때 지나가는 비스듬한 유리 날 */
-  wipe_() {
-    if (clock.reduced) return;
-    const now = this.sweeping;
-    if (now) {
-      // 잇달아 누르면 겹쳐 쌓지 않습니다. 막 시작한 것은 그대로 두고, 거의 지나간 것만 거두고 새로 보냅니다.
-      if (performance.now() - now.at < 420) return;
-      now.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'forwards' }).finished.then(() => now.el.remove());
-    }
-    const p = sweep(this.root.clientWidth, this.root.clientHeight);
-    const el = h('div.wipe', { 'aria-hidden': 'true' }, p.widths.map((w) => h('i', { style: { width: `${w}px` } })));
-    const me = this.sweeping = { el, at: performance.now() };
-    this.root.append(el);
-    const pose = (x) => ({ transform: `translate3d(${x}px,0,0) skewX(-${p.lean}deg)` });
-    const all = [...el.children].map((c, i) => c.animate([pose(p.from), pose(p.to)], { duration: 720, delay: i * 46, easing: 'cubic-bezier(.5,.05,.42,.96)', fill: 'both' }).finished);
-    Promise.all(all).then(() => { el.remove(); if (this.sweeping === me) this.sweeping = null; });
   }
 
   toast(text) {

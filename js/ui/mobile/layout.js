@@ -1,6 +1,7 @@
 // 모바일 전용 레이아웃: 세로 화면, 엄지가 닿는 아래쪽 조작, 시트로 여는 상세 정보
 import { h, ko } from '../common/dom.js';
-import { play, stagger, to, clock, between } from '../common/anim.js';
+import { play, stagger, clock, between } from '../common/anim.js';
+import { Shutter, turnStage } from '../common/shutter.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
@@ -34,6 +35,8 @@ export class MobileLayout {
     this.nav = h('nav.tabs', { 'aria-label': '메뉴' }, TABS.map(([id, t]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { app.sound.move(); app.go(id); } }, icon(id), h('span', t), id === 'reward' && this.badge)), h('i.tab-mark'));
     app.root.append(this.top, this.main, this.nav);
     this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
+    this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', x.el)]));
+    this.shutter = new Shutter(this.main, 820);
   }
 
   #draw() {
@@ -104,20 +107,11 @@ export class MobileLayout {
   #log() { const v = logView(this.app, { onopen: (i) => this.openPrime(i) }); return { el: h('section.screen.s-log', h('div.scroll', v)), update: (w) => { if (w === 'enter' || w === 'replace') v.update(); } }; }
   #reward() { const v = rewardView(this.app); return { el: h('section.screen.s-reward', h('div.scroll', v)), update: () => { if (this.app.tab === 'reward') v.update(); } }; }
 
-  /** 화면 전환: 비스듬한 유리 날이 지나가며 다음 화면을 꺼냅니다. */
   show(tab, first) {
     const { app } = this;
-    const next = this.screens[tab];
-    const old = this.main.firstElementChild;
-    const i = TABS.findIndex(([id]) => id === tab);
-    this.nav.style.setProperty('--at', i);
+    this.nav.style.setProperty('--at', TABS.findIndex(([id]) => id === tab));
     for (const b of this.nav.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-    if (old === next.el) return;
-    this.main.replaceChildren(next.el);
-    next.update('enter');
-    app.director.dress(first ? 0 : 900);
-    to(app.stage.v, { ...this.poses[tab] }, first ? 0 : 900);
-    if (!first) { app.wipe_(); stagger(next.el.children, { y: 26, step: 45, delay: 90 }); }
+    if (this.shutter.go(this.panes[tab], () => this.screens[tab].update('enter'), first)) turnStage(app, this.poses[tab], 900, first);
   }
 
   update(why) {
@@ -129,6 +123,7 @@ export class MobileLayout {
   }
 
   cinema(on) {
+    if (on) this.shutter.finish();
     for (const el of [this.top, this.main, this.nav]) { el.inert = on; el.classList.toggle('away', on); }
   }
 
