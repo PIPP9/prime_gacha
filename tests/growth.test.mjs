@@ -27,6 +27,7 @@ test('끝까지 키우면 1.44배', () => { assert.ok(Math.abs(growth(LEVEL_MAX,
 let db, me, foe, store, grow;
 const q = async (s, p) => (await db.query(s, p)).rows;
 const rpc = (id) => async (name, args = {}) => {
+  if (id) await q('delete from game.pace where user_id = $1', [id]);
   const ks = Object.keys(args);
   return db.transaction(async (t) => {
     await t.query(`select set_config('request.jwt.claim.sub', $1, true)`, [id || '']);
@@ -101,6 +102,19 @@ it('합성은 재료를 한 번만 쓰고, 키웠거나 덱에 든 마지막 하
   await no(['5', '11', '13'], /덱에 있는/);             // 29
   await no(['3', '5', '11'], /키운 소수/);              // 19
   await no(['5', '5'], /셋을/); await no(['5', '5', '4'], /셋을/); await no(['5', '5', '5'], /도감에 있는/);
+});
+
+it('장부와 점검이 강화와 합성을 알아본다', async () => {
+  await q('update public.players set pulls = (select sum(copies) from public.collection where user_id = $1) - fused where user_id = $1', [me]);
+  const bad = async () => (await q('select game.check($1) c', [me]))[0].c.filter((t) => /소수/.test(t));
+  assert.deepEqual(await bad(), []);
+  assert.ok((await q("select count(*)::int c from game.ledger where user_id = $1 and why like 'enhance:%' and amount < 0", [me]))[0].c >= LEVEL_MAX - 1);
+  await q(`update public.units set used = used + 3 where user_id = $1 and n = '7'`, [me]);
+  assert.equal((await bad()).length, 2);
+  await q(`update public.units set used = used - 3 where user_id = $1 and n = '7'`, [me]);
+  let n = 0, stop; for (; n < 60 && !stop; n++) await rpc(me)('battle_peek').catch((e) => { stop = e; });
+  assert.ok(n >= 12 && /너무 잦아요/.test(stop?.message), `${n}`);
+  await q('delete from game.peeks where user_id = $1', [me]);
 });
 
 it('표와 판정 함수는 브라우저에서 만질 수 없다', async () => {

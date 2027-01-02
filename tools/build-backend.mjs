@@ -29,8 +29,9 @@ export function build() {
 ${q(d.features.map((f) => `${f.id} ${f.w} ${pack(f.m, d.size)}`).join('|'))},
 ${q(GRADES.map((g, i) => `${i} ${g.min} ${g.rate} ${g.refund}`).join('|'))},
 ${q(ACHIEVEMENTS.map((a) => `${a.id} ${a.goal} ${a.reward}`).join('|'))});`;
-  const rules = { PER_SECOND: CHARGE.perSecond, CAP: CHARGE.cap, COST, MULTI, MULTI_COST, MULTI_FLOOR, PITY4: PITY[4], PITY5: PITY[5], DAILY, LOG_MAX, START: fresh().photon, COLLECT, RARE, TODAY_HOUR, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX };
-  const out = read('backend/schema.src.sql').replace('/*@CATALOG@*/', () => catalog).replace('/*@BATTLE@*/', () => read('backend/battle.src.sql').trim()).replace(/@([A-Z_0-9]+)@/g, (_, k) => { if (!(k in rules)) throw new Error(`모르는 규칙 ${k}`); return rules[k]; });
+  const rules = { PER_SECOND: CHARGE.perSecond, CAP: CHARGE.cap, COST, MULTI, MULTI_COST, MULTI_FLOOR, PITY4: PITY[4], PITY5: PITY[5], DAILY, LOG_MAX, LEDGER_MAX: 500, START: fresh().photon, COLLECT, RARE, TODAY_HOUR, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX };
+  const [tables, functions] = read('backend/battle.src.sql').split(/^--@@.*$/m).map((x) => x.trim());
+  const out = read('backend/schema.src.sql').replace('/*@CATALOG@*/', () => catalog).replace('/*@BATTLE_TABLES@*/', () => tables).replace('/*@BATTLE@*/', () => functions).replace(/@([A-Z_0-9]+)@/g, (_, k) => { if (!(k in rules)) throw new Error(`모르는 규칙 ${k}`); return rules[k]; });
   return out;
 }
 

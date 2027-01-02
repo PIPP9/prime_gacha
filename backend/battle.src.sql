@@ -33,6 +33,12 @@ alter table public.battles enable row level security;
 alter table public.battle_queue enable row level security;
 revoke all on public.units, public.decks, public.battle_scores, public.battles, public.battle_queue from anon, authenticated;
 
+-- fused는 합성한 횟수. 모은 소수의 합은 늘 뽑은 횟수 + 합성한 횟수입니다. (game.check)
+alter table public.players add column if not exists fused integer not null default 0;
+-- 상대를 기다리며 자주 부르는 battle_peek의 빠르기. 다른 일의 한도(game.pace)와 따로 셉니다.
+create table if not exists game.peeks (user_id uuid primary key references public.players (user_id) on delete cascade, level double precision not null, at timestamptz not null);
+
+--@@ 여기까지는 표이고, 아래는 함수입니다.
 -- 그 소수를 지금 유닛이나 재료로 몇 개 쓸 수 있는지
 create or replace function game.free(p_user uuid, p_n text) returns integer language sql stable set search_path = '' as $$
   select coalesce((select c.copies - coalesce(u.used, 0) from public.collection c left join public.units u using (user_id, n) where c.user_id = p_user and c.n = p_n), 0)
@@ -60,6 +66,7 @@ begin
     if game.free(p_user, p_n) < 1 then raise exception '가지고 있지 않은 소수예요.' using errcode = 'P0001'; end if;
     if cost is null then raise exception '더 올릴 수 없어요.' using errcode = 'P0001'; end if;
     if p.photon < cost then raise exception '광자가 모자라요.' using errcode = 'P0001', detail = 'photon'; end if;
+    perform game.why('enhance:' || p_lv || ':' || p_n);
     insert into public.units as u (user_id, n, lv) values (p_user, p_n, p_lv + 1) on conflict (user_id, n) do update set lv = p_lv + 1;
     p.photon := p.photon - cost; p.rev := p.rev + 1;
     update public.players set photon = p.photon, at = p.at, rev = p.rev, updated_at = now() where user_id = p_user;
@@ -114,7 +121,7 @@ begin
   end loop;
   insert into public.collection as k (user_id, n, first_at) values (p_user, goal.n, t) on conflict (user_id, n) do update set copies = k.copies + 1 returning k.copies into c;
   p.rev := p.rev + 1;
-  update public.players set photon = p.photon, at = p.at, rev = p.rev, updated_at = t where user_id = p_user;
+  update public.players set photon = p.photon, at = p.at, rev = p.rev, fused = fused + 1, updated_at = t where user_id = p_user;
   r := game.head(p) || jsonb_build_object('n', goal.n, 'g', goal.grade, 'isNew', c = 1, 'copies', c, 'time', game.ms(t), 'units', (select jsonb_object_agg(u.n, jsonb_build_array(u.lv, u.st, u.used)) from public.units u where u.user_id = p_user and u.n = any (p_from)));
   insert into game.draw_keys values (p_user, p_key, r, t);
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
@@ -128,7 +135,7 @@ declare
   p public.players := game.lock_player(p_user);
   l text[] := coalesce(p_list, '{}');
 begin
-  if p_k is null or p_k not between 0 and @DECKS@ - 1 or cardinality(l) > @DECK_MAX@ then raise exception '덱을 저장할 수 없어요.' using errcode = '22023'; end if;
+  if p_k is null or exists (select 1 from unnest(l) x (n) where n is null) or p_k not between 0 and @DECKS@ - 1 or cardinality(l) > @DECK_MAX@ then raise exception '덱을 저장할 수 없어요.' using errcode = '22023'; end if;
   if (select count(distinct n) from unnest(l) x (n)) <> cardinality(l) then raise exception '같은 소수는 한 덱에 하나만 넣을 수 있어요.' using errcode = 'P0001'; end if;
   if exists (select 1 from unnest(l) x (n) where game.free(p_user, n) < 1 or not exists (select 1 from game.primes g where g.n = x.n)) then raise exception '가지고 있지 않은 소수가 들어 있어요.' using errcode = 'P0001'; end if;
   insert into public.decks values (p_user, p_k, l) on conflict (user_id, k) do update set list = l;
@@ -162,6 +169,7 @@ declare
   q    public.battle_queue;
   deck jsonb;
 begin
+  if p_op in ('join', 'load', 'submit', 'leave') then perform game.knock(me, 1); end if;
   if p_op = 'join' then
     perform game.allow(game.lock_player(me));
     perform pg_advisory_xact_lock(20270103);
@@ -211,7 +219,13 @@ end $$;
 create or replace function game.peek(p_user uuid, p_match uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
 declare
   r jsonb;
+  t timestamptz := clock_timestamp();
+  v double precision;
 begin
+  if p_user is null then raise exception '로그인이 필요해요.' using errcode = '42501'; end if;
+  -- 한꺼번에 12, 그 뒤로 1초에 1.5까지
+  insert into game.peeks as o values (p_user, 11, t) on conflict (user_id) do update set level = least(12, o.level + greatest(0, extract(epoch from t - o.at)) * 1.5) - 1, at = t returning level into v;
+  if v < 0 then raise exception '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.' using errcode = 'PT429'; end if;
   if p_match is null then
     update public.battle_queue set seen = now() where user_id = p_user;
     select jsonb_build_object('match', id) into r from public.battles where phase <> 'over' and p_user in (a, b) order by at desc limit 1;
@@ -221,10 +235,10 @@ begin
   return r;
 end $$;
 
-create or replace function public.game_enhance(p_n text, p_lv integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.enhance((select auth.uid()), p_n, p_lv) $$;
-create or replace function public.game_stack(p_n text, p_st integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.stack((select auth.uid()), p_n, p_st) $$;
-create or replace function public.game_fuse(p_from text[], p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.fuse((select auth.uid()), p_from, p_key) $$;
-create or replace function public.game_deck(p_k integer, p_list text[]) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.set_deck((select auth.uid()), p_k, p_list) $$;
+create or replace function public.game_enhance(p_n text, p_lv integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.enhance((select auth.uid()), p_n, p_lv) $$;
+create or replace function public.game_stack(p_n text, p_st integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.stack((select auth.uid()), p_n, p_st) $$;
+create or replace function public.game_fuse(p_from text[], p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.fuse((select auth.uid()), p_from, p_key) $$;
+create or replace function public.game_deck(p_k integer, p_list text[]) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.set_deck((select auth.uid()), p_k, p_list) $$;
 create or replace function public.battle_peek(p_match uuid default null) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.peek((select auth.uid()), p_match) $$;
 revoke execute on function public.battle_api(text, jsonb) from public, anon, authenticated;
 grant execute on function public.battle_api(text, jsonb) to service_role;

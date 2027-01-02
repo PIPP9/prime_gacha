@@ -110,6 +110,13 @@ create index if not exists audit_target on game.audit (target, id);
 -- 공지. site가 켜진 것은 until까지 사이트에도 보입니다.
 create table if not exists game.notices (id bigint generated always as identity primary key, title text not null, body text not null, site boolean not null, at timestamptz not null default now(), until timestamptz not null);
 
+-- 광자 장부. 광자가 바뀔 때마다 까닭과 앞뒤 값이 저절로 적히고(아래의 game.watch), 한 사람에 500줄까지 둡니다.
+-- at은 그 광자를 잰 시각입니다. 앞줄의 after에 지난 시간만큼 차오른 것이 다음 줄의 before라서, 누가 몰래 고치면 어긋납니다.
+create table if not exists game.ledger (id bigint generated always as identity primary key, user_id uuid not null references public.players (user_id) on delete cascade, at timestamptz not null, why text not null, amount bigint not null, before bigint not null, after bigint not null, pulls integer not null);
+create index if not exists ledger_user on game.ledger (user_id, id);
+-- 브라우저에서 온 요청의 빠르기. level은 지금 쓸 수 있는 만큼이고, used는 오늘 쓴 만큼입니다.
+create table if not exists game.pace (user_id uuid primary key references auth.users (id) on delete cascade, level real not null, at timestamptz not null, day date not null, used integer not null);
+
 create or replace function game.load(p_limit integer, p_big text, p_features text, p_grades text, p_achievements text)
 returns integer language plpgsql set search_path = '' as $$
 declare
@@ -661,6 +668,46 @@ select game.load(100000, '100003 104729 110503 131071 132049 193939 199933 21609
 '0|g4 1 1500|g5 1 5000|g5x7 7 15000|tiny 4 10000|twin 53 1500|palin 11 2500|emirp 53 1500|date 11 2500|story7 7 2000|stor'
 'y31 31 8000|seen53 53 2000|seen101 101 6000|copy5 5 1500|day7 7 2000|day31 31 8000');
 
+-- ───────────── 소수 유닛과 대전 ─────────────
+-- 강화, 겹침, 합성, 덱, 온라인 대전. 규칙의 숫자는 js/core/growth.js와 js/battle/rules에서 가져옵니다.
+-- tools/build-backend.mjs가 이 파일을 schema.sql에 넣습니다.
+
+-- 유닛으로 키운 소수. used는 겹치거나 합성 재료로 쓴 개수이고, 만난 횟수(collection.copies)는 줄지 않습니다.
+create table if not exists public.units (
+  user_id uuid not null, n text not null, lv smallint not null default 1 check (lv between 1 and 11), st smallint not null default 0 check (st between 0 and 5), used integer not null default 0 check (used >= 0),
+  primary key (user_id, n), foreign key (user_id, n) references public.collection (user_id, n) on delete cascade
+);
+create table if not exists public.decks (
+  user_id uuid not null references public.players (user_id) on delete cascade, k smallint not null check (k between 0 and 3 - 1), list text[] not null default '{}', primary key (user_id, k)
+);
+create table if not exists public.battle_scores (
+  user_id uuid primary key references public.players (user_id) on delete cascade, win integer not null default 0, lose integer not null default 0, draw integer not null default 0
+);
+
+-- 대전. state는 지금 상태, log는 처음부터 다시 돌려 볼 수 있는 기록입니다. 둘 다 판정하는 서버 함수만 읽고 씁니다.
+create table if not exists public.battles (
+  id uuid primary key default gen_random_uuid(), size smallint not null, seed integer not null, rules text not null, a uuid references public.players (user_id) on delete set null, b uuid references public.players (user_id) on delete set null,
+  decks jsonb not null, phase text not null default 'place' check (phase in ('place', 'play', 'over')), turn integer not null default 0, until timestamptz not null, ver integer not null default 1,
+  done_a boolean not null default false, done_b boolean not null default false, orders jsonb not null default '{}', state jsonb, log jsonb not null default '[]', result jsonb, at timestamptz not null default now(), ended timestamptz
+);
+create index if not exists battles_a on public.battles (a, at);
+create index if not exists battles_b on public.battles (b, at);
+create index if not exists battles_open on public.battles (until) where phase <> 'over';
+create table if not exists public.battle_queue (
+  user_id uuid primary key references public.players (user_id) on delete cascade, size smallint not null, deck jsonb not null, rules text not null, at timestamptz not null default now(), seen timestamptz not null default now()
+);
+alter table public.units enable row level security;
+alter table public.decks enable row level security;
+alter table public.battle_scores enable row level security;
+alter table public.battles enable row level security;
+alter table public.battle_queue enable row level security;
+revoke all on public.units, public.decks, public.battle_scores, public.battles, public.battle_queue from anon, authenticated;
+
+-- fused는 합성한 횟수. 모은 소수의 합은 늘 뽑은 횟수 + 합성한 횟수입니다. (game.check)
+alter table public.players add column if not exists fused integer not null default 0;
+-- 상대를 기다리며 자주 부르는 battle_peek의 빠르기. 다른 일의 한도(game.pace)와 따로 셉니다.
+create table if not exists game.peeks (user_id uuid primary key references public.players (user_id) on delete cascade, level double precision not null, at timestamptz not null);
+
 -- ───────────── 3. 계산 ─────────────
 
 -- 0 이상 1 미만의 난수. 예측할 수 없는 uuid의 48비트를 씁니다.
@@ -671,9 +718,8 @@ $$;
 create or replace function game.ms(t timestamptz) returns bigint language sql immutable set search_path = '' as $$ select floor(extract(epoch from t) * 1000)::bigint $$;
 
 -- 지난 시간만큼 차오른 광자. 한도를 넘게 가지고 있으면 그대로 두고 더 차지 않습니다.
-create or replace function game.settle(p public.players) returns public.players language plpgsql volatile set search_path = '' as $$
+create or replace function game.settle_at(p public.players, t timestamptz) returns public.players language plpgsql immutable set search_path = '' as $$
 declare
-  t      timestamptz := clock_timestamp();
   gained bigint := greatest(0, floor(extract(epoch from t - p.at) * 1))::bigint;
 begin
   if p.photon >= 6000 then p.at := t;
@@ -681,6 +727,43 @@ begin
   else p.photon := p.photon + gained; p.at := p.at + gained * interval '1 second' / 1;
   end if;
   return p;
+end $$;
+create or replace function game.settle(p public.players) returns public.players language sql volatile set search_path = '' as $$ select game.settle_at(p, clock_timestamp()) $$;
+
+-- 광자가 바뀌면 어떤 함수가 바꿨든 장부에 적습니다. 까닭은 바꾸는 쪽이 game.why로 알려 주고, 알려 주지 않았으면 '?'로 남아 눈에 띕니다.
+create or replace function game.why(p_why text) returns void language sql volatile set search_path = '' as $$ select set_config('game.why', p_why, true) $$;
+create or replace function game.watch() returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  reason text := coalesce(nullif(current_setting('game.why', true), ''), '?');
+  had    bigint := 0;
+begin
+  if tg_op = 'INSERT' then reason := 'start';
+  else
+    had := (game.settle_at(old, new.at)).photon;
+    if new.photon = had and new.pulls = old.pulls then return null; end if;   -- 시간이 지나 차오른 것뿐이면 적지 않습니다.
+  end if;
+  insert into game.ledger (user_id, at, why, amount, before, after, pulls) values (new.user_id, new.at, left(reason, 80), new.photon - had, had, new.photon, new.pulls);
+  delete from game.ledger l where l.user_id = new.user_id and l.id <= (select e.id from game.ledger e where e.user_id = new.user_id order by e.id desc offset 500 limit 1);
+  return null;
+end $$;
+create or replace trigger players_watch after insert or update on public.players for each row execute function game.watch();
+-- 장부가 생기기 전부터 있던 사람은 지금의 광자에서 시작합니다.
+insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players p where not exists (select 1 from game.ledger l where l.user_id = p.user_id);
+
+-- 한 사람이 너무 자주 부르지 못하게 합니다. 한꺼번에 40, 그 뒤로 1초에 2, 하루에 3000까지. 기록 전체를 받는 일은 4로 칩니다.
+-- 거절된 요청은 아무것도 바꾸지 않습니다. PT429는 API에서 429(요청이 너무 많음)로 나갑니다.
+create or replace function game.knock(p_user uuid, p_cost integer) returns void language plpgsql volatile set search_path = '' as $$
+declare
+  t     timestamptz := clock_timestamp();
+  today date := (t at time zone 'Asia/Seoul')::date;
+  x     game.pace;
+begin
+  if p_user is null then raise exception '로그인이 필요해요.' using errcode = '42501'; end if;
+  insert into game.pace as o values (p_user, 40 - p_cost, t, today, p_cost)
+    on conflict (user_id) do update set level = least(40, o.level + greatest(0, extract(epoch from t - o.at)) * 2) - p_cost, at = t, day = today, used = case when o.day = today then o.used else 0 end + p_cost
+    returning * into x;
+  if x.level < 0 then raise exception '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.' using errcode = 'PT429'; end if;
+  if x.used > 3000 then raise exception '오늘은 요청이 너무 많았어요. 내일 다시 해 주세요.' using errcode = 'PT429'; end if;
 end $$;
 
 -- 누구인지 확인하고 그 사람의 줄을 잠급니다. 같은 사람의 요청은 한 번에 하나씩 처리됩니다.
@@ -738,6 +821,7 @@ declare
   got    integer;
 begin
   if cost is null then raise exception '1회나 11연만 뽑을 수 있어요.' using errcode = '22023'; end if;
+  if p_key is null then raise exception '요청의 열쇠가 없어요.' using errcode = '22023'; end if;
   p := game.lock_player(p_user);
   -- 연결이 끊겨 같은 요청이 다시 오면, 또 뽑지 않고 처음 결과를 돌려줍니다.
   if p.last_key is not null and p.last_key = p_key then return p.last_result; end if;
@@ -776,6 +860,7 @@ begin
   p.photon := p.photon + back; p.pulls := p.pulls + p_count; p.rev := p.rev + 1;
   p.last_key := p_key;
   p.last_result := game.head(p) || jsonb_build_object('pity', jsonb_build_object('4', p.pity4, '5', p.pity5), 'pulls', p.pulls, 'refund', back, 'items', items, 'time', game.ms(t));
+  perform game.why('draw:' || p_count || ':' || back);   -- 뽑은 수와 돌려받은 광자
   update public.players set photon = p.photon, at = p.at, pity4 = p.pity4, pity5 = p.pity5, pulls = p.pulls, tally = p.tally, rev = p.rev, last_key = p.last_key, last_result = p.last_result, updated_at = t where user_id = p_user;
   insert into game.draw_keys values (p_user, p_key, p.last_result, t);
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
@@ -810,6 +895,7 @@ begin
     n := 3000 * case when game.is_prime(today::integer) then 2 else 1 end;
     p.streak := case when p.day = to_char(t - interval '1 day', 'YYYYMMDD') then p.streak + 1 else 1 end;
     p.day := today; p.days := p.days + 1; p.photon := p.photon + n; p.rev := p.rev + 1;
+    perform game.why('daily:' || today);
     update public.players set photon = p.photon, at = p.at, day = p.day, streak = p.streak, days = p.days, rev = p.rev, updated_at = now() where user_id = p_user;
   end if;
   return game.head(p) || jsonb_build_object('amount', n, 'daily', jsonb_build_object('day', p.day, 'streak', p.streak, 'total', p.days));
@@ -842,6 +928,7 @@ begin
     perform game.allow(p);
     n := a.reward;
     p.done := p.done || jsonb_build_object(p_id, game.ms(clock_timestamp())); p.photon := p.photon + n; p.rev := p.rev + 1;
+    perform game.why('claim:' || p_id);
     update public.players set photon = p.photon, at = p.at, done = p.done, rev = p.rev, updated_at = now() where user_id = p_user;
   end if;
   return game.head(p) || jsonb_build_object('amount', n, 'done', p.done);
@@ -868,7 +955,7 @@ begin
   if p_user is null then raise exception '로그인이 필요해요.' using errcode = '42501'; end if;
   -- Discord가 확인해 준 신원만 받습니다. 사람이 스스로 고칠 수 있는 raw_user_meta_data는 쓰지 않습니다.
   select provider_id as id, coalesce(identity_data -> 'custom_claims' ->> 'global_name', identity_data ->> 'full_name', identity_data ->> 'name', '') as name, coalesce(identity_data ->> 'avatar_url', '') as avatar
-    into d from auth.identities where user_id = p_user and provider = 'discord' limit 1;
+    into d from auth.identities where user_id = p_user and provider = 'discord' order by provider_id limit 1;
   if not found then raise exception 'Discord로 로그인해 주세요.' using errcode = '42501'; end if;
   insert into public.profiles as x (user_id, discord_id, name, avatar_url) values (p_user, d.id, left(d.name, 80), left(d.avatar, 300))
     on conflict (user_id) do update set discord_id = excluded.discord_id, name = excluded.name, avatar_url = excluded.avatar_url
@@ -912,6 +999,29 @@ begin
     'grades', (select jsonb_agg(c order by g) from (select g.g, count(k.n) as c from game.grades g left join (game.primes x join public.collection k on k.n = x.n and k.user_id = p_user) on x.grade = g.g group by g.g) y));
 end $$;
 
+-- 기록이 앞뒤가 맞는지 살펴 어긋난 점을 글로 돌려줍니다. 비어 있으면 이상이 없습니다.
+-- 서버의 함수로만 바뀌었다면 늘 비어 있으니, 하나라도 나오면 누가 데이터베이스를 직접 고쳤거나 함수에 잘못이 있는 것입니다.
+create or replace function game.check(p_user uuid) returns jsonb language sql stable set search_path = '' as $$
+  with p as (select * from public.players where user_id = p_user),
+    l as (select * from game.ledger where user_id = p_user),
+    pair as (select id, before as x, at, lag(after) over (order by id) as y, lag(at) over (order by id) as since from l
+      union all select null, p.photon, p.at, e.after, e.at from p, (select * from l order by id desc limit 1) e),
+    bad as (select * from pair where y is not null and not x between y and y + greatest(0, floor(extract(epoch from at - since) * 1)))
+  select coalesce(jsonb_agg(t), '[]') from (
+    select '등급별로 센 수의 합이 뽑은 횟수와 달라요' as t from p where (select sum(v) from unnest(p.tally) v) <> p.pulls
+    union all select '모은 소수의 합이 뽑고 합성한 횟수와 달라요' from p where (select coalesce(sum(copies), 0) from public.collection where user_id = p_user) <> p.pulls + p.fused
+    union all select '겹치고 합성하는 데 쓴 소수의 수가 맞지 않아요' from p where (select coalesce(sum(used - st), 0) from public.units where user_id = p_user) <> p.fused * 3
+    union all select '가진 것보다 많이 쓴 소수가 있어요' where exists (select 1 from public.units u join public.collection c using (user_id, n) where u.user_id = p_user and u.used >= c.copies + (u.lv = 1 and u.st = 0)::integer)
+    union all select '광자가 장부 밖에서 바뀌었어요 (' || count(*) || '번)' from bad having count(*) > 0
+    union all select '까닭 없이 바뀐 광자가 있어요 (' || count(*) || '번, 모두 ' || sum(amount) || ')' from l where why = '?' having count(*) > 0
+    union all select '광자 장부가 비어 있어요' where not exists (select 1 from l)
+    union all select '오늘 요청이 아주 많아요 (' || used || ')' from game.pace where user_id = p_user and used > 1500 and day = (now() at time zone 'Asia/Seoul')::date) z
+$$;
+create or replace function game.trace(p_user uuid, p_size integer) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('at', game.ms(at), 'why', why, 'amount', amount, 'before', before, 'after', after, 'pulls', pulls) order by id desc), '[]')
+    from (select * from game.ledger where user_id = p_user order by id desc limit least(100, greatest(1, p_size))) y
+$$;
+
 -- 운영자가 한 일을 적습니다. 같은 열쇠로 다시 오면 아무것도 하지 않도록, 부르는 쪽이 먼저 game.again을 확인합니다.
 create or replace function game.again(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
 begin
@@ -938,6 +1048,7 @@ begin
   x := game.lock_player(u);
   was := x.photon;
   x.photon := greatest(0, was + n);
+  perform game.why('grant:' || (p ->> 'key'));   -- 열쇠로 운영자가 한 일(game.audit)을 찾습니다.
   update public.players set photon = x.photon, at = x.at, rev = rev + 1 where user_id = u;
   return game.note(p, 'photon', u, x.photon - was, jsonb_build_object('was', was, 'photon', x.photon, 'amount', x.photon - was));
 end $$;
@@ -951,6 +1062,7 @@ declare
 begin
   if r is not null then return r; end if;
   if n < 1 or n > 100000 then raise exception '모두에게는 한 번에 1부터 100,000까지 줄 수 있어요.' using errcode = '22023'; end if;
+  perform game.why('gift:' || (p ->> 'key'));
   for x in select * from public.players order by user_id for update loop
     x := game.settle(x);
     update public.players set photon = x.photon + n, at = x.at, rev = rev + 1 where user_id = x.user_id;
@@ -1069,7 +1181,12 @@ begin
     when 'find' then
       u := game.who(p ->> 'target');
       return game.card(u) || jsonb_build_object('last', (select coalesce(jsonb_agg(jsonb_build_object('n', n, 'at', game.ms(at)) order by id desc), '[]') from (select * from public.draws where user_id = u order by id desc limit 5) y),
-        'audit', (select coalesce(jsonb_agg(to_jsonb(y) - 'result' - 'key' order by id desc), '[]') from (select * from game.audit where target = u order by id desc limit 5) y));
+        'audit', (select coalesce(jsonb_agg(to_jsonb(y) - 'result' - 'key' order by id desc), '[]') from (select * from game.audit where target = u order by id desc limit 5) y),
+        'check', game.check(u), 'ledger', game.trace(u, 10));
+    when 'ledger' then u := game.who(p ->> 'target'); return jsonb_build_object('name', (select name from public.profiles where user_id = u), 'check', game.check(u), 'ledger', game.trace(u, coalesce((p ->> 'size')::integer, 30)));
+    when 'suspects' then
+      return (select coalesce(jsonb_agg(jsonb_build_object('discord', f.discord_id, 'name', f.name, 'check', y.c) order by y.updated_at desc), '[]')
+        from (select * from (select s.user_id, s.updated_at, game.check(s.user_id) as c from (select user_id, updated_at from public.players order by updated_at desc limit 1000) s) z where c <> '[]' order by updated_at desc limit 20) y join public.profiles f using (user_id));
     when 'grant' then return game.grant_photon(p);
     when 'gift' then return game.grant_all(p);
     when 'block' then return game.restrict(p, true);
@@ -1122,41 +1239,6 @@ begin
 exception when others then raise notice '예약 작업을 켜지 못했어요: %', sqlerrm;
 end $$;
 
--- ───────────── 소수 유닛과 대전 ─────────────
--- 강화, 겹침, 합성, 덱, 온라인 대전. 규칙의 숫자는 js/core/growth.js와 js/battle/rules에서 가져옵니다.
--- tools/build-backend.mjs가 이 파일을 schema.sql에 넣습니다.
-
--- 유닛으로 키운 소수. used는 겹치거나 합성 재료로 쓴 개수이고, 만난 횟수(collection.copies)는 줄지 않습니다.
-create table if not exists public.units (
-  user_id uuid not null, n text not null, lv smallint not null default 1 check (lv between 1 and 11), st smallint not null default 0 check (st between 0 and 5), used integer not null default 0 check (used >= 0),
-  primary key (user_id, n), foreign key (user_id, n) references public.collection (user_id, n) on delete cascade
-);
-create table if not exists public.decks (
-  user_id uuid not null references public.players (user_id) on delete cascade, k smallint not null check (k between 0 and 3 - 1), list text[] not null default '{}', primary key (user_id, k)
-);
-create table if not exists public.battle_scores (
-  user_id uuid primary key references public.players (user_id) on delete cascade, win integer not null default 0, lose integer not null default 0, draw integer not null default 0
-);
-
--- 대전. state는 지금 상태, log는 처음부터 다시 돌려 볼 수 있는 기록입니다. 둘 다 판정하는 서버 함수만 읽고 씁니다.
-create table if not exists public.battles (
-  id uuid primary key default gen_random_uuid(), size smallint not null, seed integer not null, rules text not null, a uuid references public.players (user_id) on delete set null, b uuid references public.players (user_id) on delete set null,
-  decks jsonb not null, phase text not null default 'place' check (phase in ('place', 'play', 'over')), turn integer not null default 0, until timestamptz not null, ver integer not null default 1,
-  done_a boolean not null default false, done_b boolean not null default false, orders jsonb not null default '{}', state jsonb, log jsonb not null default '[]', result jsonb, at timestamptz not null default now(), ended timestamptz
-);
-create index if not exists battles_a on public.battles (a, at);
-create index if not exists battles_b on public.battles (b, at);
-create index if not exists battles_open on public.battles (until) where phase <> 'over';
-create table if not exists public.battle_queue (
-  user_id uuid primary key references public.players (user_id) on delete cascade, size smallint not null, deck jsonb not null, rules text not null, at timestamptz not null default now(), seen timestamptz not null default now()
-);
-alter table public.units enable row level security;
-alter table public.decks enable row level security;
-alter table public.battle_scores enable row level security;
-alter table public.battles enable row level security;
-alter table public.battle_queue enable row level security;
-revoke all on public.units, public.decks, public.battle_scores, public.battles, public.battle_queue from anon, authenticated;
-
 -- 그 소수를 지금 유닛이나 재료로 몇 개 쓸 수 있는지
 create or replace function game.free(p_user uuid, p_n text) returns integer language sql stable set search_path = '' as $$
   select coalesce((select c.copies - coalesce(u.used, 0) from public.collection c left join public.units u using (user_id, n) where c.user_id = p_user and c.n = p_n), 0)
@@ -1184,6 +1266,7 @@ begin
     if game.free(p_user, p_n) < 1 then raise exception '가지고 있지 않은 소수예요.' using errcode = 'P0001'; end if;
     if cost is null then raise exception '더 올릴 수 없어요.' using errcode = 'P0001'; end if;
     if p.photon < cost then raise exception '광자가 모자라요.' using errcode = 'P0001', detail = 'photon'; end if;
+    perform game.why('enhance:' || p_lv || ':' || p_n);
     insert into public.units as u (user_id, n, lv) values (p_user, p_n, p_lv + 1) on conflict (user_id, n) do update set lv = p_lv + 1;
     p.photon := p.photon - cost; p.rev := p.rev + 1;
     update public.players set photon = p.photon, at = p.at, rev = p.rev, updated_at = now() where user_id = p_user;
@@ -1238,7 +1321,7 @@ begin
   end loop;
   insert into public.collection as k (user_id, n, first_at) values (p_user, goal.n, t) on conflict (user_id, n) do update set copies = k.copies + 1 returning k.copies into c;
   p.rev := p.rev + 1;
-  update public.players set photon = p.photon, at = p.at, rev = p.rev, updated_at = t where user_id = p_user;
+  update public.players set photon = p.photon, at = p.at, rev = p.rev, fused = fused + 1, updated_at = t where user_id = p_user;
   r := game.head(p) || jsonb_build_object('n', goal.n, 'g', goal.grade, 'isNew', c = 1, 'copies', c, 'time', game.ms(t), 'units', (select jsonb_object_agg(u.n, jsonb_build_array(u.lv, u.st, u.used)) from public.units u where u.user_id = p_user and u.n = any (p_from)));
   insert into game.draw_keys values (p_user, p_key, r, t);
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
@@ -1252,7 +1335,7 @@ declare
   p public.players := game.lock_player(p_user);
   l text[] := coalesce(p_list, '{}');
 begin
-  if p_k is null or p_k not between 0 and 3 - 1 or cardinality(l) > 23 then raise exception '덱을 저장할 수 없어요.' using errcode = '22023'; end if;
+  if p_k is null or exists (select 1 from unnest(l) x (n) where n is null) or p_k not between 0 and 3 - 1 or cardinality(l) > 23 then raise exception '덱을 저장할 수 없어요.' using errcode = '22023'; end if;
   if (select count(distinct n) from unnest(l) x (n)) <> cardinality(l) then raise exception '같은 소수는 한 덱에 하나만 넣을 수 있어요.' using errcode = 'P0001'; end if;
   if exists (select 1 from unnest(l) x (n) where game.free(p_user, n) < 1 or not exists (select 1 from game.primes g where g.n = x.n)) then raise exception '가지고 있지 않은 소수가 들어 있어요.' using errcode = 'P0001'; end if;
   insert into public.decks values (p_user, p_k, l) on conflict (user_id, k) do update set list = l;
@@ -1286,6 +1369,7 @@ declare
   q    public.battle_queue;
   deck jsonb;
 begin
+  if p_op in ('join', 'load', 'submit', 'leave') then perform game.knock(me, 1); end if;
   if p_op = 'join' then
     perform game.allow(game.lock_player(me));
     perform pg_advisory_xact_lock(20270103);
@@ -1335,7 +1419,13 @@ end $$;
 create or replace function game.peek(p_user uuid, p_match uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
 declare
   r jsonb;
+  t timestamptz := clock_timestamp();
+  v double precision;
 begin
+  if p_user is null then raise exception '로그인이 필요해요.' using errcode = '42501'; end if;
+  -- 한꺼번에 12, 그 뒤로 1초에 1.5까지
+  insert into game.peeks as o values (p_user, 11, t) on conflict (user_id) do update set level = least(12, o.level + greatest(0, extract(epoch from t - o.at)) * 1.5) - 1, at = t returning level into v;
+  if v < 0 then raise exception '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.' using errcode = 'PT429'; end if;
   if p_match is null then
     update public.battle_queue set seen = now() where user_id = p_user;
     select jsonb_build_object('match', id) into r from public.battles where phase <> 'over' and p_user in (a, b) order by at desc limit 1;
@@ -1345,10 +1435,10 @@ begin
   return r;
 end $$;
 
-create or replace function public.game_enhance(p_n text, p_lv integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.enhance((select auth.uid()), p_n, p_lv) $$;
-create or replace function public.game_stack(p_n text, p_st integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.stack((select auth.uid()), p_n, p_st) $$;
-create or replace function public.game_fuse(p_from text[], p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.fuse((select auth.uid()), p_from, p_key) $$;
-create or replace function public.game_deck(p_k integer, p_list text[]) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.set_deck((select auth.uid()), p_k, p_list) $$;
+create or replace function public.game_enhance(p_n text, p_lv integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.enhance((select auth.uid()), p_n, p_lv) $$;
+create or replace function public.game_stack(p_n text, p_st integer) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.stack((select auth.uid()), p_n, p_st) $$;
+create or replace function public.game_fuse(p_from text[], p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.fuse((select auth.uid()), p_from, p_key) $$;
+create or replace function public.game_deck(p_k integer, p_list text[]) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.set_deck((select auth.uid()), p_k, p_list) $$;
 create or replace function public.battle_peek(p_match uuid default null) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.peek((select auth.uid()), p_match) $$;
 revoke execute on function public.battle_api(text, jsonb) from public, anon, authenticated;
 grant execute on function public.battle_api(text, jsonb) to service_role;
@@ -1358,11 +1448,11 @@ grant execute on function public.game_enhance(text, integer), public.game_stack(
 -- ───────────── 5. 브라우저가 부르는 함수 ─────────────
 
 -- 로그인한 본인의 것만 다룹니다.
-create or replace function public.game_state() returns jsonb language sql volatile security definer set search_path = '' as $$ select game.state((select auth.uid())) $$;
-create or replace function public.game_draw(p_count integer, p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.draw((select auth.uid()), p_count, p_key) $$;
-create or replace function public.game_daily() returns jsonb language sql volatile security definer set search_path = '' as $$ select game.daily((select auth.uid())) $$;
-create or replace function public.game_claim(p_id text) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.claim((select auth.uid()), p_id) $$;
-create or replace function public.game_face(p_n text) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.set_face((select auth.uid()), p_n) $$;
+create or replace function public.game_state() returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 4); select game.state((select auth.uid())) $$;
+create or replace function public.game_draw(p_count integer, p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.draw((select auth.uid()), p_count, p_key) $$;
+create or replace function public.game_daily() returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.daily((select auth.uid())) $$;
+create or replace function public.game_claim(p_id text) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.claim((select auth.uid()), p_id) $$;
+create or replace function public.game_face(p_n text) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.knock((select auth.uid()), 1); select game.set_face((select auth.uid()), p_n) $$;
 
 -- 로그인하지 않아도 볼 수 있는 것: 지금 걸려 있는 공지와 디스코드 서버의 초대 주소
 create or replace function public.site_info() returns jsonb language sql stable security definer set search_path = '' as $$

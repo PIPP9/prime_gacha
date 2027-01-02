@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 body { font: 400 15px/1.5 var(--text); color: var(--ink); word-break: keep-all; text-wrap: pretty; overflow-wrap: anywhere; }
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; touch-action: manipulation; }
 button:disabled { cursor: default; }
 [hidden] { display: none !important; }
@@ -46,11 +46,11 @@ button:disabled { cursor: default; }
 @keyframes hue { 50% { filter: drop-shadow(0 0 6px rgba(255, 130, 240, .8)) hue-rotate(-70deg); } }
 
 /* 모서리를 깎은 유리판. 깎인 모서리에도 테두리 선이 이어집니다. */
-.panel, .btn, .pill, .cell, .trait, .sheet-card, .toast, .search, select, textarea, .plate .pl-in, .plate .pl-face, .plate .pl-back {
+.panel, .btn, .pill, .cell, .trait, .sheet-card, .toast, .search, select, .plate .pl-in, .plate .pl-face, .plate .pl-back {
   --cut: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
   clip-path: var(--cut);
 }
-.panel, .cell, .trait, .search, select, textarea, .pill {
+.panel, .cell, .trait, .search, select, .pill {
   --k: calc(var(--c) + 2px); --d: calc(var(--c) * .7071 + 1px);
   background:
     linear-gradient(135deg, var(--edge) var(--d), transparent 0) 0 0 / var(--k) var(--k) no-repeat,
@@ -228,7 +228,6 @@ h3 { font-size: 15px; font-weight: 600; }
 .search input { flex: 1; border: 0; background: none; height: 100%; font: 600 16px var(--num); color: var(--ink); outline: none; }
 .search:focus-within { box-shadow: inset 0 0 0 2px var(--blue); }
 select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; appearance: none; color: var(--ink2); font-weight: 600; border-radius: 0; }
-textarea { --c: 8px; width: 100%; border: 0; padding: 12px; font: 13px/1.4 var(--num); resize: none; }
 
 /* 결과 공개 */
 .reveal, .summary, .cine { position: absolute; inset: 0; z-index: 30; }
@@ -328,6 +327,10 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .account { display: flex; align-items: center; gap: 13px; padding: 14px 16px; --glass: rgba(214, 234, 253, .8); }
 .account > .icon { width: 30px; height: 30px; color: var(--blue); }
 .account > div { flex: 1; }
+.trial { flex: none; padding: 5px 11px 5px 10px; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--blue2); background: #dcebfd; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); white-space: nowrap; }
+.trial[hidden] { display: none; }
+.trial-note { align-items: flex-start; }
+.trial-note .btn { align-self: center; }
 .account p { font-size: 13.5px; color: var(--ink2); }
 .set-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings .btn.ghost { background: linear-gradient(112deg, #e3effd 0 46%, #d2e5fb 46.2%); }

@@ -229,6 +229,17 @@ export function rewardView(app) {
   return el;
 }
 
+const TRIAL = '체험 기록은 이 기기에만 남고, 계정으로 옮길 수 없어요. Discord로 로그인하면 계정에 새 기록이 생기고, 어느 기기에서나 이어 할 수 있어요.';
+
+/** 체험 표시. 로그인하지 않은 기록이 보이는 동안 늘 떠 있고, 누르면 설정의 계정 칸이 열립니다. */
+export function trialTag(app, open) {
+  const el = h('button.trial', { type: 'button', hidden: true, 'aria-label': '체험 중. 눌러서 로그인 안내 보기', onclick: open }, '체험');
+  el.update = () => { el.hidden = !app.trial; };
+  return el;
+}
+/** 기록 화면의 안내 줄. 로그인하면 사라집니다. */
+const trialNote = (app) => app.trial && h('div.account.panel.trial-note', h('b.trial', '체험'), h('div', h('p', TRIAL)), app.cloud.state === 'out' && h('button.btn.main.sm', { type: 'button', onclick: () => app.cloud.signIn().catch((e) => app.toast(e.message)) }, '로그인'));
+
 /** 기록: 통계와 최근 뽑기 */
 export function logView(app, { onopen }) {
   const el = h('div.logs');
@@ -237,6 +248,7 @@ export function logView(app, { onopen }) {
     const max = Math.max(0.01, ...s.tally.map((n) => n / (s.pulls || 1)), ...GRADES.map((G) => G.rate / 100));
     const sum = app.store.summary;
     el.replaceChildren(
+      ...[trialNote(app)].filter(Boolean),
       h('div.stats', [['뽑은 횟수', ko(s.pulls)], ['모은 소수', `${ko(sum.own)} / ${ko(app.pool.size)}`], ['찾은 특징', `${sum.seen} / ${app.pool.features.length}`], ['최고 희소성 값', ko(sum.best)]].map(([k, v]) => h('div.stat.panel', h('small', k), h('b', v)))),
       h('section.dist.panel', h('div.sec-head', h('h3', '등급 분포'), h('small', '막대는 내 결과, 세로 금은 기준 확률')),
         GRADES.map((G, g) => { const p = s.pulls ? s.tally[g] / s.pulls : 0; return h(`div.dist-row.g${g}`, h('span', emblem(g), G.name), h('div.bar', h('i', { style: { transform: `scaleX(${p / max})` } }), h('u', { style: { left: `${(G.rate / 100 / max) * 100}%` } })), h('b', `${(p * 100).toFixed(1)}%`), h('small', `${ko(s.tally[g])}개`)); })),
@@ -271,7 +283,6 @@ export function settingsView(app) {
   const el = h('div.settings');
   const sw = (label, desc, key) => h('label.set-row', h('span', h('strong', label), h('small', desc)), h('input', { type: 'checkbox', role: 'switch', checked: app.prefs[key], onchange: (e) => app.setPref(key, e.target.checked) }));
   const seg = (label, key, opts) => h('div.set-row', h('span', h('strong', label)), h('div.seg', { role: 'group', 'aria-label': label }, opts.map(([v, t]) => h(`button${app.prefs[key] === v ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(app.prefs[key] === v), onclick: () => { app.setPref(key, v); el.update(); } }, t))));
-  const code = h('textarea', { id: 'save-code', rows: 3, placeholder: '다른 기기에서 복사한 저장 코드를 붙여 넣으세요', spellcheck: 'false' });
   const msg = h('p.set-msg', { role: 'status' });
   let arm = false;
   // 화면이 이상할 때 이 줄만 보내 주면 어떤 무대가 어떻게 도는지 알 수 있습니다.
@@ -286,10 +297,10 @@ export function settingsView(app) {
     const { cloud } = app;
     const u = cloud.user;
     const account = cloud.state === 'off'
-      ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', 'Discord 계정 저장은 준비하고 있어요. 연결되면 여기에서 로그인할 수 있어요.')))
+      ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', 'Discord 계정 저장은 준비하고 있어요. 연결되면 여기에서 로그인할 수 있어요.')))
       : cloud.state === 'out'
-        ? h('div.account.panel', icon('user'), h('div', h('strong', '이 기기에 저장 중'), h('p', cloud.error || 'Discord로 로그인하면 계정에 새 기록이 생기고, 어느 기기에서나 이어 할 수 있어요. 이 기기의 기록은 그대로 남아요.')), h('button.btn.main.sm', { type: 'button', onclick: () => cloud.signIn().catch((e) => app.toast(e.message)) }, 'Discord로 로그인'))
-        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '계정에 연결하지 못해 이 기기의 기록으로 하고 있어요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
+        ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', cloud.error || TRIAL)), h('button.btn.main.sm', { type: 'button', onclick: () => cloud.signIn().catch((e) => app.toast(e.message)) }, 'Discord로 로그인'))
+        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '계정에 연결하지 못해 체험 기록으로 하고 있어요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
     el.replaceChildren(
       h('h3', '계정'), account,
       ...app.news.rows(),
@@ -299,13 +310,10 @@ export function settingsView(app) {
       seg('움직임', 'motion', [['auto', '기기 설정'], ['full', '모두'], ['less', '줄이기']]),
       seg('화면 배치', 'layout', [['auto', '자동'], ['mobile', '모바일'], ['pc', 'PC']]),
       h('div.set-row', h('span', h('strong', '무대 상태'), stat)),
-      ...(app.store.server ? [] : [h('h3', '저장 옮기기'),
-      h('p.set-note', '저장 코드를 복사해 두면 다른 기기나 브라우저로 옮길 수 있어요.'),
-      code,
+      ...(app.store.server ? [] : [h('h3', '체험 기록'),
+      h('p.set-note', '지우면 처음부터 다시 시작해요. 계정의 기록에는 영향이 없어요.'),
       h('div.set-btns',
-        h('button.btn.ghost.sm', { type: 'button', onclick: async () => { const c = app.exportCode(); code.value = c; try { await navigator.clipboard.writeText(c); msg.textContent = '저장 코드를 복사했어요.'; } catch { code.select(); msg.textContent = '위 칸의 코드를 직접 복사해 주세요.'; } } }, '코드 복사'),
-        h('button.btn.ghost.sm', { type: 'button', onclick: () => { msg.textContent = app.importCode(code.value.trim()) ? '저장 데이터를 불러왔어요.' : '올바른 저장 코드가 아니에요.'; } }, '불러오기'),
-        h('button.btn.ghost.sm.danger', { type: 'button', onclick: (e) => { if (!arm) { arm = true; e.currentTarget.textContent = '정말 지울까요?'; msg.textContent = '한 번 더 누르면 이 기기의 기록이 모두 사라져요. 되돌릴 수 없어요.'; return; } arm = false; app.wipe(); msg.textContent = '처음부터 다시 시작해요.'; e.currentTarget.textContent = '기록 지우기'; } }, '기록 지우기')),
+        h('button.btn.ghost.sm.danger', { type: 'button', onclick: (e) => { if (!arm) { arm = true; e.currentTarget.textContent = '정말 지울까요?'; msg.textContent = '한 번 더 누르면 이 기기의 체험 기록이 모두 사라져요. 되돌릴 수 없어요.'; return; } arm = false; app.wipe(); msg.textContent = '처음부터 다시 시작해요.'; e.currentTarget.textContent = '체험 기록 지우기'; } }, '체험 기록 지우기')),
       msg]),
       h('p.set-note.credits', '글꼴: Chakra Petch, IBM Plex Sans KR (SIL Open Font License). 무료로 즐기는 게임이며 결제 기능이 없어요.'));
   };

@@ -20,7 +20,7 @@ const sql = readFileSync(new URL('../backend/schema.sql', import.meta.url), 'utf
 test('schema.sql이 지금의 규칙과 데이터로 만들어져 있다', () => assert.ok(sql === build(), 'node tools/build-backend.mjs를 돌려 주세요'));
 
 /** where가 없는 update와 delete를 찾습니다. 따옴표 안에 적어 나중에 실행하는 SQL도 봅니다. */
-const bare = (text) => text.replace(/--.*$/gm, '').split(';').flatMap((st) => [...st.matchAll(/(\bfor |\bdo )?\b(update|delete from)\s+(?:only\s+)?[\w."]+[^]*/gi)].filter((m) => !m[1] && !/\bwhere\b/i.test(m[0])).map((m) => m[0].trim().slice(0, 60)));
+const bare = (text) => text.replace(/--.*$/gm, '').split(';').flatMap((st) => [...st.matchAll(/(\bfor |\bdo |\bor )?\b(update|delete from)\s+(?:only\s+)?[\w."]+[^]*/gi)].filter((m) => !m[1] && !/\bwhere\b/i.test(m[0])).map((m) => m[0].trim().slice(0, 60)));
 test('모든 update와 delete에 where가 있다 (Supabase는 API로 온 요청에서 where가 없는 것을 거절한다)', () => {
   assert.deepEqual(bare(sql), []);
   assert.equal(bare('update game.bot set data = 1; delete from a.b; execute \'delete from c\'; update x set y = 1 where id; select 1 for update; insert into a values (1) on conflict do update set b = 1').length, 3);
@@ -204,6 +204,7 @@ it('업적 값이 사이트의 계산과 같고, 보상은 한 번만 준다', a
     const r = await call(a, 'game_claim', x.id);
     assert.equal(r.amount, x.ready ? x.reward : 0, x.id);
     assert.equal((await call(a, 'game_claim', x.id)).amount, 0, x.id);
+    await q('delete from game.pace where user_id = $1', [a]);
   }
   assert.equal((await call(a, 'game_claim', '없는 업적')).amount, 0);
   assert.equal((await q('select count(*)::int c from game.achievements'))[0].c, ACHIEVEMENTS.length);

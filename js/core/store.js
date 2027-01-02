@@ -93,7 +93,7 @@ export class Store extends EventTarget {
   ask(...a) { return this.#ask(...a); }
   #ask(name, args, what, take) {
     return this.#turn(async () => {
-      const r = await this.server(name, args).catch((e) => { if (e.status >= 400 && e.status < 500) this.open = null; throw e; });
+      const r = await this.server(name, args).catch((e) => { if (e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) this.open = null; throw e; });
       const { s } = this;
       const skipped = r.rev !== s.rev && r.rev !== s.rev + 1;     // 그사이 다른 기기에서도 무언가를 했습니다.
       this.#clock(r);

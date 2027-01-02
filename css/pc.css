@@ -15,6 +15,7 @@ body { font-size: 15px; }
 .rail nav kbd { grid-column: 4; }
 .tab-mark { position: absolute; left: 0; top: 0; width: 4px; height: 54px; transform: translateY(calc(var(--at, 0) * 54px)); transition: transform .5s cubic-bezier(.2, 1, .2, 1); background: linear-gradient(180deg, var(--blue) 0 62%, var(--cyan) 62%); }
 .rail-foot { margin-top: auto; padding: 0 22px 0 26px; display: grid; gap: 16px; }
+.rail-foot .trial { justify-self: start; }
 .rail-foot .wallet { padding-bottom: 12px; }
 .rail-foot .w-t b { font-size: 24px; }
 .rail-foot .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
@@ -95,7 +96,7 @@ body { font-size: 15px; }
 .cell b { font-size: 18px; }
 .col-grid .empty { position: absolute; inset: 70px 0 auto; }
 .detail { --c: 18px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.detail > .scroll { flex: 1; padding: 22px 20px; }
+.detail > .scroll { flex: 1; padding: 22px 20px; overflow-x: hidden; }
 
 .s-traits { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: minmax(0, 1fr); gap: 20px; padding-bottom: 0; }
 .trait-wrap { padding: 4px 10px 40px 0; display: grid; gap: 30px; align-content: start; }

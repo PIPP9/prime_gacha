@@ -76,9 +76,14 @@ class App {
     if (new URLSearchParams(location.search).has('meter')) import('./ui/common/meter.js').then((m) => m.meter(this));
     const signed = await this.cloud.start();
     if (this.cloud.back) this.toast(signed ? `${this.cloud.user?.name}님, 로그인했어요` : this.cloud.error);
-    if (signed) this.link();
+    if (signed) await this.link();
+    this.settled = true;
+    if (this.trial) this.layout.update('replace');
     this.news.check();
   }
+
+  /** 지금 보이는 것이 체험 기록인지. 기기에 적힌 기록은 누구나 고칠 수 있으므로, 계정의 기록과 늘 구별해 보여 줍니다. */
+  get trial() { return !!this.settled && !this.store.server; }
 
   /** 로그인한 계정의 기록으로 바꿉니다. 뽑는 도중이면 끝난 뒤에 바꿉니다. */
   async link() {
@@ -88,7 +93,7 @@ class App {
       while (this.director.busy) await new Promise((r) => setTimeout(r, 300));
       const had = this.store.s.pulls;
       await this.store.link((name, args) => this.cloud.call(name, args));
-      if (had && !this.store.s.pulls) this.toast('계정은 새 기록으로 시작해요. 이 기기의 기록은 로그아웃하면 다시 나와요');
+      if (had && !this.store.s.pulls) this.toast('계정은 새 기록으로 시작해요. 체험 기록은 로그아웃하면 다시 나와요');
     } catch (e) { this.toast(e.status && e.status < 500 ? e.message : '계정 기록을 불러오지 못했어요. 연결되면 다시 해 볼게요'); } finally { this.linking = false; this.layout.body?.update?.(); }
   }
   async logout() { this.store.unlink(); await this.cloud.signOut(); }
@@ -220,15 +225,6 @@ class App {
     this.layout.pop('소수 카드', cardView(this, i));
   }
 
-  exportCode() { return `PG1.${btoa(unescape(encodeURIComponent(JSON.stringify(this.store.s))))}`; }
-  importCode(c) {
-    try {
-      const d = repair(JSON.parse(decodeURIComponent(escape(atob(c.replace(/^PG1\./, ''))))));
-      if (!d) return false;
-      this.store.replace(d);
-      return true;
-    } catch { return false; }
-  }
   wipe() { this.store.replace(fresh()); }
 }
 
