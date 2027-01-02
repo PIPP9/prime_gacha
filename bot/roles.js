@@ -17,6 +17,6 @@ export async function syncRoles({ discord }, bot, user, have, card) {
     if (!id || want.has(k) === have.includes(id)) continue;
     try { await discord.call(want.has(k) ? 'PUT' : 'DELETE', `/guilds/${bot.guild_id}/members/${user}/roles/${id}`, undefined, { reason: '소수 가챠 기록' }); n++; } catch (e) { if (e.status === 403) denied = e; else if (e.status !== 404) throw e; }   // 404는 지운 역할이거나 나간 사람
   }
-  if (denied) throw Object.assign(denied, { message: '봇의 역할이 등급 역할보다 아래에 있거나 권한이 없어서 역할을 바꾸지 못했어요' });
+  if (denied) throw Object.assign(denied, { message: '봇 역할이 등급 역할보다 아래에 있거나 권한이 없어서 역할을 바꾸지 못했어요' });
   return n;
 }

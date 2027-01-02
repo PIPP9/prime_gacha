@@ -90,6 +90,7 @@ async function discord(method, path, body, headers) {
   if (path === `/guilds/${GUILD}/auto-moderation/rules`) { if (method === 'GET') return G.rules; assert.ok(body.name && body.event_type && body.trigger_type && body.actions.length); G.rules.push({ id: sid(), ...body }); return {}; }
   if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) return G.members.has(m[1]) ? { user: { id: m[1] }, roles: G.members.get(m[1]) } : 404;
   if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)\/roles\/(\d+)$/))) { const l = G.members.get(m[1]); if (!l) return 404; if (d.low) return 403; assert.ok(G.roles.some((r) => r.id === m[2])); const k = l.indexOf(m[2]); if (method === 'PUT' && k < 0) l.push(m[2]); if (method === 'DELETE' && k >= 0) l.splice(k, 1); return null; }
+  if ((m = path.match(/^\/channels\/(\d+)$/)) && method === 'PATCH') { const c = G.channels.find((x) => x.id === m[1]); if (!c) return 404; assert.deepEqual(Object.keys(body), ['topic']); return Object.assign(c, body); }
   if ((m = path.match(/^\/channels\/(\d+)\/invites$/))) { const code = `c${sid()}`; G.invites.push(code); return { code }; }
   if ((m = path.match(/^\/channels\/(\d+)\/messages$/))) {
     if (!G.channels.some((c) => c.id === m[1])) return 404;
@@ -191,7 +192,7 @@ test('꾸밈 문자가 든 이름과 아주 긴 수', () => {
   assert.equal(num('1031'), '1,031');
   assert.equal(fit(['가', '나'], 100), '가\n나');
   assert.ok(fit(Array.from({ length: 99 }, () => '가'.repeat(30)), 1000).length <= 1000);
-  assert.deepEqual(['draw:11:340', 'claim:tiny', 'enhance:3:1031', 'daily:20270102', 'grant:1', '?', '*새 까닭*'].map(because), ['11회 뽑기 (340 돌려받음)', '업적 한 자리의 네 왕', '소수 1,031 강화', '출석', '운영자가 바꿈', '**까닭 없음**', '\\*새 까닭\\*']);
+  assert.deepEqual(['draw:11:340', 'claim:tiny', 'enhance:3:1031', 'daily:20270102', 'grant:1', '?', '*새 이유*'].map((x) => because(x)), ['11회 뽑기 (광자 340개 돌려받음)', "업적 '한 자리의 네 왕'", '소수 1,031 강화', '출석 보상', '운영자 지급', '**이유 없음**', '\\*새 이유\\*']);
   assert.ok(num('9'.repeat(200)).length < 40);
   assert.deepEqual(wanted({ best: -1, own: 0 }), []);
   assert.deepEqual(wanted({ best: 4, own: 997 }), ['g4', 'c997']);
@@ -220,10 +221,10 @@ it('주소를 열면 모자란 것을 알려 주고, 다 있으면 등록한 뒤
   bot = make('');
   assert.match(await (await open()).text(), /DISCORD_BOT_TOKEN/);
   bot = make(); dbDown = true;
-  assert.match(await (await open()).text(), /짧은 SQL/);
+  assert.match(await (await open()).text(), /1번 SQL/);
   dbDown = false;
   bot = make('틀린토큰');
-  assert.match(await (await open()).text(), /토큰이 맞지 않아요/);
+  assert.match(await (await open()).text(), /토큰이 올바르지 않아요/);
   bot = make();
   assert.equal((await open()).status, 429);          // 실패한 뒤에는 10초를 기다립니다.
   // 데이터베이스나 디스코드가 도중에 거절해도 빈 화면이 아니라 까닭이 나오고, 10초 뒤에 다시 할 수 있습니다.
@@ -232,7 +233,7 @@ it('주소를 열면 모자란 것을 알려 주고, 다 있으면 등록한 뒤
   const stopped = await open();
   assert.equal(stopped.status, 502); assert.match(await stopped.text(), /멈췄어요[^]*UPDATE requires a WHERE clause/);
   refuse = null; await wait(); d.fail = (m, p) => m === 'PUT' && p.endsWith('/commands');
-  assert.match(await (await open()).text(), /등록하지 못했어요[^]*디스코드 응답 500/);
+  assert.match(await (await open()).text(), /등록하지 못했어요[^]*Discord 오류 500/);
   d.fail = null;
   const pass = () => q(`update game.bot set data = data - 'connect_at'`);
   await pass();
@@ -261,9 +262,9 @@ it('서명 없는 요청과 틀린 암호는 거절한다', async () => {
 // ── 서버 만들기 ──
 it('주인만 설치할 수 있고, 그 전에는 아무 명령도 듣지 않는다', async () => {
   await person(OWNER, '주인'); await person('500', '가'); await person('501', '나'); await person('502', '밖', false);
-  assert.match((await press('500', cmd('뽑기'))).text, /봇의 주인이 \/설치/);
+  assert.match((await press('500', cmd('뽑기'))).text, /봇 주인이 \/설치/);
   assert.match((await press('500', cmd('설치'))).text, /주인만/);
-  assert.match((await press(OWNER, cmd('설치'), { app_permissions: String(perm('view')) })).text, /권한이 모자라요/);
+  assert.match((await press(OWNER, cmd('설치'), { app_permissions: String(perm('view')) })).text, /권한이 부족해요/);
   assert.equal(d.guild.roles.length, 2);
 });
 
@@ -274,7 +275,7 @@ it('도중에 끊겨도 다시 부르면 이어서 만들고, 직접 만든 것�
   assert.match((await press(OWNER, cmd('설치'))).text, /멈췄어요/);
   d.fail = null; d.limited = 2;
   const r = await press(OWNER, cmd('설치'));
-  assert.match(r.text, /다 만들었어요/);
+  assert.match(r.text, /설치가 끝났어요/);
   const total = AREAS.length + AREAS.flatMap((a) => a.channels).length;
   assert.equal(d.guild.channels.length, total + 1);
   assert.equal(d.guild.roles.length, ROLES.length + 2);
@@ -292,6 +293,8 @@ it('도중에 끊겨도 다시 부르면 이어서 만들고, 직접 만든 것�
   const gone = channel('idea');
   d.guild.channels = d.guild.channels.filter((c) => c.id !== gone);
   const before = structuredClone(d.guild.channels);
+  const today = AREAS[1].channels.find((c) => c.key === 'today');
+  d.guild.channels.find((c) => c.id === channel('today')).topic = today.was;     // 예전 봇이 붙인 설명만 새 글로 바뀝니다.
   await press(OWNER, cmd('설치'));
   assert.deepEqual(d.guild.channels.filter((c) => c.id !== channel('idea')), before);
   assert.equal(d.guild.channels.length, total + 1);
@@ -347,16 +350,16 @@ it('사이트에서 답을 못 받은 사이 디스코드에서 뽑아도, 사�
 
 it('로그인한 적 없는 사람에게는 사이트로 가는 길을 알려 준다', async () => {
   for (const x of [cmd('뽑기'), cmd('출석'), cmd('기록'), cmd('도감'), cmd('업적'), cmd('설정')]) assert.match((await press('777', x)).text, /로그인하면.*사이트 열기/);
-  assert.match((await press('500', cmd('기록', { 사람: '777' }))).text, /아직 사이트에서 로그인하지 않은/);
-  assert.match((await press('777', cmd('소수', { 수: '7' }))).text, /아직 만나지 못했어요/);
+  for (const k of ['유저', '사람']) assert.match((await press('500', cmd('기록', { [k]: '777' }))).text, /아직 사이트에서 Discord로 로그인하지 않은/);
+  assert.match((await press('777', cmd('소수', { 수: '7' }))).text, /아직 보유하지 않은/);
 });
 
 it('출석, 기록, 도감, 업적, 대표, 설정이 모두 답한다', async () => {
   const day = await press('500', cmd('출석'));
   assert.equal(day.first.data.flags, 64);
   assert.match(day.text, /받았어요/);
-  assert.match((await press('500', { custom_id: 'daily' })).text, /이미 받았어요/);
-  const mine = (await press('500', cmd('기록'))).text, other = (await press('501', cmd('기록', { 사람: '500' }))).text;
+  assert.match((await press('500', { custom_id: 'daily' })).text, /이미 출석했어요/);
+  const mine = (await press('500', cmd('기록'))).text, other = (await press('501', cmd('기록', { 유저: '500' }))).text;
   assert.match(mine, /"광자"/); assert.doesNotMatch(other, /"광자"/);
   const codex = await press('500', cmd('도감'));
   assert.match(codex.text, /희소성/);
@@ -365,40 +368,41 @@ it('출석, 기록, 도감, 업적, 대표, 설정이 모두 답한다', async (
   assert.match((await press('500', { custom_id: 'codex:5:0' })).text, /특이점/);
   assert.match((await press('500', cmd('업적'))).text, /보상 \d+개 받기/);
   const claimed = await press('500', { custom_id: 'claim' });
-  assert.match(claimed.text, /광자 [\d,]+을 받았어요/);
-  assert.match((await press('500', { custom_id: 'claim' })).text, /받을 보상이 없어요/);
+  assert.match(claimed.text, /광자 [\d,]+개를 받았어요/);
+  assert.match((await press('500', { custom_id: 'claim' })).text, /받을 수 있는 보상이 없어요/);
   const n = (await q(`select n from public.collection join public.profiles using (user_id) where discord_id = '500' limit 1`))[0].n;
-  assert.match((await press('500', cmd('대표', { 수: n }))).text, /세웠어요/);
-  assert.match((await press('500', cmd('대표', { 수: '4' }))).text, /만난 소수만/);
-  assert.match((await press('500', cmd('설정'))).text, /소식 숨기기/);
-  assert.match((await press('500', { custom_id: 'quiet:1' })).text, /소식 공개하기/);
-  assert.match((await press('501', cmd('기록', { 사람: '500' }))).text, /보이지 않기로/);
+  assert.match((await press('500', cmd('대표', { 수: n }))).text, /설정했어요/);
+  assert.match((await press('500', cmd('대표', { 수: '4' }))).text, /보유한 소수만/);
+  assert.match((await press('500', cmd('설정'))).text, /기록 공개 끄기/);
+  assert.match((await press('500', { custom_id: 'quiet:1' })).text, /기록 공개 켜기/);
+  assert.match((await press('501', cmd('기록', { 유저: '500' }))).text, /비공개로/);
   assert.match((await press('500', cmd('기록'))).text, /님의 기록/);
   await press('500', { custom_id: 'notice:1' }); assert.ok(d.guild.members.get('500').includes(role('notice')));
   await press('500', { custom_id: 'notice:0' }); assert.ok(!d.guild.members.get('500').includes(role('notice')));
   for (const x of ['prefs', 'roles']) assert.equal((await press('501', { custom_id: x })).first.data.flags, 64);
-  assert.match((await press('500', { custom_id: '옛단추' })).text, /이제 쓰지 않는/);
+  assert.match((await press('500', { custom_id: '옛단추' })).text, /더 이상 쓰지 않는/);
 });
 
 it('소수 찾기는 안 만난 소수의 특징을 가리고, 소수가 아닌 수도 풀어 준다', async () => {
   const ask = async (s, who = '501') => (await press(who, cmd('소수', { 수: s }))).text;
   await q(`delete from public.collection where n in ('1031', '2')`);
   const closed = await ask('1,031');
-  assert.match(closed, /잠겨 있어요/); assert.doesNotMatch(closed, /핼러윈/);
+  assert.match(closed, /획득하면 볼 수 있어요/); assert.doesNotMatch(closed, /핼러윈/);
   await q(`insert into public.collection (user_id, n) select user_id, '1031' from public.profiles where discord_id = '501'`);
   assert.match(await ask('1031'), /핼러윈/);
   assert.match(await ask('1000'), /2 × 2 × 2 × 5 × 5 × 5/);
-  assert.match(await ask('999999999989'), /목록에는 아직 없어요/);
+  assert.match(await ask('999999999989'), /소수지만 아직 이 게임에는/);
+  for (const [n, w] of [['1', '1은'], ['0', '0은'], ['4', '**4**는'], ['10', '**10**은'], ['999999999989', '**999,999,999,989**는']]) assert.ok((await ask(n)).includes(w), w);
   assert.match(await ask('1'), /소수가 아니에요/);
-  assert.match(await ask('가나다'), /숫자로만/);
-  assert.match(await ask('9'.repeat(200)), /목록에 없는/);
+  assert.match(await ask('가나다'), /숫자만/);
+  assert.match(await ask('9'.repeat(200)), /나오지 않는 수/);
   for (const i of [pool.size - 1, pool.grade.indexOf(5), pool.nums.reduce((a, s, k) => (s.length > pool.nums[a].length ? k : a), 0)]) { await q(`insert into public.collection (user_id, n) select user_id, $1 from public.profiles where discord_id = '501' on conflict do nothing`, [pool.nums[i]]); assert.match(await ask(pool.nums[i]), /희소성 값/); }
 });
 
 // ── 운영자 ──
 it('운영 명령은 역할이 있어야만 듣고, 단추와 입력 창도 마찬가지다', async () => {
   const before = JSON.stringify(await q('select user_id, photon, blocked from public.players order by 1'));
-  for (const x of [ops('현황'), ops('광자', { 사람: '501', 양: 1000, 이유: '나' }), { custom_id: `staff:gift:100000:${sid()}` }, { custom_id: 'staff:notice:1:7:0', components: [{ type: 18, component: { custom_id: 'title', value: '가짜' } }, { type: 18, component: { custom_id: 'body', value: '가짜' } }] }, { custom_id: 'staff:drop', values: ['1'] }]) {
+  for (const x of [ops('현황'), ops('광자', { 유저: '501', 수량: 1000, 이유: '나' }), { custom_id: `staff:gift:100000:${sid()}` }, { custom_id: 'staff:notice:1:7:0', components: [{ type: 18, component: { custom_id: 'title', value: '가짜' } }, { type: 18, component: { custom_id: 'body', value: '가짜' } }] }, { custom_id: 'staff:drop', values: ['1'] }]) {
     const r = await press('501', x);
     assert.match(r.text, /운영자만/); assert.equal(r.all.length, 0);
   }
@@ -411,16 +415,16 @@ it('광자를 주고 거두면 누가 왜 했는지 남고, 같은 요청은 한
   const have = async (x) => (await q(`select game.card(user_id) c from public.profiles where discord_id = $1`, [x]))[0].c.photon;
   await q('update public.players set photon = 7000, at = now()');
   const id = sid();
-  const grant = { 사람: '500', 양: 1500, 이유: '오류 *보상*' };
-  assert.match((await press('501', ops('광자', grant), { id })).text, /7,000에서 8,500/);
+  const grant = { 유저: '500', 수량: 1500, 이유: '오류 *보상*' };
+  assert.match((await press('501', ops('광자', grant), { id })).text, /1,500개를 지급.*7,000개 → 8,500개/);
   await press('501', ops('광자', grant), { id });
   assert.equal(await have('500'), 8500);
-  assert.match((await press('501', ops('광자', { ...grant, 양: -999999 }))).text, /0에서 멈췄어요/);
+  assert.match((await press('501', ops('광자', { ...grant, 수량: -999999 }))).text, /남은 만큼만 회수/);
   const rows = await q('select actor, actor_name, op, target_name, amount::int, reason from game.audit order by id');
   assert.deepEqual(rows, [{ actor: '501', actor_name: '나', op: 'photon', target_name: '가', amount: 1500, reason: '오류 *보상*' }, { actor: '501', actor_name: '나', op: 'photon', target_name: '가', amount: -8500, reason: '오류 *보상*' }]);
   assert.equal(posts('log').length, 2);
-  assert.match((await press('501', ops('광자', { ...grant, 사람: '777' }))).text, /로그인하지 않은/);
-  assert.match((await press('501', ops('유저', { 사람: '500' }))).text, /운영 기록/);
+  assert.match((await press('501', ops('광자', { ...grant, 유저: '777' }))).text, /로그인하지 않은/);
+  assert.match((await press('501', ops('유저', { 유저: '500' }))).text, /운영 기록/);
   assert.match((await press('501', ops('기록'))).text, /-8,500/);
 });
 
@@ -429,34 +433,34 @@ it('봇으로 한 일은 모두 장부에 까닭이 남고, 몰래 고친 계정
   const clean = async () => { await q(`delete from public.draws`); await q(`delete from public.collection`); await q(`update public.players set pulls = 0, tally = '{0,0,0,0,0,0}', photon = 5900, at = now()`); await q('delete from game.ledger'); await q(`insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players`); };
   await clean();
   for (const x of [cmd('뽑기', { 횟수: 11 }), cmd('뽑기'), { custom_id: 'claim' }, cmd('출석')]) await press('500', x);
-  await press('501', ops('광자', { 사람: '500', 양: 700, 이유: '시험' }));
-  await press('501', ops('광자', { 사람: '500', 양: -300, 이유: '시험' }));
-  const ask = await press('501', ops('선물', { 양: 100, 이유: '시험' }));
+  await press('501', ops('광자', { 유저: '500', 수량: 700, 이유: '시험' }));
+  await press('501', ops('광자', { 유저: '500', 수량: -300, 이유: '시험' }));
+  const ask = await press('501', ops('선물', { 수량: 100, 이유: '시험' }));
   await press('501', { custom_id: ask.last.components[0].components[0].custom_id }, { message: { embeds: ask.last.embeds } });
-  await press('501', ops('제한', { 사람: '500', 이유: '시험' })); await press('501', ops('제한해제', { 사람: '500', 이유: '시험' }));
-  assert.match((await press('501', ops('점검'))).text, /맞지 않는 계정이 없어요/);
-  const book = (await press('501', ops('장부', { 사람: '500' }))).text;
-  for (const t of ['11회 뽑기', '운영자가 바꿈', '모두에게 선물', '이상 없음', '-300']) assert.ok(book.includes(t), t);
-  assert.match((await press('501', ops('유저', { 사람: '500' }))).text, /이상 없음.*최근 광자/);
+  await press('501', ops('제한', { 유저: '500', 이유: '시험' })); await press('501', ops('제한해제', { 유저: '500', 이유: '시험' }));
+  assert.match((await press('501', ops('점검'))).text, /이상한 계정이 없어요/);
+  const book = (await press('501', ops('내역', { 유저: '500' }))).text;
+  for (const t of ['11회 뽑기', '운영자 지급', '운영자 회수', '전체 선물', '이상 없음', '-300']) assert.ok(book.includes(t), t);
+  assert.match((await press('501', ops('유저', { 유저: '500' }))).text, /이상 없음.*최근 광자 내역/);
 
   await q(`update public.players set photon = 65000000000000 where user_id = (select user_id from public.profiles where discord_id = '502')`);
   const found = (await press('501', ops('점검'))).text;
-  assert.match(found, /살펴볼 계정 1개.*<@502>.*까닭 없이 바뀐 광자/);
-  assert.match((await press('501', ops('유저', { 사람: '502' }))).text, /⚠/);
+  assert.match(found, /확인이 필요한 계정 1개.*<@502>.*이유 없이 바뀐 광자/);
+  assert.match((await press('501', ops('유저', { 유저: '502' }))).text, /⚠/);
   assert.match((await press('500', ops('점검'))).text, /운영자만/);
 
   // 데이터베이스가 아직 예전 판일 때
   refuse = (op) => ['ledger', 'suspects'].includes(op) && { message: `모르는 일이에요: ${op}`, code: '22023' };
   older = (op, r) => { if (op === 'find') { delete r.check; delete r.ledger; } return r; };
-  for (const x of [ops('점검'), ops('장부', { 사람: '500' })]) assert.match((await press('501', x)).text, /1번 SQL/);
-  assert.doesNotMatch((await press('501', ops('유저', { 사람: '500' }))).text, /기록 점검|최근 광자/);
+  for (const x of [ops('점검'), ops('내역', { 유저: '500' })]) assert.match((await press('501', x)).text, /1번 SQL/);
+  assert.doesNotMatch((await press('501', ops('유저', { 유저: '500' }))).text, /점검 결과|최근 광자/);
   refuse = older = null;
   await clean();
 });
 
 it('모두에게 주는 선물은 한 번 더 묻고, 두 번 눌러도 한 번만 준다', async () => {
   await q(`update public.players set photon = 100, at = now() - interval '1000 seconds'`);
-  const ask = await press('501', ops('선물', { 양: 2000, 이유: '점검 보상' }));
+  const ask = await press('501', ops('선물', { 수량: 2000, 이유: '점검 보상' }));
   assert.match(ask.text, /되돌릴 수 없어요/);
   const b = ask.last.components[0].components[0].custom_id;
   const message = { embeds: ask.last.embeds };
@@ -464,18 +468,18 @@ it('모두에게 주는 선물은 한 번 더 묻고, 두 번 눌러도 한 번�
   await press('501', { custom_id: b }, { message });
   for (const x of await q('select photon::int p from public.players')) assert.ok(x.p >= 3100 && x.p < 3110, x.p);   // 그동안 차오른 1,000도 그대로
   assert.deepEqual((await q(`select reason from game.audit where op = 'gift'`)).filter((x) => x.reason !== '시험'), [{ reason: '점검 보상' }]);
-  assert.match((await press('501', { custom_id: 'staff:no' })).text, /그만뒀어요/);
+  assert.match((await press('501', { custom_id: 'staff:no' })).text, /취소했어요/);
 });
 
 it('제한한 사람은 사이트에서도 뽑거나 받을 수 없고, 풀면 다시 된다', async () => {
   const a = (await q(`select user_id u from public.profiles where discord_id = '500'`))[0].u;
-  assert.match((await press('501', ops('제한', { 사람: OWNER, 이유: 'x' }))).text, /주인은/);
-  await press('501', ops('제한', { 사람: '500', 이유: '시험' }));
+  assert.match((await press('501', ops('제한', { 유저: OWNER, 이유: 'x' }))).text, /주인은/);
+  await press('501', ops('제한', { 유저: '500', 이유: '시험' }));
   assert.match((await press('500', cmd('뽑기'))).text, /이용이 제한된 계정이에요. \(시험\)/);
   await q(`update public.players set day = '' where user_id = $1`, [a]);
   for (const s of ['select game.draw($1, 1, gen_random_uuid())', 'select game.daily($1)']) await assert.rejects(q(s, [a]), /제한된/);
   assert.ok((await q('select game.state($1) r', [a]))[0].r.own);
-  await press('501', ops('제한해제', { 사람: '500', 이유: '끝' }));
+  await press('501', ops('제한해제', { 유저: '500', 이유: '끝' }));
   assert.match((await press('500', cmd('출석'))).text, /받았어요/);
 });
 
@@ -531,8 +535,8 @@ it('봇의 역할이 낮아 역할을 못 바꾸면 그 까닭이 남고, 지운
   const had = [...d.guild.members.get('500')]; d.guild.members.set('500', []);
   await q(`insert into game.outbox (kind, user_id) values ('role', $1)`, [u]);
   d.low = true; await tick();
-  assert.match((await q('select error from game.outbox'))[0].error, /봇의 역할이/);
-  assert.match((await press('500', { custom_id: 'roles' })).text, /위로 올려/);
+  assert.match((await q('select error from game.outbox'))[0].error, /봇 역할이/);
+  assert.match((await press('500', { custom_id: 'roles' })).text, /위로 옮겨/);
   d.low = false; await q('update game.outbox set taken = null'); await tick();
   assert.equal((await q('select count(*)::int c from game.outbox'))[0].c, 0);
   assert.ok(d.guild.members.get('500').length); d.guild.members.set('500', had);
@@ -552,11 +556,16 @@ it('전하지 못한 일은 나중에 다시 하고, 네 번 안 되면 현황�
   assert.equal((await q('select tries from game.outbox'))[0].tries, 4);
   await tick();
   assert.equal(posts('today').length, n);
-  assert.match((await press('501', ops('현황'))).text, /전하지 못한 일 1개/);
+  assert.match((await press('501', ops('현황'))).text, /보내지 못한 소식 1개/);
   await q('update game.outbox set tries = 1');
   await tick();
   assert.equal(posts('today').length, n + 1);
-  assert.match((await press('501', ops('현황'))).text, /예약 작업이 켜지지 않았어요/);   // 시험용 데이터베이스에는 pg_cron이 없습니다.
+  const fresh = (await press('501', ops('현황'))).text;
+  assert.match(fresh, /그중 게스트 \d+명/);
+  older = (op, x) => { if (op === 'stats') delete x.guests; return x; };      // 데이터베이스가 아직 예전 판일 때
+  assert.doesNotMatch((await press('501', ops('현황'))).text, /게스트|undefined/);
+  older = null;
+  assert.match(fresh, /예약 작업이 꺼져 있어요/);   // 시험용 데이터베이스에는 pg_cron이 없습니다.
 });
 
 it('할 일이 없으면 봇을 깨우지 않고, 오늘의 소수는 하루에 한 번만 올린다', async () => {

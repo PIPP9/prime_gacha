@@ -478,7 +478,7 @@ declare
   r uuid;
 begin
   select user_id into r from public.profiles join public.players using (user_id) where discord_id = p_discord;
-  if r is null then raise exception '아직 사이트에서 로그인하지 않은 사람이에요.' using errcode = 'P0001', detail = 'account'; end if;
+  if r is null then raise exception '아직 사이트에서 Discord로 로그인하지 않은 유저예요.' using errcode = 'P0001', detail = 'account'; end if;
   return r;
 end $$;
 
@@ -506,14 +506,14 @@ create or replace function game.check(p_user uuid) returns jsonb language sql st
       union all select null, p.photon, p.at, e.after, e.at from p, (select * from l order by id desc limit 1) e),
     bad as (select * from pair where y is not null and not x between y and y + greatest(0, floor(extract(epoch from at - since) * @PER_SECOND@)))
   select coalesce(jsonb_agg(t), '[]') from (
-    select '등급별로 센 수의 합이 뽑은 횟수와 달라요' as t from p where (select sum(v) from unnest(p.tally) v) <> p.pulls
-    union all select '모은 소수의 합이 뽑고 합성한 횟수와 달라요' from p where (select coalesce(sum(copies), 0) from public.collection where user_id = p_user) <> p.pulls + p.fused
-    union all select '겹치고 합성하는 데 쓴 소수의 수가 맞지 않아요' from p where (select coalesce(sum(used - st), 0) from public.units where user_id = p_user) <> p.fused * 3
-    union all select '가진 것보다 많이 쓴 소수가 있어요' where exists (select 1 from public.units u join public.collection c using (user_id, n) where u.user_id = p_user and u.used >= c.copies + (u.lv = 1 and u.st = 0)::integer)
-    union all select '광자가 장부 밖에서 바뀌었어요 (' || count(*) || '번)' from bad having count(*) > 0
-    union all select '까닭 없이 바뀐 광자가 있어요 (' || count(*) || '번, 모두 ' || sum(amount) || ')' from l where why = '?' having count(*) > 0
-    union all select '광자 장부가 비어 있어요' where not exists (select 1 from l)
-    union all select '오늘 요청이 아주 많아요 (' || used || ')' from game.pace where user_id = p_user and used > 1500 and day = (now() at time zone 'Asia/Seoul')::date) z
+    select '등급별 뽑기 횟수의 합이 전체 횟수와 달라요' as t from p where (select sum(v) from unnest(p.tally) v) <> p.pulls
+    union all select '획득한 소수의 합이 뽑기와 합성 횟수의 합과 달라요' from p where (select coalesce(sum(copies), 0) from public.collection where user_id = p_user) <> p.pulls + p.fused
+    union all select '겹치기와 합성에 사용한 소수의 개수가 맞지 않아요' from p where (select coalesce(sum(used - st), 0) from public.units where user_id = p_user) <> p.fused * 3
+    union all select '보유한 것보다 많이 사용한 소수가 있어요' where exists (select 1 from public.units u join public.collection c using (user_id, n) where u.user_id = p_user and u.used >= c.copies + (u.lv = 1 and u.st = 0)::integer)
+    union all select '내역에 없는 광자 변화가 있어요 (' || count(*) || '번)' from bad having count(*) > 0
+    union all select '이유 없이 바뀐 광자가 있어요 (' || count(*) || '번, 합계 ' || to_char(sum(amount), 'FM999,999,999,999,999,990') || '개)' from l where why = '?' having count(*) > 0
+    union all select '광자 내역이 비어 있어요' where not exists (select 1 from l)
+    union all select '오늘 요청이 아주 많아요 (' || used || '번)' from game.pace where user_id = p_user and used > 1500 and day = (now() at time zone 'Asia/Seoul')::date) z
 $$;
 create or replace function game.trace(p_user uuid, p_size integer) returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('at', game.ms(at), 'why', why, 'amount', amount, 'before', before, 'after', after, 'pulls', pulls) order by id desc), '[]')
@@ -524,7 +524,7 @@ $$;
 create or replace function game.again(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
 begin
   perform pg_advisory_xact_lock(20270102);   -- 운영자의 일은 한 번에 하나씩 합니다.
-  if coalesce(p ->> 'actor', '') = '' or coalesce(p ->> 'key', '') = '' then raise exception '누가 한 일인지 알 수 없어요.' using errcode = '22023'; end if;
+  if coalesce(p ->> 'actor', '') = '' or coalesce(p ->> 'key', '') = '' then raise exception '어떤 운영자가 쓴 명령어인지 확인할 수 없어요.' using errcode = '22023'; end if;
   return (select result || '{"again": true}' from game.audit where key = p ->> 'key');
 end $$;
 create or replace function game.note(p jsonb, p_op text, p_target uuid, p_amount bigint, p_result jsonb) returns jsonb language sql volatile set search_path = '' as $$
@@ -542,7 +542,7 @@ declare
   was  bigint;
 begin
   if r is not null then return r; end if;
-  if n = 0 or abs(n) > 1000000 then raise exception '광자는 1부터 1,000,000까지 주거나 거둘 수 있어요.' using errcode = '22023'; end if;
+  if n = 0 or abs(n) > 1000000 then raise exception '광자는 한 번에 1개부터 1,000,000개까지 지급하거나 회수할 수 있어요.' using errcode = '22023'; end if;
   x := game.lock_player(u);
   was := x.photon;
   x.photon := greatest(0, was + n);
@@ -559,7 +559,7 @@ declare
   c integer := 0;
 begin
   if r is not null then return r; end if;
-  if n < 1 or n > 100000 then raise exception '모두에게는 한 번에 1부터 100,000까지 줄 수 있어요.' using errcode = '22023'; end if;
+  if n < 1 or n > 100000 then raise exception '전체 선물은 한 명당 광자 1개부터 100,000개까지 지급할 수 있어요.' using errcode = '22023'; end if;
   perform game.why('gift:' || (p ->> 'key'));
   for x in select * from public.players order by user_id for update loop
     x := game.settle(x);
@@ -575,7 +575,7 @@ declare
   r jsonb := game.again(p);
 begin
   if r is not null then return r; end if;
-  update public.players set blocked = case when p_on then left(coalesce(nullif(p ->> 'reason', ''), '운영자에게 물어봐 주세요'), 200) else '' end, rev = rev + 1 where user_id = u;
+  update public.players set blocked = case when p_on then left(coalesce(nullif(p ->> 'reason', ''), '운영자에게 문의해 주세요'), 200) else '' end, rev = rev + 1 where user_id = u;
   return game.note(p, case when p_on then 'block' else 'unblock' end, u, 0, jsonb_build_object('blocked', p_on));
 end $$;
 
@@ -585,7 +585,7 @@ declare
   i bigint;
 begin
   if r is not null then return r; end if;
-  if coalesce(p ->> 'title', '') = '' or coalesce(p ->> 'body', '') = '' then raise exception '제목과 내용을 적어 주세요.' using errcode = '22023'; end if;
+  if coalesce(p ->> 'title', '') = '' or coalesce(p ->> 'body', '') = '' then raise exception '제목과 내용을 입력해 주세요.' using errcode = '22023'; end if;
   insert into game.notices (title, body, site, until) values (left(p ->> 'title', 80), left(p ->> 'body', 1500), (p ->> 'site')::boolean, now() + least(365, greatest(1, (p ->> 'days')::integer)) * interval '1 day') returning id into i;
   return game.note(p || jsonb_build_object('reason', p ->> 'title'), 'notice', null, i, jsonb_build_object('id', i));
 end $$;
@@ -615,8 +615,8 @@ declare
   d jsonb;
 begin
   select data into d from game.bot for update;
-  if d ? 'guild_id' and d ->> 'guild_id' <> p ->> 'guild' and not coalesce((p ->> 'move')::boolean, false) then raise exception '이미 다른 서버에 이어져 있어요. 이 서버로 옮기려면 옮기기를 켜고 다시 해 주세요.' using errcode = 'P0001', detail = 'guild'; end if;
-  if not game.gate('setup_at', 120) then raise exception '지금 만들고 있어요. 2분 뒤에 다시 해 주세요.' using errcode = 'P0001', detail = 'busy'; end if;
+  if d ? 'guild_id' and d ->> 'guild_id' <> p ->> 'guild' and not coalesce((p ->> 'move')::boolean, false) then raise exception '이미 다른 서버에 연결된 봇이에요. 이 서버로 옮기려면 옮기기를 켜고 다시 시도해 주세요.' using errcode = 'P0001', detail = 'guild'; end if;
+  if not game.gate('setup_at', 120) then raise exception '이미 설치하고 있어요. 2분 뒤에 다시 시도해 주세요.' using errcode = 'P0001', detail = 'busy'; end if;
   if d ->> 'guild_id' is distinct from p ->> 'guild' then
     update game.bot set data = data - 'channels' - 'roles' - 'rules' - 'panel' - 'invite' || jsonb_build_object('guild_id', p ->> 'guild') where id;
   end if;

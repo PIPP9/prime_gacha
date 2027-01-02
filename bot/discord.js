@@ -33,7 +33,7 @@ export class Discord {
       if (r.status === 429 && k < 5 && wait < 30) { await this.sleep(wait * 1000 + 100); continue; }
       if (r.status >= 500 && k < 2 && method !== 'POST') { await this.sleep(700 * (k + 1)); continue; }
       // 주소에는 잠깐 쓰는 열쇠가 들어 있을 수 있어 오류에 적지 않습니다.
-      throw new DiscordError(`디스코드 응답 ${r.status}${d?.message ? `: ${d.message}` : ''}${d?.errors ? ` ${JSON.stringify(d.errors).slice(0, 300)}` : ''}`, r.status, d?.code);
+      throw new DiscordError(`Discord 오류 ${r.status}${d?.message ? `: ${d.message}` : ''}${d?.errors ? ` ${JSON.stringify(d.errors).slice(0, 300)}` : ''}`, r.status, d?.code);
     }
   }
 }

@@ -2,6 +2,7 @@
 import { GRADES } from '../js/core/grades.js';
 import { factor } from '../js/core/pool.js';
 import { BLUE, SITE, ko, num, grade, art, color, button, link, row, field } from './text.js';
+import { josa } from '../js/ui/common/josa.js';
 import { syncRoles } from './roles.js';
 import { traits } from './play.js';
 
@@ -26,7 +27,7 @@ export function todayPost(pool, bot, day) {
   return {
     embeds: [{
       color: color(g), title: `오늘의 소수 ${num(pool.nums[i])}`, thumbnail: { url: art(g) },
-      description: `${Number(day.slice(0, 4))}년 ${Number(day.slice(4, 6))}월 ${Number(day.slice(6))}일\n${f.length === 1 ? `오늘 날짜 **${day}**은 소수예요. 출석 보상이 두 배예요!` : `${day} = ${f.join(' × ')}`}`,
+      description: `${Number(day.slice(0, 4))}년 ${Number(day.slice(4, 6))}월 ${Number(day.slice(6))}일\n${f.length === 1 ? `오늘 날짜 ${josa(day, '은', `**${day}**`)} 소수예요. 출석 보상이 두 배예요!` : `${day} = ${f.join(' × ')}`}`,
       fields: [field('등급', grade(bot, g)), field('희소성 값', ko(pool.score[i])), ...(pool.ordinal(i) ? [field('순서', `${ko(pool.ordinal(i))}번째 소수`)] : []), field(`특징 ${pool.tags[i].length}가지`, traits(pool, i, { max: 5 }), false)],
     }],
     components: [row(button('daily', '출석하기', 1), link(SITE, '사이트 열기'))],
@@ -45,7 +46,7 @@ async function one(ctx, bot, x) {
     const i = pool.index.get(x.data.n), g = x.data.g;
     await post(ctx, bot.channels.rare, x.id, { embeds: [{
       color: color(g), title: num(x.data.n), thumbnail: { url: art(g) },
-      description: `<@${x.who.discord}>님이 ${grade(bot, g)} 등급의 소수를 ${x.data.new ? '처음 만났어요' : '다시 만났어요'}.`,
+      description: `<@${x.who.discord}>님이 ${grade(bot, g)} 등급 소수를 ${x.data.new ? '처음으로' : '또'} 획득했어요!`,
       fields: i === undefined ? [] : [field('희소성 값', ko(pool.score[i])), field(`특징 ${pool.tags[i].length}가지`, traits(pool, i, { max: 3 }), false)],
       footer: { text: GRADES[g].en },
     }] });

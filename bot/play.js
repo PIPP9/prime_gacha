@@ -4,6 +4,7 @@ import { MULTI, PITY } from '../js/core/gacha.js';
 import { ACHIEVEMENTS } from '../js/core/achievements.js';
 import { factor } from '../js/core/pool.js';
 import { SITE, BLUE, ko, num, safe, when, mark, grade, art, color, bar, button, link, row, say, field, todayKey } from './text.js';
+import { josa } from '../js/ui/common/josa.js';
 import { syncRoles } from './roles.js';
 import { COLLECT } from './rules.js';
 
@@ -17,26 +18,26 @@ export function traits(pool, i, { open = false, max = 6 } = {}) {
   const all = pool.tags[i].map((k) => pool.features[k]);
   const show = all.filter((f) => open || !f.story);
   const lines = show.slice(0, max).map((f) => `**${f.name}** +${f.w}${open && f.story ? `\n${pool.note(f, i) ? `${pool.note(f, i)} · ` : ''}${f.desc}` : ''}`);
-  if (show.length > max) lines.push(`그 밖에 ${show.length - max}가지`);
+  if (show.length > max) lines.push(`외 ${show.length - max}가지`);
   const hidden = all.length - show.length;
-  if (hidden) lines.push(`숨은 이야기 ${hidden}가지. 뽑으면 열려요.`);
+  if (hidden) lines.push(`숨은 이야기 ${hidden}가지는 획득하면 볼 수 있어요.`);
   return lines.join('\n').slice(0, 1000);
 }
 
 async function draw({ i, user, bot, ctx }, count, edit) {
   const r = await ctx.db.call('draw', { user: user.id, count, key: uuid(i.id) });
   const best = Math.max(...r.items.map((x) => x.g));
-  await edit({ embeds: [{ color: BLUE, title: '수의 체를 거르고 있어요', description: r.items.map(() => '◇').join(' ') }], components: [] }).catch(() => {});
+  await edit({ embeds: [{ color: BLUE, title: '체로 소수를 거르고 있어요', description: r.items.map(() => '◇').join(' ') }], components: [] }).catch(() => {});
   await ctx.sleep((best >= 4 ? 2200 : 1200) * ctx.pace);
-  const line = (x) => `${mark(bot, x.g)} **${num(x.n)}**  ${GRADES[x.g].name}${x.isNew ? ' · 첫 만남' : ` · ${x.copies}번째 · +${ko(x.refund)}`}`;
+  const line = (x) => `${mark(bot, x.g)} **${num(x.n)}**  ${GRADES[x.g].name}${x.isNew ? ' · 첫 획득' : ` · ${x.copies}번째 획득 · 광자 +${ko(x.refund)}`}`;
   const one = r.items.length === 1 ? r.items[0] : null;
   const out = {
     embeds: [{
       color: color(best), thumbnail: { url: art(best) },
-      title: one ? num(one.n) : best >= 4 ? `${GRADES[best].name}의 빛이 나타났어요` : `${MULTI}연 결과`,
+      title: one ? num(one.n) : best >= 4 ? `${GRADES[best].name} 등급이 나왔어요!` : `${MULTI}연 결과`,
       description: (one ? [line(one)] : [...r.items].sort((a, b) => b.g - a.g).map(line)).join('\n'),
-      fields: [field('광자', ko(r.photon)), field('성좌까지', `${PITY[4] - r.pity[4]}회 안`), field('특이점까지', `${PITY[5] - r.pity[5]}회 안`)],
-      footer: { text: `${user.global_name || user.username}님의 뽑기 · 모두 ${ko(r.pulls)}회` },
+      fields: [field('남은 광자', `${ko(r.photon)}개`), field('성좌 이상 확정까지', `${PITY[4] - r.pity[4]}회`), field('특이점 확정까지', `${PITY[5] - r.pity[5]}회`)],
+      footer: { text: `${user.global_name || user.username}님의 뽑기 · 누적 ${ko(r.pulls)}회` },
     }],
     components: [again()],
   };
@@ -49,17 +50,17 @@ async function roles(ctx, bot, user, have, card) {
 }
 
 async function record({ i, user, bot, ctx, options, d }) {
-  const id = options['사람'] || user.id;
+  const id = options['유저'] || user.id;
   const mine = id === user.id;
   const c = await ctx.db.call('card', { user: id });
-  if (!mine && c.quiet) return say('이 사람은 기록을 보이지 않기로 했어요.');
+  if (!mine && c.quiet) return say('기록을 비공개로 설정한 유저예요.');
   const shown = d.resolved?.members?.[id]?.nick || d.resolved?.users?.[id]?.global_name || (mine && (i.member.nick || user.global_name)) || c.name;
   const next = COLLECT.find((n) => n > c.own);
   const body = {
     embeds: [{
       color: c.best >= 0 ? color(c.best) : BLUE, title: `${safe(shown)}님의 기록`, ...(c.best >= 0 && { thumbnail: { url: art(c.best) } }),
-      description: `**${ko(c.own)}**개의 소수를 만났어요 (전체의 ${(100 * c.own / c.total).toFixed(1)}%)\n${bar(c.own, next || c.total)} ${next ? `다음 역할까지 ${ko(next - c.own)}개` : ''}`,
-      fields: [field('뽑은 횟수', `${ko(c.pulls)}회`), field('출석', `${ko(c.days)}일${c.streak > 1 ? ` · ${c.streak}일째 이어서` : ''}`), ...(mine ? [field('광자', ko(c.photon))] : [field('시작한 날', when(c.created, 'D'))]),
+      description: `소수 **${ko(c.own)}개**를 보유하고 있어요. (전체의 ${(100 * c.own / c.total).toFixed(1)}%)\n${bar(c.own, next || c.total)} ${next ? `다음 역할까지 ${ko(next - c.own)}개` : ''}`,
+      fields: [field('뽑은 횟수', `${ko(c.pulls)}회`), field('출석', `${ko(c.days)}일${c.streak > 1 ? ` · ${c.streak}일 연속` : ''}`), ...(mine ? [field('광자', `${ko(c.photon)}개`)] : [field('시작한 날', when(c.created, 'D'))]),
         field('등급별 소수', c.grades.map((n, g) => `${grade(bot, g)} ${ko(n)}`).join('  '), false), ...(c.face ? [field('대표 소수', num(c.face), false)] : [])],
     }],
     components: mine ? [again()] : [],
@@ -70,39 +71,39 @@ async function record({ i, user, bot, ctx, options, d }) {
 async function daily({ i, user, ctx }) {
   const r = await ctx.db.call('daily', { user: user.id });
   const key = todayKey(ctx.now()), f = factor(Number(key));
-  const why = f.length === 1 ? `오늘 날짜 ${ko(key).replaceAll(',', '')}은 소수예요. 그래서 두 배예요!` : `오늘 날짜 ${key} = ${f.join(' × ')}`;
-  return { embeds: [{ color: BLUE, title: r.amount ? `광자 ${ko(r.amount)}을 받았어요` : '오늘은 이미 받았어요', description: `${why}\n${r.daily.streak}일째 이어서 왔고, 지금 광자는 ${ko(r.photon)}이에요.` }], components: [again()] };
+  const why = f.length === 1 ? `오늘 날짜 ${josa(key, '은')} 소수라서 보상이 두 배예요!` : `오늘 날짜 ${key} = ${f.join(' × ')}`;
+  return { embeds: [{ color: BLUE, title: r.amount ? `광자 ${ko(r.amount)}개를 받았어요` : '오늘은 이미 출석했어요', description: `${why}\n연속 출석 ${r.daily.streak}일째예요. 지금 광자는 ${ko(r.photon)}개예요.` }], components: [again()] };
 }
 
 async function codex({ user, bot, ctx }, g, page) {
   const r = await ctx.db.call('codex', { user: user.id, grade: g === '' || g === undefined ? null : String(g), skip: page * PAGE, size: PAGE });
   const name = g === '' || g === undefined ? '모든 등급' : GRADES[g].name;
-  if (!r.total) return say(`${name}에서 아직 만난 소수가 없어요.`, { components: [again()] });
+  if (!r.total) return say(g === '' || g === undefined ? '아직 보유한 소수가 없어요.' : `아직 보유한 ${name} 등급 소수가 없어요.`, { components: [again()] });
   const last = Math.ceil(r.total / PAGE) - 1;
   return {
-    content: '', embeds: [{ color: r.items[0] ? color(r.items[0].g) : BLUE, title: `도감 · ${name}`, description: r.items.map((x) => `${mark(bot, x.g)} **${num(x.n)}**  희소성 ${ko(x.s)}${x.c > 1 ? ` · ${x.c}번` : ''}`).join('\n') || '더 없어요.', footer: { text: `${page + 1} / ${last + 1}쪽 · ${ko(r.total)}개` } }],
+    content: '', embeds: [{ color: r.items[0] ? color(r.items[0].g) : BLUE, title: `도감 · ${name}`, description: r.items.map((x) => `${mark(bot, x.g)} **${num(x.n)}**  희소성 값 ${ko(x.s)}${x.c > 1 ? ` · ${ko(x.c)}번 획득` : ''}`).join('\n') || '이 페이지에는 소수가 없어요.', footer: { text: `${page + 1} / ${last + 1}쪽 · 모두 ${ko(r.total)}개` } }],
     components: [row({ ...button(`codex:${g ?? ''}:${page - 1}`, '이전'), disabled: page <= 0 }, { ...button(`codex:${g ?? ''}:${page + 1}`, '다음'), disabled: page >= last }, link(`${SITE}#codex`, '사이트에서 보기'))],
   };
 }
 
 async function prime({ user, bot, ctx }, text) {
   const s = digits(text);
-  if (!/^\d{1,220}$/.test(s)) return say('숫자로만 적어 주세요. 예: 1031');
+  if (!/^\d{1,220}$/.test(s)) return say('숫자만 입력해 주세요. 예: 1031');
   const pool = await ctx.pool();
   const i = pool.index.get(s);
   if (i === undefined) {
-    if (s.length > 12) return say(`${num(s)}은 이 게임의 목록에 없는 수예요.`);
-    if (Number(s) < 2) return say(`${s}은 소수가 아니에요. 소수는 2부터 시작해요.`);
+    if (s.length > 12) return say(`${josa(s, '은', num(s))} 이 게임에 나오지 않는 수예요.`);
+    if (Number(s) < 2) return say(`${josa(s, '은')} 소수가 아니에요. 가장 작은 소수는 2예요.`);
     const f = factor(Number(s));
-    return f.length === 1 ? say(`**${num(s)}**은 소수예요! 하지만 이 게임의 목록에는 아직 없어요.`) : say(`**${num(s)}** = ${f.join(' × ')}\n소수가 아니에요.`);
+    return f.length === 1 ? say(`${josa(s, '은', `**${num(s)}**`)} 소수지만 아직 이 게임에는 나오지 않아요.`) : say(`${josa(s, '은', `**${num(s)}**`)} 소수가 아니에요.\n${num(s)} = ${f.join(' × ')}`);
   }
   const g = pool.grade[i], ord = pool.ordinal(i);
   const own = await ctx.db.call('own', { user: user.id, n: s });
   return {
     embeds: [{
       color: color(g), title: num(s, 60), thumbnail: { url: art(g) },
-      description: own ? `${own.copies}번 만났고, ${when(own.first, 'D')}에 처음 만났어요.` : '아직 만나지 못했어요. 뽑으면 특징이 모두 열려요.',
-      fields: [field('등급', grade(bot, g)), field('희소성 값', ko(pool.score[i])), ...(ord ? [field('순서', `${ko(ord)}번째 소수`)] : []), field(`특징 ${pool.tags[i].length}가지`, own ? traits(pool, i, { open: true }) : '잠겨 있어요', false)],
+      description: own ? `${when(own.first, 'D')}에 처음 획득했${own.copies > 1 ? `고, 지금까지 ${ko(own.copies)}번 획득했어요.` : '어요.'}` : '아직 보유하지 않은 소수예요. 획득하면 특징을 모두 볼 수 있어요.',
+      fields: [field('등급', grade(bot, g)), field('희소성 값', ko(pool.score[i])), ...(ord ? [field('순서', `${ko(ord)}번째 소수`)] : []), field(`특징 ${pool.tags[i].length}가지`, own ? traits(pool, i, { open: true }) : '획득하면 볼 수 있어요.', false)],
     }],
   };
 }
@@ -112,9 +113,9 @@ async function achievements({ user, ctx }, claim) {
   const list = new Map((await ctx.db.call('achievements', { user: user.id })).map((x) => [x.id, x]));
   const all = ACHIEVEMENTS.filter((a) => list.has(a.id)).map((a) => ({ ...a, ...list.get(a.id) }));
   const ready = all.filter((a) => !a.done && a.now >= a.goal);
-  const text = all.map((a) => `${a.done ? '◆' : a.now >= a.goal ? '◈' : '◇'} **${a.name}** · ${a.done ? '받음' : `${ko(a.now)} / ${ko(a.goal)} · 광자 ${ko(a.reward)}`}`).join('\n');
+  const text = all.map((a) => `${a.done ? '◆' : a.now >= a.goal ? '◈' : '◇'} **${a.name}** · ${a.done ? '보상 받음' : `${ko(a.now)} / ${ko(a.goal)} · 광자 ${ko(a.reward)}개`}`).join('\n');
   const sum = got.reduce((n, x) => n + x.amount, 0);
-  return { content: claim ? (sum ? `업적 ${got.length}개의 보상으로 광자 ${ko(sum)}을 받았어요.` : '지금 받을 보상이 없어요.') : '', embeds: [{ color: BLUE, title: `업적 ${all.filter((a) => a.done).length} / ${all.length}`, description: text.slice(0, 4000) }], components: ready.length ? [row(button('claim', `보상 ${ready.length}개 받기`, 3))] : [] };
+  return { content: claim ? (sum ? `업적 ${got.length}개를 달성해서 광자 ${ko(sum)}개를 받았어요.` : '지금 받을 수 있는 보상이 없어요.') : '', embeds: [{ color: BLUE, title: `업적 ${all.filter((a) => a.done).length} / ${all.length}`, description: text.slice(0, 4000) }], components: ready.length ? [row(button('claim', `보상 ${ready.length}개 받기`, 3))] : [] };
 }
 
 async function prefs({ i, user, bot, ctx }, quiet, notice) {
@@ -123,8 +124,8 @@ async function prefs({ i, user, bot, ctx }, quiet, notice) {
   let on = !!role && i.member.roles.includes(role);
   if (notice !== undefined && role) { await ctx.discord.call(notice ? 'PUT' : 'DELETE', `/guilds/${bot.guild_id}/members/${user.id}/roles/${role}`); on = notice; }
   return {
-    embeds: [{ color: BLUE, title: '설정', fields: [field('소식 공개', c.quiet ? '꺼짐: 성좌 이상을 뽑아도 소개하지 않고, 다른 사람이 내 기록을 볼 수 없어요.' : '켜짐: 성좌 이상을 뽑으면 소개하고, 다른 사람이 내 기록을 볼 수 있어요.', false), field('공지 알림', on ? '켜짐: 중요한 공지가 올라오면 알려요.' : '꺼짐', false)] }],
-    components: [row(button(`quiet:${c.quiet ? 0 : 1}`, c.quiet ? '소식 공개하기' : '소식 숨기기'), role && button(`notice:${on ? 0 : 1}`, on ? '공지 알림 끄기' : '공지 알림 켜기'))],
+    embeds: [{ color: BLUE, title: '설정', fields: [field('기록 공개', c.quiet ? '꺼짐: 성좌 이상을 뽑아도 서버에 소개되지 않고, 다른 유저가 내 기록을 볼 수 없어요.' : '켜짐: 성좌 이상을 뽑으면 서버에 소개되고, 다른 유저가 내 기록을 볼 수 있어요.', false), field('공지 알림', on ? '켜짐: 중요한 공지가 올라오면 알림이 와요.' : '꺼짐: 공지가 올라와도 알림이 오지 않아요.', false)] }],
+    components: [row(button(`quiet:${c.quiet ? 0 : 1}`, c.quiet ? '기록 공개 켜기' : '기록 공개 끄기'), role && button(`notice:${on ? 0 : 1}`, on ? '공지 알림 끄기' : '공지 알림 켜기'))],
   };
 }
 
@@ -140,12 +141,12 @@ export function play(call) {
   if (name === '소수') return { run: () => prime(call, options['수']) };
   if (name === '업적') return { run: () => achievements(call) };
   if (what === 'claim') return { update: true, run: () => achievements(call, true) };
-  if (name === '대표') return { run: async () => { const n = digits(options['수']); const r = await ctx.db.call('face', { user: user.id, n }); return say(n && r.face === n ? `**${num(n)}**을 대표 소수로 세웠어요. 사이트 첫 화면의 결정도 바뀌어요.` : '만난 소수만 대표로 세울 수 있어요.'); } };
+  if (name === '대표') return { run: async () => { const n = digits(options['수']); const r = await ctx.db.call('face', { user: user.id, n }); return say(n && r.face === n ? `대표 소수를 ${josa(n, '으로', `**${num(n)}**`)} 설정했어요. 사이트 첫 화면에도 나와요.` : '보유한 소수만 대표 소수로 설정할 수 있어요.'); } };
   if (name === '설정') return { run: () => prefs(call) };
   if (what === 'quiet') return { update: true, run: () => prefs(call, a === '1') };
   if (what === 'notice') return { update: true, run: () => prefs(call, undefined, a === '1') };
   // 안내 글에 붙은 단추. 안내 글은 그대로 두고 누른 사람에게만 답합니다.
   if (what === 'prefs') return { hidden: true, run: () => prefs(call) };
-  if (what === 'roles') return { hidden: true, run: async () => { const c = await ctx.db.call('card', { user: user.id }); const n = await roles(ctx, bot, user.id, i.member.roles, c); return say(c.best < 0 ? '아직 뽑은 소수가 없어요. 한 번 뽑으면 역할이 생겨요.' : n < 0 ? '역할을 주지 못했어요. 운영자에게 서버 설정의 역할 목록에서 봇의 역할을 등급 역할보다 위로 올려 달라고 해 주세요.' : n ? '지금 기록에 맞는 역할을 드렸어요.' : '이미 기록에 맞는 역할을 가지고 있어요.', c.best < 0 ? { components: [again()] } : {}); } };
+  if (what === 'roles') return { hidden: true, run: async () => { const c = await ctx.db.call('card', { user: user.id }); const n = await roles(ctx, bot, user.id, i.member.roles, c); return say(c.best < 0 ? '아직 뽑은 소수가 없어요. 한 번만 뽑으면 역할을 받을 수 있어요.' : n < 0 ? '역할을 드리지 못했어요. 운영자에게 서버 설정의 역할 목록에서 봇 역할을 등급 역할보다 위로 옮겨 달라고 말해 주세요.' : n ? '최고 등급과 보유한 소수에 맞는 역할을 드렸어요.' : '이미 알맞은 역할을 가지고 있어요.', c.best < 0 ? { components: [again()] } : {}); } };
   return null;
 }

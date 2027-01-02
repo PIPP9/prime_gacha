@@ -145,13 +145,13 @@ it('광자가 바뀔 때마다 까닭이 장부에 남고, 장부의 합이 지�
 it('데이터베이스를 직접 고치면 장부와 점검에 드러난다', async () => {
   const a = await person('10'), b = await person('11'), c = await person('12');
   await q('update public.players set photon = 65000000000000 where user_id = $1', [a]);
-  assert.match((await check(a)).join(), /까닭 없이 바뀐 광자/);
+  assert.match((await check(a)).join(), /이유 없이 바뀐 광자/);
   await q(`insert into public.collection (user_id, n) select $1, n from game.primes`, [b]);
-  assert.match((await check(b)).join(), /모은 소수의 합/);
+  assert.match((await check(b)).join(), /획득한 소수의 합/);
   await db.exec('alter table public.players disable trigger players_watch');
   await q('update public.players set photon = 1000000 where user_id = $1', [c]);
   await db.exec('alter table public.players enable trigger players_watch');
-  assert.match((await check(c)).join(), /장부 밖에서/);
+  assert.match((await check(c)).join(), /내역에 없는 광자/);
   const s = (await q(`select public.bot_api('suspects') r`))[0].r;
   assert.deepEqual(s.map((x) => x.discord).sort(), ['10', '11', '12', '3']);   // 3은 위의 시험이 직접 고친 계정입니다.
 });
@@ -177,7 +177,7 @@ it('시간이 흘러 차오른 광자는 어긋난 것으로 보지 않고, 장�
 it('예전부터 있던 계정에도 다시 실행하면 장부가 열린다', async () => {
   const a = await person('14');
   await q('delete from game.ledger where user_id = $1', [a]);
-  assert.match((await check(a)).join(), /장부가 비어/);
+  assert.match((await check(a)).join(), /내역이 비어/);
   await db.exec(sql);
   const l = await ledger(a);
   assert.deepEqual(l.map((x) => [x.why, x.amount]), [['open', 0]]);

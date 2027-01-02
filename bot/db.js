@@ -10,7 +10,7 @@ export class Db {
     const t = await r.text();
     let d = null;
     try { d = t ? JSON.parse(t) : null; } catch { /* JSON이 아닌 오류 */ }
-    if (!r.ok) throw new DbError(d?.message || `데이터베이스 응답 ${r.status}`, { status: r.status, code: d?.code, detail: d?.details });
+    if (!r.ok) throw new DbError(d?.message || `데이터베이스 오류 ${r.status}`, { status: r.status, code: d?.code, detail: d?.details });
     return d;
   }
 }

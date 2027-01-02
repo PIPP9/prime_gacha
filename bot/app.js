@@ -19,6 +19,8 @@ const HIDDEN = 64;
 const FRESH = 60000;   // 봇의 상태를 이만큼은 다시 묻지 않습니다.
 const SECRET = new Set(['출석', '도감', '업적', '설정', '운영', '설치', '대표']);   // 부른 사람에게만 보이는 답
 
+const OLD = { 사람: '유저', 양: '수량' };   // 명령을 다시 등록하기 전에 남아 있는 예전 이름
+
 export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, fetch: f = (...a) => fetch(...a), now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), pace = 1 }) {
   const ctx = { now, sleep, pace, supabaseUrl, token, site: SITE, db: new Db({ url: supabaseUrl, key: supabaseKey, fetch: f }), discord: new Discord({ token, fetch: f, sleep }) };
   let state = null, at = 0, pool = null;
@@ -44,7 +46,7 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
     try { const out = await job(edit); if (out) await edit(out); } catch (e) {
       if (!(e instanceof DbError && e.plain)) console.error('일을 마치지 못함:', i.data?.name || i.data?.custom_id, e.message);
       const text = e instanceof DbError && e.detail === 'account' && self ? say('사이트에서 Discord로 한 번 로그인하면 바로 쓸 수 있어요.', { components: [row(link(SITE, '사이트 열기'))] })
-        : say(e instanceof DbError && e.plain || e.plain ? e.message : '지금은 답하지 못했어요. 잠시 뒤에 다시 해 주세요.');
+        : say(e instanceof DbError && e.plain || e.plain ? e.message : '지금은 답할 수 없어요. 잠시 후 다시 시도해 주세요.');
       await edit(text).catch((x) => console.error('답을 고치지 못함:', x.message));
     }
   })());
@@ -53,16 +55,16 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
     if (i.type === 1) return json({ type: 1 });
     const d = i.data || {};
     const user = i.member?.user;
-    if (!i.guild_id || !user) return json({ type: 4, data: { content: '서버 안에서만 쓸 수 있어요.', flags: HIDDEN } });
+    if (!i.guild_id || !user) return json({ type: 4, data: { content: '서버에서만 쓸 수 있어요.', flags: HIDDEN } });
     let bot = await ctx.boot();
     if (i.guild_id !== bot.guild_id) bot = await ctx.boot(true);
-    const call = { i, d, user, bot, ctx, options: Object.fromEntries((d.options?.[0]?.type === 1 ? d.options[0].options || [] : d.options || []).map((o) => [o.name, o.value])), sub: d.options?.[0]?.type === 1 ? d.options[0].name : '' };
+    const call = { i, d, user, bot, ctx, options: Object.fromEntries((d.options?.[0]?.type === 1 ? d.options[0].options || [] : d.options || []).map((o) => [OLD[o.name] || o.name, o.value])), sub: d.options?.[0]?.type === 1 ? d.options[0].name : '' };
     call.name = i.type === 2 ? d.name : '';
     call.id = i.type === 2 ? [] : String(d.custom_id || '').split(':');
 
     if (call.name === '설치') { work(i, (edit) => setup(call, edit)); return json({ type: 5, data: { flags: HIDDEN } }); }
     // 다른 서버에 봇이 들어가 있어도 아무것도 해 주지 않습니다.
-    if (!bot.guild_id || i.guild_id !== bot.guild_id) return json({ type: 4, data: { content: bot.guild_id ? '이 봇은 다른 서버에서만 쓸 수 있어요.' : '아직 준비하고 있어요. 봇의 주인이 /설치를 한 번 불러 주세요.', flags: HIDDEN } });
+    if (!bot.guild_id || i.guild_id !== bot.guild_id) return json({ type: 4, data: { content: bot.guild_id ? '이 봇은 다른 서버 전용이에요.' : '아직 준비 중이에요. 봇 주인이 /설치를 한 번 써 주세요.', flags: HIDDEN } });
 
     if (call.name === '운영' || call.id[0] === 'staff') {
       // 명령이 보이는지와 상관없이, 부를 때마다 역할을 다시 확인합니다.
@@ -73,8 +75,8 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
       return json(r.update ? { type: 6 } : { type: 5, data: { flags: HIDDEN } });
     }
     const r = play(call);
-    if (!r) return json({ type: 4, data: { content: '이제 쓰지 않는 단추예요.', flags: HIDDEN } });
-    work(i, r.run, !call.options['사람'] || call.options['사람'] === user.id);
+    if (!r) return json({ type: 4, data: { content: '더 이상 쓰지 않는 버튼이에요.', flags: HIDDEN } });
+    work(i, r.run, !call.options['유저'] || call.options['유저'] === user.id);
     return json(r.update ? { type: 6 } : { type: 5, data: r.hidden ?? SECRET.has(call.name) ? { flags: HIDDEN } : {} });
   }
 

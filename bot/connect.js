@@ -17,30 +17,30 @@ export async function connect(ctx, req, plain) {
   try { return await run(ctx, req, plain); } catch (e) {
     console.error('연결:', e.message);
     await retry(ctx);
-    return plain(`연결하다가 멈췄어요. 10초 뒤에 이 주소를 다시 열어 주세요.\n\n계속 안 되면 이 줄을 알려 주세요: ${reason(e)}`, 502);
+    return plain(`연결이 중간에 멈췄어요. 10초 뒤에 이 주소를 다시 열어 주세요.\n\n계속 안 되면 다음 내용을 알려 주세요: ${reason(e)}`, 502);
   }
 }
 const retry = (ctx) => ctx.db.call('configure', { connect_at: Math.floor(ctx.now() / 1000) - 50 }).catch(() => {});
 
 async function run(ctx, req, plain) {
   const { db, discord } = ctx;
-  if (!ctx.token) return plain('아직 봇 토큰이 없어요.\n\nSupabase의 Edge Functions > Secrets에 DISCORD_BOT_TOKEN을 넣고 이 주소를 다시 열어 주세요.', 503);
+  if (!ctx.token) return plain('봇 토큰이 아직 없어요.\n\nSupabase의 Edge Functions > Secrets에 DISCORD_BOT_TOKEN을 넣고 이 주소를 다시 열어 주세요.', 503);
   let bot;
   try { bot = await ctx.boot(true); } catch (e) {
     console.error('데이터베이스:', e.message);
-    return plain(`데이터베이스가 아직 준비되지 않았어요.\n\n안내의 1번에 있는 짧은 SQL을 실행하고 이 주소를 다시 열어 주세요.\n\n계속 안 되면 이 줄을 알려 주세요: ${reason(e)}`, 503);
+    return plain(`데이터베이스가 아직 준비되지 않았어요.\n\n봇 연결 안내의 1번 SQL을 실행한 다음 이 주소를 다시 열어 주세요.\n\n계속 안 되면 다음 내용을 알려 주세요: ${reason(e)}`, 503);
   }
   const invite = (id) => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=${BOT_PERMS}`;
   const go = () => new Response(null, { status: 302, headers: { Location: invite(bot.app_id), 'Cache-Control': 'no-store' } });
-  const ready = () => plain(`잘 이어져 있어요. 명령 ${COMMANDS.length}개를 새로 등록했어요.\n\n이 창은 닫아도 돼요.`);
+  const ready = () => plain(`봇이 잘 연결돼 있어요. 명령어 ${COMMANDS.length}개를 새로 등록했어요.\n\n이 창은 닫아도 돼요.`);
   // 누구나 열 수 있는 주소라, 1분에 한 번만 일하고 그 사이에는 안내만 합니다.
-  if (!(await db.call('gate', { name: 'connect_at', gap: 60 }))) return bot.ready ? (bot.guild_id ? plain('잘 이어져 있어요. 이 창은 닫아도 돼요.') : go()) : plain('지금 준비하고 있어요. 1분 뒤에 이 주소를 다시 열어 주세요.', 429);
+  if (!(await db.call('gate', { name: 'connect_at', gap: 60 }))) return bot.ready ? (bot.guild_id ? plain('봇이 잘 연결돼 있어요. 이 창은 닫아도 돼요.') : go()) : plain('아직 준비 중이에요. 1분 뒤에 이 주소를 다시 열어 주세요.', 429);
 
   let app;
   try { app = await discord.call('GET', '/applications/@me'); } catch (e) {
     console.error('애플리케이션:', e.message);
     await retry(ctx);
-    return plain(e.status === 401 ? '봇 토큰이 맞지 않아요.\n\nDiscord의 Bot 화면에서 Reset Token을 누르고, 새로 나온 값을 DISCORD_BOT_TOKEN에 다시 넣고 1분쯤 뒤에 열어 주세요.' : `디스코드에 연결하지 못했어요. 10초 뒤에 다시 열어 주세요.\n\n계속 안 되면 이 줄을 알려 주세요: ${reason(e)}`, 502);
+    return plain(e.status === 401 ? '봇 토큰이 올바르지 않아요.\n\nDiscord의 Bot 화면에서 Reset Token을 눌러 나온 새 값을 DISCORD_BOT_TOKEN에 다시 넣고, 1분쯤 뒤에 이 주소를 열어 주세요.' : `Discord에 연결하지 못했어요. 10초 뒤에 이 주소를 다시 열어 주세요.\n\n계속 안 되면 다음 내용을 알려 주세요: ${reason(e)}`, 502);
   }
   const slug = new URL(req.url).pathname.split('/').filter((x) => x && x !== 'functions' && x !== 'v1')[0] || 'bot';
   const url = `${ctx.supabaseUrl.replace(/\/+$/, '')}/functions/v1/${slug}`;
@@ -53,7 +53,7 @@ async function run(ctx, req, plain) {
   } catch (e) {
     console.error('등록:', e.message);
     await retry(ctx);
-    return plain(`디스코드에 명령을 등록하지 못했어요. 10초 뒤에 이 주소를 다시 열어 주세요.\n\n계속 안 되면 이 줄을 알려 주세요: ${reason(e)}`, 502);
+    return plain(`Discord에 명령어를 등록하지 못했어요. 10초 뒤에 이 주소를 다시 열어 주세요.\n\n계속 안 되면 다음 내용을 알려 주세요: ${reason(e)}`, 502);
   }
   // 꾸미는 일은 안 되어도 나머지를 막지 않습니다.
   try {
