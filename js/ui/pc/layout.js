@@ -21,7 +21,7 @@ export class PcLayout {
       sieve: { pitch: 0.60, dist: 8.3, height: 0.1, fx: 0, fy: 0.04, y: 0.7, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.36, dist: 7.2, fy: 0.06, y: 0.15 },
       reveal: { yaw: 0, pitch: 0.24, dist: 7.6, height: 0, fx: -0.36, fy: 0.42, scale: 0.66, y: 0, ring: 1, floorA: 0.36 },
-      get summary() { return { yaw: 0, pitch: 0.42, dist: 9, height: 0, fx: 0, fy: between(innerHeight, [740, 0.82], [980, 0.72]), scale: between(innerHeight, [740, 0.24], [980, 0.42]), y: 0, ring: 0.6, floorA: 0.36 }; },
+      get summary() { return { yaw: 0, pitch: 0.42, dist: 9, height: 0, fx: 0, fy: between(innerHeight, [740, 0.86], [980, 0.77]), scale: between(innerHeight, [740, 0.17], [980, 0.32]), y: 0, ring: 0.6, floorA: 0.36 }; },
     };
   }
 
