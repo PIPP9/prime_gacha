@@ -146,6 +146,6 @@ export function play(call) {
   if (what === 'notice') return { update: true, run: () => prefs(call, undefined, a === '1') };
   // 안내 글에 붙은 단추. 안내 글은 그대로 두고 누른 사람에게만 답합니다.
   if (what === 'prefs') return { hidden: true, run: () => prefs(call) };
-  if (what === 'roles') return { hidden: true, run: async () => { const c = await ctx.db.call('card', { user: user.id }); const n = await roles(ctx, bot, user.id, i.member.roles, c); return say(c.best < 0 ? '아직 뽑은 소수가 없어요. 한 번 뽑으면 역할이 생겨요.' : n < 0 ? '역할을 주지 못했어요. 운영자에게 알려 주세요.' : n ? '지금 기록에 맞는 역할을 드렸어요.' : '이미 기록에 맞는 역할을 가지고 있어요.', c.best < 0 ? { components: [again()] } : {}); } };
+  if (what === 'roles') return { hidden: true, run: async () => { const c = await ctx.db.call('card', { user: user.id }); const n = await roles(ctx, bot, user.id, i.member.roles, c); return say(c.best < 0 ? '아직 뽑은 소수가 없어요. 한 번 뽑으면 역할이 생겨요.' : n < 0 ? '역할을 주지 못했어요. 운영자에게 서버 설정의 역할 목록에서 봇의 역할을 등급 역할보다 위로 올려 달라고 해 주세요.' : n ? '지금 기록에 맞는 역할을 드렸어요.' : '이미 기록에 맞는 역할을 가지고 있어요.', c.best < 0 ? { components: [again()] } : {}); } };
   return null;
 }

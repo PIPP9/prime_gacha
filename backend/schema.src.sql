@@ -593,14 +593,15 @@ declare
 begin
   select * into b from game.bot;
   if not b.data ? 'guild_id' or not b.data ? 'url' then return; end if;
-  if extract(hour from t) >= @TODAY_HOUR@ and b.data ->> 'today' is distinct from to_char(t, 'YYYYMMDD') then
+  -- 채널을 만드는 도중이면 올릴 곳이 없으니 기다립니다.
+  if b.data -> 'channels' ? 'today' and extract(hour from t) >= @TODAY_HOUR@ and b.data ->> 'today' is distinct from to_char(t, 'YYYYMMDD') then
     update game.bot set data = data || jsonb_build_object('today', to_char(t, 'YYYYMMDD')) where id;
     insert into game.outbox (kind, data) values ('today', jsonb_build_object('day', to_char(t, 'YYYYMMDD')));
     begin execute 'delete from cron.job_run_details where end_time < now() - interval ''2 days'''; exception when others then null; end;
   end if;
   delete from game.outbox where at < now() - interval '1 day';
   if exists (select 1 from game.outbox where tries < 4 and (taken is null or taken < now() - interval '3 minutes')) then
-    perform net.http_post(url := b.data ->> 'url', body := '{"tick": true}'::jsonb, headers := jsonb_build_object('Content-Type', 'application/json', 'x-bot-key', b.key));
+    perform net.http_post(url := b.data ->> 'url', body := '{"tick": true}'::jsonb, headers := jsonb_build_object('Content-Type', 'application/json', 'x-bot-key', b.key), timeout_milliseconds := 10000);   -- 쉬던 봇이 깨어나는 데 2초(기본값)가 넘을 수 있습니다.
   end if;
 end $$;
 

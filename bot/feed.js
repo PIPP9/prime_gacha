@@ -8,7 +8,8 @@ import { traits } from './play.js';
 const member = async (ctx, bot, user) => { try { return await ctx.discord.call('GET', `/guilds/${bot.guild_id}/members/${user}`); } catch (e) { if (e.status === 404) return null; throw e; } };
 
 /** 같은 일을 두 번 받아도 글이 두 번 올라가지 않도록 번호를 붙입니다. */
-const post = (ctx, channel, id, body) => ctx.discord.call('POST', `/channels/${channel}/messages`, { allowed_mentions: { parse: [] }, nonce: `pg-${id}`, enforce_nonce: true, ...body });
+const post = (ctx, channel, id, body) => ctx.discord.call('POST', `/channels/${channel}/messages`, { allowed_mentions: { parse: [] }, nonce: `pg-${id}`, enforce_nonce: true, ...body })
+  .catch((e) => { if (e.status !== 404) throw e; });   // 운영자가 지운 채널에는 올리지 않습니다.
 
 /** 날짜에서 하루에 하나를 고릅니다. 날짜가 소수면 그 수, 아니면 프리즘 이상에서 날마다 다른 수를 고릅니다. */
 export function pick(pool, day) {

@@ -89,7 +89,7 @@ async function discord(method, path, body, headers) {
   }
   if (path === `/guilds/${GUILD}/auto-moderation/rules`) { if (method === 'GET') return G.rules; assert.ok(body.name && body.event_type && body.trigger_type && body.actions.length); G.rules.push({ id: sid(), ...body }); return {}; }
   if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) return G.members.has(m[1]) ? { user: { id: m[1] }, roles: G.members.get(m[1]) } : 404;
-  if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)\/roles\/(\d+)$/))) { const l = G.members.get(m[1]); if (!l) return 404; assert.ok(G.roles.some((r) => r.id === m[2])); const k = l.indexOf(m[2]); if (method === 'PUT' && k < 0) l.push(m[2]); if (method === 'DELETE' && k >= 0) l.splice(k, 1); return null; }
+  if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)\/roles\/(\d+)$/))) { const l = G.members.get(m[1]); if (!l) return 404; if (d.low) return 403; assert.ok(G.roles.some((r) => r.id === m[2])); const k = l.indexOf(m[2]); if (method === 'PUT' && k < 0) l.push(m[2]); if (method === 'DELETE' && k >= 0) l.splice(k, 1); return null; }
   if ((m = path.match(/^\/channels\/(\d+)\/invites$/))) { const code = `c${sid()}`; G.invites.push(code); return { code }; }
   if ((m = path.match(/^\/channels\/(\d+)\/messages$/))) {
     if (!G.channels.some((c) => c.id === m[1])) return 404;
@@ -490,6 +490,23 @@ it('성좌 이상은 서버에 있는 사람만, 숨기지 않았을 때만, 한
   for (const x of was) await q('update game.grades set rate = $2 where g = $1', [x.g, x.rate]);
 });
 
+it('봇의 역할이 낮아 역할을 못 바꾸면 그 까닭이 남고, 지운 채널에는 올리지 않는다', async () => {
+  await q('delete from game.outbox');
+  const u = (await q(`select user_id u from public.profiles where discord_id = '500'`))[0].u;
+  const had = [...d.guild.members.get('500')]; d.guild.members.set('500', []);
+  await q(`insert into game.outbox (kind, user_id) values ('role', $1)`, [u]);
+  d.low = true; await tick();
+  assert.match((await q('select error from game.outbox'))[0].error, /봇의 역할이/);
+  assert.match((await press('500', { custom_id: 'roles' })).text, /위로 올려/);
+  d.low = false; await q('update game.outbox set taken = null'); await tick();
+  assert.equal((await q('select count(*)::int c from game.outbox'))[0].c, 0);
+  assert.ok(d.guild.members.get('500').length); d.guild.members.set('500', had);
+  const all = d.guild.channels; d.guild.channels = all.filter((c) => c.id !== channel('today'));
+  await q(`insert into game.outbox (kind, data) values ('today', '{"day":"20270104"}')`); await tick();
+  assert.equal((await q('select count(*)::int c from game.outbox'))[0].c, 0);
+  d.guild.channels = all;
+});
+
 it('전하지 못한 일은 나중에 다시 하고, 네 번 안 되면 현황에 남는다', async () => {
   await q('delete from game.outbox');
   await q(`insert into game.outbox (kind, data) values ('today', '{"day":"20270103"}')`);
@@ -513,6 +530,11 @@ it('할 일이 없으면 봇을 깨우지 않고, 오늘의 소수는 하루에 
   await q('select game.tick()');
   assert.equal((await q('select count(*)::int c from net.sent'))[0].c, 0);
   await q(`update game.bot set data = data - 'today'`);
+  const ids = (await q(`select data -> 'channels' c from game.bot`))[0].c;
+  await q(`update game.bot set data = data - 'channels' where id`);      // /설치가 아직 채널을 만드는 중일 때
+  await q('select game.tick()');
+  assert.equal((await q(`select count(*)::int c from game.outbox`))[0].c, 0);
+  await q(`update game.bot set data = data || jsonb_build_object('channels', $1::jsonb) where id`, [ids]);
   await q('select game.tick()'); await q('select game.tick()');
   const hour = (await q(`select extract(hour from now() at time zone 'Asia/Seoul')::int h`))[0].h;
   assert.equal((await q(`select count(*)::int c from game.outbox where kind = 'today'`))[0].c, hour >= 9 ? 1 : 0);
