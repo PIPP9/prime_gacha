@@ -93,7 +93,7 @@
 .toast { bottom: calc(var(--nav) + 120px); }
 .modal-card { padding: 20px; width: min(100%, 420px); --glass: #eef6ff; --glass2: #fff; }
 .modal-card h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
-@media (max-height: 640px) { .reveal::before { height: 84px; } .plate { height: 80px; } .pl-face { gap: 2px; } .pl-face .emblem { width: 26px; height: 26px; } .sm-spot p { display: none; } .pities { padding-block: 7px 9px; } }
+@media (max-height: 640px) { .reveal::before { height: 84px; } .plate { height: 80px; } .pl-face { gap: 2px; } .pl-face .emblem { width: 26px; height: 26px; } .pl-face small { -webkit-line-clamp: 1; } .sm-spot p { display: none; } .pities { padding-block: 7px 9px; } }
 .s-draw .pill { --glass: rgba(240, 248, 255, .94); --glass2: rgba(255, 255, 255, .97); }
 
 /* 대전 탭 */
