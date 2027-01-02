@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>소수 가챠</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="소수를 뽑아 모으는 가챠 게임. 희귀한 특징이 많은 소수일수록 등급이 높아요.">
+<meta name="description" content="수의 체를 통과한 소수를 뽑아 모으는 게임. 소수마다 가진 특징이 희소성을 정하고, 희소성이 등급을 정합니다.">
 <meta name="theme-color" content="#e9f4ff">
 <meta name="color-scheme" content="light">
 <meta property="og:title" content="소수 가챠">
-<meta property="og:description" content="희귀한 소수를 뽑아 도감을 채워 보세요.">
+<meta property="og:description" content="수의 체를 통과한 소수를 뽑아 모으세요.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pipp9.github.io/prime_gacha/">
 <meta property="og:image" content="https://pipp9.github.io/prime_gacha/assets/og.jpg">
@@ -24,14 +24,14 @@
 <link rel="stylesheet" href="css/base.css?v=dc5e4ee0">
 <link rel="preload" href="data/primes.json?v=2d2b9444" as="fetch" crossorigin>
 <script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=60e1d797","./js/battle/arena.js":"./js/battle/arena.js?v=09c4cc30","./js/battle/cover.js":"./js/battle/cover.js?v=ccdc7826","./js/battle/forecast.js":"./js/battle/forecast.js?v=6639c104","./js/battle/hands.js":"./js/battle/hands.js?v=d34f6a5e","./js/battle/howto.js":"./js/battle/howto.js?v=3276a5e8","./js/battle/index.js":"./js/battle/index.js?v=5951dee8","./js/battle/lobby.js":"./js/battle/lobby.js?v=c22fcdc7","./js/battle/mark.js":"./js/battle/mark.js?v=d19fa03c","./js/battle/online.js":"./js/battle/online.js?v=215495c0","./js/battle/orders.js":"./js/battle/orders.js?v=98ae5fe2","./js/battle/rules/ai.js":"./js/battle/rules/ai.js?v=e4cad7a2","./js/battle/rules/big.js":"./js/battle/rules/big.js?v=989a6ac8","./js/battle/rules/field.js":"./js/battle/rules/field.js?v=62dabe7d","./js/battle/rules/match.js":"./js/battle/rules/match.js?v=d965c70c","./js/battle/rules/num.js":"./js/battle/rules/num.js?v=ed3a9e4f","./js/battle/rules/sight.js":"./js/battle/rules/sight.js?v=8df3be0f","./js/battle/rules/skills.js":"./js/battle/rules/skills.js?v=ab2746bd","./js/battle/rules/unit.js":"./js/battle/rules/unit.js?v=e1f809a1","./js/battle/rules/view.js":"./js/battle/rules/view.js?v=dc7f99b1","./js/battle/session.js":"./js/battle/session.js?v=bc34154a","./js/battle/ui/mobile.js":"./js/battle/ui/mobile.js?v=5fc569d9","./js/battle/ui/parts.js":"./js/battle/ui/parts.js?v=69af4d73","./js/battle/ui/pc.js":"./js/battle/ui/pc.js?v=95df0d14","./js/battle/view/board.js":"./js/battle/view/board.js?v=71acf5b4","./js/battle/view/camera.js":"./js/battle/view/camera.js?v=a5f7adc5","./js/battle/view/flat.js":"./js/battle/view/flat.js?v=0800e6c4","./js/battle/view/gfx.js":"./js/battle/view/gfx.js?v=3ae18a62","./js/battle/view/intro.js":"./js/battle/view/intro.js?v=098f1e85","./js/battle/view/play.js":"./js/battle/view/play.js?v=ea212e0d","./js/battle/view/shaders.js":"./js/battle/view/shaders.js?v=d8c46d95","./js/battle/words.js":"./js/battle/words.js?v=0b580a7a","./js/config.js":"./js/config.js?v=620cf6ee","./js/core/achievements.js":"./js/core/achievements.js?v=e6450ebf","./js/core/gacha.js":"./js/core/gacha.js?v=3e1d583b","./js/core/grades.js":"./js/core/grades.js?v=737ab7db","./js/core/growth.js":"./js/core/growth.js?v=76ec3d87","./js/core/pool.js":"./js/core/pool.js?v=66d43ea2","./js/core/store.js":"./js/core/store.js?v=d283e9df","./js/stage/flat.js":"./js/stage/flat.js?v=ad2bff54","./js/stage/geometry.js":"./js/stage/geometry.js?v=7c1b70a9","./js/stage/gl.js":"./js/stage/gl.js?v=9bfd7af1","./js/stage/math.js":"./js/stage/math.js?v=12eba706","./js/stage/shaders.js":"./js/stage/shaders.js?v=faaba739","./js/stage/stage.js":"./js/stage/stage.js?v=14f8dddc","./js/storage/cloud.js":"./js/storage/cloud.js?v=7275476a","./js/storage/local.js":"./js/storage/local.js?v=0a7645c9","./js/ui/common/anim.js":"./js/ui/common/anim.js?v=9e1619ed","./js/ui/common/card.js":"./js/ui/common/card.js?v=e6f51955","./js/ui/common/director.js":"./js/ui/common/director.js?v=8752d5c4","./js/ui/common/dom.js":"./js/ui/common/dom.js?v=4e26b226","./js/ui/common/filters.js":"./js/ui/common/filters.js?v=d81c3ff5","./js/ui/common/josa.js":"./js/ui/common/josa.js?v=f467b448","./js/ui/common/layers.js":"./js/ui/common/layers.js?v=6def805b","./js/ui/common/meter.js":"./js/ui/common/meter.js?v=92599ee9","./js/ui/common/news.js":"./js/ui/common/news.js?v=b0378303","./js/ui/common/parts.js":"./js/ui/common/parts.js?v=612e7fac","./js/ui/common/price.js":"./js/ui/common/price.js?v=a4ec55b9","./js/ui/common/shutter.js":"./js/ui/common/shutter.js?v=a046395b","./js/ui/common/sound.js":"./js/ui/common/sound.js?v=6e62a39a","./js/ui/common/views.js":"./js/ui/common/views.js?v=c442d831","./js/ui/mobile/layout.js":"./js/ui/mobile/layout.js?v=ded54a6a","./js/ui/mobile/turn.js":"./js/ui/mobile/turn.js?v=ff0c900f","./js/ui/pc/layout.js":"./js/ui/pc/layout.js?v=69b09bda"}}</script>
-<script type="application/json" id="files">{"css/mobile.css":"css/mobile.css?v=4703721d","css/mobile-wide.css":"css/mobile-wide.css?v=f1c30cda","css/pc.css":"css/pc.css?v=50a3184b","css/battle.css":"css/battle.css?v=7474a923","css/battle-mobile.css":"css/battle-mobile.css?v=132add33","css/battle-pc.css":"css/battle-pc.css?v=6ad380af","data/primes.json":"data/primes.json?v=2d2b9444"}</script>
+<script type="application/json" id="files">{"css/mobile.css":"css/mobile.css?v=4703721d","css/mobile-wide.css":"css/mobile-wide.css?v=f1c30cda","css/pc.css":"css/pc.css?v=50a3184b","css/battle.css":"css/battle.css?v=7474a923","css/battle-mobile.css":"css/battle-mobile.css?v=9c7c0fcb","css/battle-pc.css":"css/battle-pc.css?v=6ad380af","data/primes.json":"data/primes.json?v=2d2b9444"}</script>
 <!-- 버전 끝 -->
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="app"></div>
-<div id="boot"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 37 78 92H22L4 37Z"/></svg><p>소수를 불러오고 있어요</p></div></div>
-<noscript>이 게임을 하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+<div id="boot"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 37 78 92H22L4 37Z"/></svg><p>소수를 거르고 있어요</p></div></div>
+<noscript>이 게임은 자바스크립트가 필요해요.</noscript>
 <script type="module" src="js/app.js?v=60e1d797"></script>
 </body>
 </html>
