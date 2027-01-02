@@ -60,7 +60,7 @@ const scene = {
   // 지금 위력으로는 모자라지만 가는 길에 올라서 얻는 칸(없으면 한 걸음 모자란 칸)까지 길을 정한 모습
   gain: async () => {
     const b = await turn(+q.get('turn') || 5), V = b.view, hit = [];
-    for (const u of V.team) for (const [i, r] of b.orders.reach(u)) if (V.worth(i) > V.power(u)) hit.push([r.take ? 0 : V.worth(i), u, i]);
+    for (const u of V.team) for (const [i, r] of b.orders.reach(u)) if (V.worth(i) > V.power(u) && !V.mine(i)) hit.push([r.take ? 0 : V.worth(i), u, i]);
     const [, u, i] = hit.sort((a, c) => a[0] - c[0])[0];
     b.select(u.id, true);
     await nap(700);

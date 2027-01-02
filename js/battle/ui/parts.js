@@ -112,7 +112,7 @@ export function cellInfo(b, i) {
   return h('div.b-cell',
     h('b.n', ko(n)),
     h('div.c-a', h('p', landmark(n) ? h('em', landmark(n)) : null, h('span', factor(n).length === 1 && factor(n)[0][1] === 1 ? '소수' : split(n)), F.h[i] ? h('span', `높이 ${F.h[i] > 0 ? '+' : ''}${F.h[i]}`) : null),
-      h('p', h('span', own), !gone && h('span', '필요 위력 ', h('strong', need), wall ? ` (저항 ${wall} 포함)` : ''), say ? h(`span.${say.ok ? 'yes' : 'no'}`, say.text) : null),
+      h('p', h('span', own), !gone && h('span', side === V.side ? '상대 필요 위력 ' : '필요 위력 ', h('strong', need), wall ? ` (저항 ${wall} 포함)` : ''), say ? h(`span.${say.ok ? 'yes' : 'no'}`, say.text) : null),
       u && !gone ? h('p.tie', ties.length ? [h('span', ties.map((t) => RELATIONS[t.id]).join(', ')), gain > 0 ? h('span.yes', `${side < 0 ? '획득' : '탈취'}하면 위력 +${gain}`) : null] : h('span', '연관성 없음')) : null,
       foe ? h('p.foe', h('span', `${short(foe.n, 9)} · 체력 ${foe.hp}/${foe.full} · 보호막 ${ko(b.cover(foe))} 이상 · 위력 ${V.power(foe)} · 공격력 ${foe.atk + ((V.power(foe) - foe.power) >> 1)}`)) : null));
 }
