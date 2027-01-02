@@ -577,7 +577,7 @@ it('예약 작업이나 봇을 깨우는 일이 막혀 있으면 현황에 까�
   await db.exec(`create schema cron; create table cron.job (jobid bigint, jobname text, active boolean); create table cron.job_run_details (jobid bigint, runid bigint, status text, return_message text, start_time timestamptz, end_time timestamptz);
     create table net._http_response (id bigint, status_code integer, content_type text, headers jsonb, content text, timed_out boolean, error_msg text, created timestamptz default now());
     insert into cron.job values (1, 'prime-gacha-bot', true); insert into cron.job_run_details values (1, 1, 'failed', 'old', now(), now()), (1, 2, 'succeeded', '1 row', now(), now()), (1, 3, 'running', null, now(), null);
-    insert into net._http_response values (1, 200), (2, null, null, null, null, true, 'Timeout of 10000 ms reached');`);
+    insert into net._http_response values (1, 200, null, null, null, false, null), (2, null, null, null, null, true, 'Timeout of 10000 ms reached');`);
   const real = (await press('501', ops('현황'))).text;
   assert.match(real, /켜짐/); assert.doesNotMatch(real, /예약 작업 오류/); assert.match(real, /깨우지 못했어요 \(시간 초과\)/);
   await db.exec('drop schema cron cascade; drop table net._http_response');
