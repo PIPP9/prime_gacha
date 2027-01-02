@@ -73,8 +73,8 @@ class App {
     this.last = 0;
     requestAnimationFrame((t) => this.#frame(t));
     const boot = document.getElementById('boot');
-    boot?.classList.add('out');
-    setTimeout(() => boot?.remove(), 900);
+    const lift = () => { boot?.classList.add('out'); setTimeout(() => boot?.remove(), 900); };
+    if (json.get('pg.session', null)) setTimeout(lift, 1800); else lift();       // 계정이나 게스트라면 서버의 데이터가 오기 전에 이 기기의 체험 데이터가 비치지 않게 잠시 가려 둡니다.
     play(this.root, [{ opacity: 0 }, { opacity: 1 }], 700);
     if (new URLSearchParams(location.search).has('meter')) import('./ui/common/meter.js').then((m) => m.meter(this));
     // 다른 탭에서 게스트가 생기거나 로그인이 바뀌면 이 탭도 따라갑니다.
@@ -84,6 +84,7 @@ class App {
     if (cloud.back && cloud.state === 'in' && !place.picked) place.stay(false);       // 방금 로그인했으면 계정의 데이터로 합니다.
     if (cloud.back && !cloud.taken) this.toast(cloud.error || (cloud.joined ? '게스트 데이터를 Discord 계정에 연동했어요' : `${cloud.user?.name}님, 환영해요`));
     await place.enter();
+    lift();
     if (cloud.taken) this.#taken();
     this.news.check();
   }
