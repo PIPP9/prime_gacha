@@ -21,7 +21,7 @@ test('자판 때문에 창이 낮아진 것은 눕힌 것으로 보지 않는다
 });
 
 test('눕힌 배치의 모든 규칙은 눕혔을 때만 적용된다', () => {
-  const css = read('css/mobile-wide.css').replace(/\/\*[^]*?\*\//g, '').replace(/@container[^{]*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g, '$1');
+  const css = read('css/mobile-wide.css').replace(/\/\*[^]*?\*\//g, '').replace(/@(?:container|media)[^{]*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g, '$1');
   for (const [, sel] of css.matchAll(/(?:^|\})\s*([^{}]+)\{/g)) for (const one of sel.split(/,(?![^(]*\))/)) assert.match(one.trim(), /^\[data-turn=wide\]/, one);
 });
 
