@@ -55,24 +55,43 @@ export class Growth {
       .sort((x, y) => this.pool.score[y.i] - this.pool.score[x.i] || this.pool.score[x.c] - this.pool.score[y.c]).slice(0, limit);
   }
 
-  /** 목표 소수를 만들 수 있는 재료 셋을, 아까운 것이 적은 순서로 찾습니다. */
-  recipes(goal, limit = 12) {
+  /** 목표 소수를 만들 수 있는 재료 셋을, 아까운 것이 적은 순서로 찾습니다. 한 번에 끝까지 셉니다. */
+  recipes(goal, limit = 12) { const S = this.#search(goal, limit); let r; do r = S.next(); while (!r.done); return r.value; }
+  /** 같은 일을 화면이 멈추지 않도록 몇 밀리초씩 나누어 합니다. alive가 거짓이 되면 그만두고 null을 돌려줍니다. */
+  async seek(goal, limit, alive = () => true) {
+    const S = this.#search(goal, limit);
+    for (let t = performance.now(); ;) {
+      const r = S.next();
+      if (r.done) return r.value;
+      if (performance.now() - t < 7) continue;
+      await new Promise((ok) => setTimeout(ok));
+      if (!alive()) return null;
+      t = performance.now();
+    }
+  }
+  /** 희소성 값이 낮은 재료부터 봅니다. a ≤ b ≤ c이므로 남은 셋의 합은 a + 2b보다 작을 수 없고, 이미 찾은 것보다 나을 수 없으면 거기서 멈춥니다. */
+  *#search(goal, limit) {
     const { pool } = this;
     if (pool.nums[goal].length > 15) return [];
-    const want = +pool.nums[goal];
-    const have = this.units.filter((i) => this.spare(i) > 0 && pool.nums[i].length <= 15 && +pool.nums[i] < want).sort((x, y) => pool.score[x] - pool.score[y]);
-    const at = new Map(have.map((i) => [+pool.nums[i], i]));
+    const want = +pool.nums[goal], least = pool.score[goal] * 2;
+    const have = this.units.filter((i) => pool.nums[i].length <= 15 && +pool.nums[i] < want && this.spare(i) > 0).sort((x, y) => pool.score[x] - pool.score[y] || x - y);
+    const num = have.map((i) => +pool.nums[i]), sc = have.map((i) => pool.score[i]), at = new Map(num.map((v, k) => [v, k]));
+    const lack = have.map((i) => (this.free(i) > 1 ? 0 : 20)), spare = have.map((i) => this.spare(i));
     const out = [];
-    const waste = (l) => l.reduce((t, i) => t + pool.score[i], 0) + l.reduce((t, i) => t + (this.free(i) > 1 ? 0 : 20), 0);
-    for (let x = 0; x < have.length; x++) for (let y = x; y < have.length; y++) {
-      const a = have[x], b = have[y];
-      const c = at.get(want - +pool.nums[a] - +pool.nums[b]);
-      if (c === undefined || pool.score[c] < pool.score[b] || (pool.score[c] === pool.score[b] && c < b)) continue;
-      const l = [a, b, c];
-      if (l.some((i) => this.spare(i) < l.filter((j) => j === i).length) || fusion(pool, l).why) continue;
-      out.push({ list: l, waste: waste(l) });
-      if (out.length > 4000) { out.sort((p, q) => p.waste - q.waste); out.length = 200; }
+    let worst = Infinity, n = 0;
+    for (let x = 0; x < have.length && sc[x] * 3 < worst; x++) for (let y = x; y < have.length && sc[x] + sc[y] * 2 < worst; y++) {
+      if (!(++n & 4095)) yield;
+      const z = at.get(want - num[x] - num[y]);
+      if (z === undefined || z < y || sc[x] + sc[y] + sc[z] < least) continue;
+      if ((x === y && spare[x] < 2) || (y === z && spare[y] < (x === y ? 3 : 2))) continue;
+      const waste = sc[x] + sc[y] + sc[z] + lack[x] + lack[y] + lack[z];
+      if (waste >= worst) continue;
+      let k = out.length;
+      while (k && out[k - 1].waste > waste) k--;
+      out.splice(k, 0, { list: [have[x], have[y], have[z]], waste });
+      if (out.length > limit) out.pop();
+      if (out.length === limit) worst = out[limit - 1].waste;
     }
-    return out.sort((p, q) => p.waste - q.waste).slice(0, limit);
+    return out;
   }
 }

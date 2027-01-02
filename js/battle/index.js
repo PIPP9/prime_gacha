@@ -59,7 +59,7 @@ class Battle {
       const [match] = await Promise.all([make(() => gone || this.closed, (t) => look.say(t)), swept]);
       if (!match || this.closed) { this.quit(); return; }
       this.match = match;
-    } catch (e) { await swept; app.toast(e.message || '대전을 시작하지 못했어요'); this.quit(); return; }
+    } catch (e) { await swept; app.toast((e.message || '대전을 시작하지 못했어요').replace(/\.$/, '')); this.quit(); return; }
     app.field = this;                 // 이제부터 사이트의 무대 대신 필드를 그립니다.
     app.stage.free?.();
     this.view = this.match.view?.() || new View(app.pool, this.match.intro);
@@ -317,7 +317,7 @@ class Battle {
   /** 상대를 기다립니다. 끊기면 알리고 다시 해 봅니다. */
   async #ask(f) {
     for (let n = 0; !this.closed; n++) {
-      try { const d = await f(); return this.closed ? null : d; } catch (e) { if (e.fatal) { this.app.toast(e.message); this.quit(); return null; } this.tell(e.message || '연결이 불안정해요. 다시 시도하고 있어요.'); await new Promise((r) => setTimeout(r, Math.min(8000, 1200 * (n + 1)))); }
+      try { const d = await f(); return this.closed ? null : d; } catch (e) { if (e.fatal) { this.app.toast(e.message.replace(/\.$/, '')); this.quit(); return null; } this.tell(e.message || '연결이 불안정해요. 다시 시도하고 있어요.'); await new Promise((r) => setTimeout(r, Math.min(8000, 1200 * (n + 1)))); }
     }
     return null;
   }

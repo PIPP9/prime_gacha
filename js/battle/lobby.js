@@ -68,7 +68,7 @@ export class Lobby {
     if (this.busy) return undefined;
     this.busy = true;
     if (at) at.disabled = true;
-    try { return await job(); } catch (e) { this.app.toast(e.message); this.app.sound.deny(); return undefined; } finally { this.busy = false; if (at) at.disabled = false; }
+    try { return await job(); } catch (e) { this.app.toast(e.message.replace(/\.$/, '')); this.app.sound.deny(); return undefined; } finally { this.busy = false; if (at) at.disabled = false; }
   }
   async toggle(i, at) {
     const l = [...this.growth.deck(this.no)];
@@ -107,7 +107,7 @@ export class Lobby {
       if (want.some((i) => !have.includes(i))) await this.growth.save(no, [...want, ...have.filter((i) => !want.includes(i))]);
       const { openBattle } = await import('./index.js');
       await openBattle(app, { k, make: (gone, say) => OnlineMatch.find(app, { k, deck: no, rules: this.judge.rules }, gone, say), again: () => this.online() });
-    } catch (e) { console.error(e); app.toast(e.message || '대전을 시작하지 못했어요'); } finally { this.opening = false; }
+    } catch (e) { console.error(e); app.toast((e.message || '대전을 시작하지 못했어요').replace(/\.$/, '')); } finally { this.opening = false; }
   }
 
   /** 가장 최근에 뽑은 소수들. 한 번에 뽑은 것끼리, 귀한 쪽부터 */
@@ -239,8 +239,8 @@ export function unitView(L, i, { width = 300, onfuse } = {}) {
   return el;
 }
 
-/** 합성: 소수 셋을 더해 새 소수를 만듭니다. */
-export function fuseView(L, first = -1, done = () => {}) {
+/** 합성: 소수 셋을 더해 새 소수를 만듭니다. aim을 주면 그 소수를 만드는 재료부터 찾아 줍니다. */
+export function fuseView(L, first = -1, done = () => {}, aim = -1) {
   const { app, pool } = L, G = L.growth;
   const el = h('div.bt-fuse');
   let at = first >= 0 && G.spare(first) > 0 ? [first] : [];
@@ -248,23 +248,26 @@ export function fuseView(L, first = -1, done = () => {}) {
   const add = (i) => { if (at.length < 3 && G.spare(i) > used(i)) { at.push(i); app.sound.sieve(at.length); el.update(); } else app.sound.deny(); };
   // 재료 찾기: 등급과 숫자로 거르고, 한 번에 PAGE개씩 보여 줍니다.
   const PAGE = 120;
-  let q = '', grade = -1, lim = PAGE, rows = [];
+  let q = aim >= 0 ? pool.nums[aim] : '', grade = -1, lim = PAGE, rows = [];
   const picks = h('div.bt-picks'), more = h('button.btn.sm', { type: 'button', onclick: () => { lim += PAGE; app.sound.tap(); draw(); } }), none = h('p.set-note'), goal = h('div.bt-goal');
   const find = h('div.bar-row.bt-tools.bt-find',
     h('select', { 'aria-label': '등급', onchange: (e) => { grade = +e.target.value; lim = PAGE; draw(); } }, h('option', { value: -1 }, '모든 등급'), GRADES.map((G, g) => h('option', { value: g }, G.name))),
-    h('label.search', icon('search'), h('input', { type: 'text', inputmode: 'numeric', placeholder: '재료나 만들 소수', 'aria-label': '재료나 만들 소수를 숫자로 찾기', autocomplete: 'off', oninput: (e) => { q = e.target.value.replace(/\D/g, ''); lim = PAGE; draw(); } })));
+    h('label.search', icon('search'), h('input', { type: 'text', inputmode: 'numeric', value: q, placeholder: '재료나 만들 소수', 'aria-label': '재료나 만들 소수를 숫자로 찾기', autocomplete: 'off', oninput: (e) => { q = e.target.value.replace(/\D/g, ''); lim = PAGE; draw(); } })));
   // 도감에 있는 소수를 그대로 적으면, 그 소수를 만드는 재료 셋을 아까운 것이 적은 순서로 보여 줍니다.
-  let soon;
-  const plan = () => {
-    const aim = pool.index.get(q), ways = G.recipes(aim, 5);
-    goal.replaceChildren(h('h3', `${josa(short(pool.nums[aim], 13), '을')} 만드는 재료`), ways.length
+  let soon, turn = 0;
+  const plan = async () => {
+    const aim = pool.index.get(q), me = ++turn, title = h('h3', `${josa(short(pool.nums[aim], 13), '을')} 만드는 재료`);
+    goal.replaceChildren(title, h('p.set-note', '재료를 찾고 있어요.'));
+    const ways = await G.seek(aim, 5, () => me === turn && goal.isConnected);
+    if (!ways || me !== turn) return;
+    goal.replaceChildren(title, ways.length
       ? h('div.bt-picks', ways.map(({ list: w }) => h(`button.bt-pick.way.g${pool.grade[aim]}`, { type: 'button', onclick: () => { at = [...w]; app.sound.sieve(3); el.update(); } }, h('b', w.map((i) => short(pool.nums[i], 7)).join(' + ')), h('span', icon('right'), emblem(pool.grade[aim]), !app.store.has(aim) && h('em', '미보유')))))
       : h('p.set-note', '지금 가진 재료로는 만들 수 없어요.'));
   };
   const draw = () => {
     // 재료의 수나 완성되는 수에 그 숫자가 들어 있으면 나옵니다.
     const l = rows.filter((x) => (grade < 0 || pool.grade[x.c] === grade || (x.i !== undefined && pool.grade[x.i] === grade)) && (!q || pool.nums[x.c].includes(q) || (x.i !== undefined && pool.nums[x.i].includes(q))));
-    clearTimeout(soon); goal.replaceChildren();
+    clearTimeout(soon); turn++; goal.replaceChildren();
     if (!at.length && pool.index.has(q)) soon = setTimeout(plan, 260);
     picks.replaceChildren(...l.slice(0, lim).map((x) => x.el ??= x.make()));
     more.hidden = l.length <= lim; more.textContent = `${ko(Math.max(0, l.length - lim))}개 더 보기`;
@@ -286,7 +289,7 @@ export function fuseView(L, first = -1, done = () => {}) {
       lack(h('button.btn.main', { type: 'button', onclick: (e) => { if (e.currentTarget.classList.contains('short')) { app.sound.deny(); app.toast(text.replace(/\.$/, '')); } else go(e.currentTarget); } }, '합성'),
         at.length < 3 ? `재료 ${3 - at.length}개 부족` : r.why === 'worth' ? `희소성 값 ${ko(pool.score[r.i] - r.worth)} 부족` : r.why ? '합성할 수 없는 합' : '', at.length < 3 ? at.length / 3 : r.why === 'worth' ? r.worth / pool.score[r.i] : 0),
       h('p.set-note', '재료로 쓴 소수는 사라져서 덱에 편성할 수 없지만, 도감에는 그대로 남아요.'),
-      ...(head ? [h('div.sec-head', h('h3', head), rows.length ? h('small', `${ko(rows.length)}개`) : ''), rows.length > 8 ? find : '', goal, none, picks, more] : []));
+      ...(head ? [h('div.sec-head', h('h3', head), rows.length ? h('small', `${ko(rows.length)}개`) : ''), rows.length > 8 || aim >= 0 ? find : '', goal, none, picks, more] : []));
   };
   const go = async (b) => {
     const r = await L.ask(() => G.fuse(at), b);
