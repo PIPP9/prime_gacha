@@ -192,7 +192,8 @@ class Battle {
     this.sel = this.focus = -1;            // 처음에는 아무도 고르지 않고 넓게 봅니다.
     this.draw();
     this.#clock(this.match.sec, () => this.done());
-    if (V.team.length && !V.team.some((u) => this.arena.sees(u.at))) this.arena.look(V.team[0].at, { ms: 900 });
+    // 첫 턴에는, 그리고 내 소수가 하나도 안 보이면 가장 많이 모인 곳을 봅니다.
+    if (V.team.length && (V.turn <= 1 || !V.team.some((u) => this.arena.sees(u.at)))) this.arena.gather(V.team.map((u) => u.at));
   }
 
   // ── 고른 소수에게 잠시 다가가기 ──

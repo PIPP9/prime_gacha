@@ -6,6 +6,7 @@ import { play } from '../ui/common/anim.js';
 import { GRADES } from '../core/grades.js';
 import { Growth, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX, growth, fusion } from '../core/growth.js';
 import { json } from '../storage/local.js';
+import { wide } from '../ui/mobile/turn.js';
 import { unit, bond, RELATIONS, ROLES } from './rules/unit.js';
 import { SIZES } from './rules/field.js';
 import { SKILLS } from './rules/skills.js';
@@ -129,11 +130,11 @@ const record = (b) => (b.win + b.lose + b.draw ? `${ko(b.win)}승 ${ko(b.lose)}�
 const seg = (items, now, pick) => h('div.seg', items.map(([t, v]) => h(`button${v === now ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(v === now), onclick: () => pick(v) }, t)));
 
 /** 필드 크기와 상대 고르기, 시작 단추 */
-function starter(L, paint) {
-  const S = SIZES[L.k];
+const say = (L, brief) => { const S = SIZES[L.k]; return h('div.bt-say', h('p.set-note', brief ? `소수 ${S.deck}개, ${S.turns}턴까지` : `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전하는 법', howto()); } }, '하는 법')); };
+function starter(L, paint, note = say(L)) {
   return h('div.bt-start.panel',
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
-    h('div.bt-say', h('p.set-note', `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전하는 법', howto()); } }, '하는 법')),
+    note,
     h('div.bt-go', h('div.bt-foe', h('small', '상대의 실력'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h(`button.btn${L.judge ? '' : '.main'}`, { type: 'button', onclick: () => L.practice() }, '연습 대전')),
     L.judge && h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', h('small', L.k >= ONLINE ? '이 크기는 연습만 할 수 있어요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))));
 }
@@ -184,7 +185,7 @@ export function unitView(L, i, { width = 300, onfuse } = {}) {
         st < STACK_MAX && lack(h('button.btn.sm', { type: 'button', onclick: (e) => run(e, () => G.pile(i), '한 겹 더 단단해졌어요', '같은 소수를 하나 더 뽑으면 겹칠 수 있어요') }, '겹치기'), G.free(i) < 2 ? '같은 소수 1개 부족' : '')));
     el.replaceChildren(h(`div.dossier.g${g}`,
       h('header', emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '역할'), h('b', ROLES[u.role]))),
-      h('div.dos-num', number(pool.nums[i], width, 62)),
+      h('div.dos-num', number(pool.nums[i], width, () => (wide() ? 52 : 62))),
       statRow(F0, { ...u, full: u.hp, sum: 0 }),
       h('div.bt-acts', L.on && h(`button.btn.sm${inn ? '' : '.main'}`, { type: 'button', onclick: async (e) => { await L.toggle(i, e.currentTarget); el.update(); } }, inn ? `덱 ${L.no + 1}에서 빼기` : `덱 ${L.no + 1}에 넣기`),
         inn && h('button.btn.sm', { type: 'button', onclick: async () => { await L.move(i, -1); el.update(); } }, '앞으로'), L.on && onfuse && h('button.btn.sm', { type: 'button', onclick: () => onfuse(i) }, '합성하기')),
@@ -237,33 +238,47 @@ export function fuseView(L, first = -1, done = () => {}) {
     app.sound.reveal(r.g);
     const g = pool.grade[r.i];
     at = [];
-    el.replaceChildren(h(`div.bt-made.g${g}`, emblem(g, 'big'), h('small', r.isNew ? '새로 만난 소수' : `${r.copies}개째`), number(pool.nums[r.i], 300, 76), h('p', GRADES[g].name), h('div.o-b', h('button.btn.main', { type: 'button', onclick: () => el.update() }, '더 합성하기'), h('button.btn', { type: 'button', onclick: () => done(r.i) }, '소수 보기'))));
+    el.replaceChildren(h(`div.bt-made.g${g}`, emblem(g, 'big'), h('small', r.isNew ? '새로 만난 소수' : `${r.copies}개째`), number(pool.nums[r.i], 300, () => (wide() ? 60 : 76)), h('p', GRADES[g].name), h('div.o-b', h('button.btn.main', { type: 'button', onclick: () => el.update() }, '더 합성하기'), h('button.btn', { type: 'button', onclick: () => done(r.i) }, '소수 보기'))));
     play(el.firstElementChild, [{ opacity: 0, transform: 'scale(.7) rotate(-4deg)' }, { opacity: 1, transform: 'none' }], 720);
   };
   el.update();
   return el;
 }
 
-/** 모바일: 위에서부터 시작 판, 덱, 내 소수. 소수를 누르면 시트가 올라옵니다. */
+/** 모바일: 세우면 위에서부터 시작 판, 덱, 내 소수. 눕히면 시작 판이 왼쪽에 서 있고 오른쪽만 움직입니다. 소수를 누르면 시트가 나옵니다. */
 export function mobileLobby(app, { sheet, close }) {
   const L = new Lobby(app);
   L.show = sheet;
   const top = h('div.bt-top');
   const scroll = h('div.scroll', top);
-  const el = h('section.screen.s-battle', scroll);
-  const open = (i) => { app.sound.tap(); sheet(null, unitView(L, i, { width: innerWidth - 44, onfuse: (x) => fuse(x) })); };
+  const bar = h('div.bt-bar'), go = h('div.bt-left');
+  const el = h('section.screen.s-battle', bar, go, scroll);
+  const open = (i) => { app.sound.tap(); sheet(null, unitView(L, i, { width: () => app.layout.width(), onfuse: (x) => fuse(x) })); };
   const fuse = (i) => sheet('합성', fuseView(L, i, (x) => { close(); open(x); }));
   let list;
-  const refresh = () => { list ??= new Grid({ scroller: scroll, rowH: 96, gap: 7, cols: (w) => Math.max(3, Math.floor((w - 28) / 88)), render: (i) => card(L, i, open) }); const y = scroll.scrollTop; list.set(L.list()); scroll.scrollTop = y; list.paint(); };
+  const refresh = () => { list ??= new Grid({ scroller: scroll, rowH: 96, gap: 7, cols: (w) => Math.max(3, Math.floor((w - 28) / (wide() ? 80 : 88))), render: (i) => card(L, i, open) }); const y = scroll.scrollTop; list.set(L.list()); scroll.scrollTop = y; list.paint(); };
   const paint = () => {
     L.probe(paint);
-    top.replaceChildren(...[notice(L), starter(L, paint),
+    const flat = wide(), start = starter(L, paint, flat ? null : say(L));
+    bar.replaceChildren(...(flat ? [h('h2', '대전'), say(L, true)] : []));
+    go.replaceChildren(...(flat ? [start] : []));
+    top.replaceChildren(...[notice(L), !flat && start,
       h('div.sec-head', L.on ? tabs(L, paint) : h('h3', '견본 덱'), L.on ? h('button.pill', { type: 'button', onclick: async (e) => { await L.auto(e.currentTarget); } }, '자동 편성') : null),
       slots(L, open),
       h('div.sec-head', h('h3', L.on ? '내 소수' : '견본 소수'), L.on && h('button.pill', { type: 'button', onclick: () => fuse(-1) }, '합성')),
       tools(L, refresh)].filter(Boolean));
     refresh();
   };
+  // 도중에 돌리면 시작 판의 자리만 옮기고, 보던 소수는 그대로 보입니다.
+  new MutationObserver(() => {
+    if (!top.childElementCount) return;
+    const past = scroll.scrollTop - top.offsetHeight, now = el.classList.contains('flat');
+    if (now === wide()) return;
+    el.classList.toggle('flat', wide());
+    paint();
+    if (past > 0) { scroll.scrollTop = top.offsetHeight + past; list.paint(); }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-turn'] });
+  el.classList.toggle('flat', wide());
   return { el, update: (why) => { if (['enter', 'replace', 'grow', 'draw'].includes(why)) paint(); } };
 }
 

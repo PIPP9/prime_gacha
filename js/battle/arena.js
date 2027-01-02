@@ -7,6 +7,7 @@ import { to, ease, clock } from '../ui/common/anim.js';
 import { Gfx } from './view/gfx.js';
 import { FlatGfx } from './view/flat.js';
 import { Board } from './view/board.js';
+import { Camera } from './view/camera.js';
 import { Hands } from './hands.js';
 
 const LONG = 420;
@@ -151,6 +152,24 @@ export class Arena {
     return to(cam, aim, clock.reduced ? 1 : ms, ease.inOut);
   }
   /** 그 칸이 점수판과 아래쪽 판에 가리지 않고 보이는지 */
+  /** 여러 칸 가운데 되도록 많은 칸이 한 화면에 들어오는 곳을 봅니다. */
+  gather(cells, ms = 900) {
+    const { cam, board } = this, [w, hh] = this.size;
+    const px = Camera.lens(w, hh) / cam.dist, [l, t, r, b] = board.box || [0.12, 0.16, 0.88, 0.78];
+    const hx = (w * (r - l)) / px / 2 - 0.6, hz = (hh * (b - t)) / px / 2 / Math.sin(cam.pitch) - 0.6;
+    const turn = Math.abs(Math.sin(cam.yaw)) > 0.7, X = turn ? hz : hx, Z = turn ? hx : hz;
+    const at = cells.map((i) => cam.spot(i));
+    let best = null;
+    for (const p of at) for (const q of at) {
+      const x = (p[0] + q[0]) / 2, z = (p[2] + q[2]) / 2;
+      const in_ = at.filter((s) => Math.abs(s[0] - x) <= X && Math.abs(s[2] - z) <= Z);
+      if (in_.length > (best?.length ?? 0)) best = in_;
+    }
+    if (!best) return null;
+    const mid = (k) => { const v = best.map((s) => s[k]); return (Math.min(...v) + Math.max(...v)) / 2; };
+    const n = this.view.F.n, edge = (half) => Math.max(0, n / 2 - Math.max(0.8, half === hz ? half * 0.5 : half - 0.6));   // 아래쪽 단추에 가리지 않게 앞뒤는 더 넉넉히
+    return to(cam, { x: clamp(mid(0), -edge(X), edge(X)), z: clamp(mid(2), -edge(Z), edge(Z)) }, clock.reduced ? 1 : ms, ease.inOut);
+  }
   sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, [l, t, r, b] = this.board.box || [0.12, 0.16, 0.88, 0.78]; return !!p && p[0] > w * l && p[0] < w * r && p[1] > hh * t && p[1] < hh * b; }
   /** 화면의 모양이 바뀌었을 때(가로세로 돌리기), 보던 곳은 그대로 두고 새 판에 가리지 않는 자리로 옮깁니다. */
   refit(f) {
