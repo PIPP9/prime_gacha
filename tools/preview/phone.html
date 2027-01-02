@@ -1,28 +1,42 @@
-<!doctype html><meta charset="utf-8"><title>휴대폰 크기 미리 보기</title>
-<style>body{margin:0;background:#8fa9c6;padding:8px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}figure{margin:0;position:relative}iframe{border:0;display:block;background:#fff}i{position:absolute;background:rgba(0,0,0,.28);pointer-events:none;z-index:2}</style>
-<body>
-<!-- 모바일 레이아웃을 여러 휴대폰 크기로 봅니다. 만드는 사람을 위한 페이지입니다.
-     ?s=800x360,568x320  볼 크기들(기본 412x883)   &l=44&r=0&b=21&t=0  카메라 구멍과 몸짓 막대의 폭
-     &at=turn  보고 싶은 장면까지 스스로 갑니다(phone.js의 이름)   &k=3  필드 크기   &mine  견본 계정
-     &turn=6  몇 초 뒤 가로세로를 바꿉니다   #codex  처음 열 화면 -->
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><title>휴대폰 크기 미리 보기</title>
+<style>
+body{margin:0;background:#7d97b5;font:600 13px system-ui;color:#fff;padding:6px}
+main{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+figure{margin:0}figcaption{display:flex;gap:4px;align-items:center;height:26px}
+button{font:inherit;padding:2px 8px;border:0}
+.box{position:relative;overflow:hidden}iframe{border:0;display:block;background:#fff}
+.box b{position:absolute;background:#111;border-radius:12px;pointer-events:none;z-index:2;display:none}
+</style>
+<!-- 모바일 레이아웃을 실제 휴대폰 크기의 창 여러 개로 봅니다. 예: phone.html?f=844x390:draw,568x320:codex
+     크기마다 화면을 하나씩 적습니다. 창 안은 진짜 그 크기이므로 방향과 배치가 실제와 같이 정해집니다.
+     돌리기: 새로 고치지 않고 가로세로를 바꿉니다. 주소창: 높이를 56 줄입니다. 자판: 높이를 절반쯤 줄입니다. 구멍: 왼쪽이나 오른쪽에 카메라 구멍 여백을 줍니다. -->
+<main></main>
 <script>
-const q = new URLSearchParams(location.search), n = (k) => +(q.get(k) || 0);
-for (const s of (q.get('s') || '412x883').split(',')) {
-  const [w, h] = s.split('x').map(Number), box = document.createElement('figure'), f = document.createElement('iframe');
-  const size = (a, b) => { f.style.width = a + 'px'; f.style.height = b + 'px'; };
-  size(w, h);
-  f.src = '../../index.html?view=mobile' + location.hash;
-  f.onload = () => {
-    const d = f.contentDocument, css = d.createElement('style'), js = d.createElement('script');
-    css.textContent = ':root, .battle { ' + ['t', 'r', 'b', 'l'].map((k) => '--safe-' + k + ': ' + n(k) + 'px;').join(' ') + ' }';
-    js.type = 'module';
-    js.src = new URL('phone.js', location.href).href + '?at=' + (q.get('at') || '') + '&k=' + n('k') + (q.has('mine') ? '&mine' : '') + (q.has('rich') ? '&rich' : '');
-    d.head.append(css, js);
-    if (n('turn')) setTimeout(() => size(h, w), n('turn') * 1000);
+const main = document.querySelector('main');
+const list = (new URLSearchParams(location.search).get('f') || '412x883:draw').split(',');
+list.forEach((s, k) => {
+  const [size, tab = 'draw', hole = ''] = s.split(':');
+  let [w, h] = size.split('x').map(Number);
+  let bar = false, keys = false, side = hole;
+  const frame = document.createElement('iframe'), box = document.createElement('div'), dot = document.createElement('b'), cap = document.createElement('figcaption'), fig = document.createElement('figure');
+  box.className = 'box'; box.append(frame, dot); fig.append(cap, box); main.append(fig);
+  const label = document.createElement('span');
+  const fit = () => {
+    const H = Math.round((h - (bar ? 56 : 0)) * (keys ? 0.5 : 1));
+    Object.assign(frame.style, { width: `${w}px`, height: `${H}px` });
+    Object.assign(dot.style, side === 't' ? { display: 'block', width: '24px', height: '24px', left: `${w / 2 - 12}px`, top: '8px', right: 'auto' } : { display: side ? 'block' : 'none', width: '24px', height: '24px', top: `${h / 2 - 12}px`, left: side === 'l' ? '8px' : 'auto', right: side === 'r' ? '8px' : 'auto' });
+    const root = frame.contentDocument?.documentElement;
+    if (root) for (const c of 'tlrb') { if (side === c) root.style.setProperty(`--safe-${c}`, '40px'); else root.style.removeProperty(`--safe-${c}`); }
+    label.textContent = `${k + 1}. ${w}×${H} ${tab}`;
   };
-  box.append(f);
-  const edge = (left, top, a, b) => { if (!a || !b) return; const i = document.createElement('i'); Object.assign(i.style, { left: left + 'px', top: top + 'px', width: a + 'px', height: b + 'px' }); box.append(i); };
-  edge(0, 0, n('l'), h); edge(w - n('r'), 0, n('r'), h); edge(0, h - n('b'), w, n('b')); edge(0, 0, w, n('t'));
-  document.body.append(box);
-}
+  const btn = (t, go) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { go(); fit(); }; cap.append(b); };
+  cap.append(label);
+  btn('돌리기', () => { [w, h] = [h, w]; side = { l: 't', r: 't', t: 'l' }[side] || ''; });
+  btn('주소창', () => { bar = !bar; });
+  btn('자판', () => { keys = !keys; });
+  btn('구멍', () => { side = w > h ? { '': 'l', l: 'r', r: '' }[side] ?? '' : side ? '' : 't'; });
+  frame.onload = fit;
+  frame.src = `../../index.html?view=mobile&t=${Date.now()}${k}#${tab}`;
+  fit();
+});
 </script>
