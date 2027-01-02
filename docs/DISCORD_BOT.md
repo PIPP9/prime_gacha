@@ -107,6 +107,8 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/7cd123fa515a4d618a52
 
 봇의 코드가 바뀌면 3번의 한 줄도 바뀝니다. Edge Functions에서 `bot`을 열고 그 줄을 새 줄로 바꾼 뒤 **Deploy updates**를 누릅니다. 그다음 [봇의 주소](https://fkrihnlvmctquzxpvyxo.supabase.co/functions/v1/bot)를 한 번 열어야 새 명령어가 등록됩니다. `401`이 나오면 JWT 스위치를 다시 꺼 주세요. 환영 글과 채널 설명을 바꾸거나, 새로 생긴 채널(대전-모집, 유저-문의)과 역할을 만들려면 서버에서 `/설치`를 한 번 더 쓰고, 권한은 `/운영 서버점검`에서 확인해 주세요. 이미 있는 채널과 역할은 그대로 둡니다.
 
+**데이터베이스의 SQL도 함께 바뀌었으면 봇이 먼저입니다.** 봇을 새로 올리고, 봇의 주소를 열고, `/설치`까지 쓴 다음에 SQL을 실행해 주세요. 새 봇은 예전 데이터베이스에서도 그대로 움직이지만, 예전 봇은 새로 생긴 등급(무한)의 결과를 보여 주지 못합니다.
+
 ## 참고한 공식 문서
 - https://supabase.com/docs/guides/functions/quickstart-dashboard
 - https://supabase.com/docs/guides/functions/secrets
