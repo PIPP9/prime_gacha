@@ -1,5 +1,6 @@
 // 두 레이아웃이 함께 쓰는 작은 부품들. 배치는 각 레이아웃의 CSS가 따로 정합니다.
 import { h, svg, ko, date } from './dom.js';
+import { REAL } from '../../core/gacha.js';
 import { proof } from '../../core/proof.js';
 import { GRADES } from '../../core/grades.js';
 import { comma } from '../../core/pool.js';
@@ -151,10 +152,13 @@ function drill(app, i) {
 }
 
 /** 확률 안내 표 */
-export function rates(pool) {
-  return h('div.rates',
-    h('div.rate-row.head', h('span', '등급'), h('span', '희소성 값'), h('span', '개수'), h('span', '확률')),
-    GRADES.map((G, g) => h(`div.rate-row.g${g}`, h('span', emblem(g), G.name), h('span', GRADES[g + 1] ? `${G.min} ~ ${GRADES[g + 1].min - 1}` : `${G.min} 이상`), h('span', `${ko(pool.byGrade[g].length)}개`), h('span', `${G.rate}%`))));
+export function rates(pool, real = true) {
+  const row = (g, G) => h(`div.rate-row.g${g}`,
+    h('span', emblem(g), h('span', G.name, h('small', `${G.min}${GRADES[g + 1] ? `~${GRADES[g + 1].min - 1}` : ' 이상'} · ${ko(pool.byGrade[g].length)}개`))),
+    h('span', `${G.rate}%`), real && h('span', `${REAL[g]}%`), h('span', ko(G.refund)));
+  return h(`div.rates${real ? '' : '.old'}`,
+    h('div.rate-row.head', h('span', '등급과 희소성 값'), h('span', '기본 확률'), real && h('span', '확정 포함'), h('span', '중복 광자')),
+    GRADES.map((G, g) => row(g, G)));
 }
 
 /** 스크롤해도 가벼운 격자. 보이는 줄만 실제로 만듭니다. */

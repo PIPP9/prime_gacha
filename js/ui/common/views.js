@@ -288,14 +288,15 @@ export function howView(app) {
 }
 
 /** 확률과 규칙 */
-export const ratesView = (app) => h('div.rules', rates(app.pool),
+export const ratesView = (app) => h('div.rules', rates(app.pool, !app.store.dated),
   h('div.demo', h('p', '등급마다 뽑기 연출이 달라요. 등급을 누르면 미리 볼 수 있고, 실제로 획득하지는 않아요.'), h('div.demo-b', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', onclick: () => app.director.demo(g) }, emblem(g), G.name)))),
   h('ul',
   h('li', '같은 등급 안에서는 모든 소수가 같은 확률로 나와요.'),
   h('li', `성좌 이상은 ${PITY[4]}회, 특이점 이상은 ${PITY[5]}회, 무한은 ${PITY[6]}회 안에 반드시 나와요.`),
   app.store.dated && h('li', '서버를 업데이트하고 있어요. 끝날 때까지는 이전 확률과 천장으로 뽑아요.'),
   h('li', `${MULTI}연 뽑기는 ${MULTI - 1}회 값으로 ${MULTI}개를 뽑고, 그중 1개 이상은 프리즘 이상이에요.`),
-  h('li', '이미 획득한 소수가 또 나오면 등급에 따라 광자를 돌려받아요.'),
+  !app.store.dated && h('li', `확정 포함은 ${MULTI}연 뽑기를 계속할 때 확정과 보장까지 더해 실제로 나오는 비율이에요.`),
+  h('li', '이미 획득한 소수가 또 나오면 표에 적힌 만큼 광자를 돌려받아요.'),
   h('li', '광자는 돈으로 살 수 없어요. 시간이 지나면 충전되고, 출석과 업적 보상으로도 받을 수 있어요.')), howView(app));
 
 /** 설정 */

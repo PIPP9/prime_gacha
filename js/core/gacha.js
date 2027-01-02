@@ -6,6 +6,8 @@ export const MULTI_COST = 1000;
 export const PITY = { 4: 61, 5: 307, 6: 997 }; // 등급 번호 → 이 횟수 안에 그 등급 이상이 반드시 나옵니다.
 export const PITY_OLD = { 4: 61, 5: 211 };     // 무한 등급이 생기기 전의 규칙. 서버를 새로 바꾸기 전까지 화면에 보여 줄 값입니다.
 const STEPS = Object.keys(PITY).map(Number).sort((a, b) => b - a); // 높은 등급부터
+/** 11연 뽑기를 계속할 때, 확정과 11연 보장까지 더해 실제로 나오는 비율(%). 4억 번 뽑아 잰 값이고 tests/odds.test.mjs가 pull과 견줍니다. */
+export const REAL = [46.22, 30.49, 13.18, 7.1, 2.46, 0.42, 0.13];
 export const MULTI_FLOOR = 2;       // 11연에서는 프리즘 이상이 하나 이상 나옵니다.
 
 /** 0 이상 1 미만의 난수. 브라우저의 암호용 난수를 씁니다. */
