@@ -6,7 +6,7 @@ import { Shutter } from '../ui/common/shutter.js';
 import { View } from './rules/view.js';
 import { SIZES } from './rules/field.js';
 import { deploy, plan } from './rules/ai.js';
-import { SKILLS } from './rules/skills.js';
+import { SKILLS } from './words.js';
 import { Arena } from './arena.js';
 import { Orders } from './orders.js';
 import { MARK } from './mark.js';
@@ -96,7 +96,7 @@ class Battle {
     this.pane = pane();
     this.shutter.go(this.pane, () => {});
     this.#stand();
-    this.app.toast('하던 대전으로 돌아왔어요');
+    this.app.toast('진행 중이던 대전으로 돌아왔어요');
     this.#turn();
   }
   #stand() { this.arena.free = true; this.ui = new this.Layout(this); this.ui.mount(this.pane.firstElementChild); }
@@ -144,7 +144,7 @@ class Battle {
     if (here) { this.sel = here.id; app.sound.tap(); this.#zone(); this.ui.update(); return; }
     const u = V.units[this.sel];
     if (!u) return;
-    if (!V.zone(i)) { app.sound.deny(); this.tell('푸르게 빛나는 칸에만 놓을 수 있어요.'); return; }
+    if (!V.zone(i)) { app.sound.deny(); this.tell('파랗게 빛나는 칸에만 배치할 수 있어요.'); return; }
     u.at = i;
     const f = this.arena.board.fig(u.id);
     f.alpha = 0.2; f.hot = 1;
@@ -253,7 +253,7 @@ class Battle {
     const u = this.unit;
     const own = this.view.team.find((v) => v.at === i || (orders.end(v) === i && v !== u));
     if (this.mode && u) {
-      if (orders.cast(u, this.mode, i)) { app.sound.tone(79, { dur: 0.3, gain: 0.07, type: 'triangle' }); this.mode = ''; } else { app.sound.deny(); this.tell('지금 보이고 능력이 닿는 칸을 눌러 주세요.'); }
+      if (orders.cast(u, this.mode, i)) { app.sound.tone(79, { dur: 0.3, gain: 0.07, type: 'triangle' }); this.mode = ''; } else { app.sound.deny(); this.tell('시야와 능력의 범위 안에 있는 칸을 골라 주세요.'); }
       this.draw();
       return;
     }
@@ -264,17 +264,17 @@ class Battle {
     if (r === 'no' || r === 'self') { this.#far(); if (r === 'self') this.focus = -1; app.sound.tap(); this.draw(); return; }
     if (r === 'move' || r === 'leap') app.sound.tone(r === 'leap' ? 81 : 76, { dur: 0.16, gain: 0.06, type: 'triangle' });
     else if (r === 'hit') app.sound.tone(64, { dur: 0.25, gain: 0.08, type: 'triangle', to: 57 });
-    else if (r === 'far') { app.sound.deny(); this.tell('지금 자리에서 사정거리 안에 있는 적만 공격할 수 있어요. 공격한 다음에 움직여요.'); }
+    else if (r === 'far') { app.sound.deny(); this.tell('사거리 밖에 있는 적이에요. 공격은 이동하기 전 위치에서 해요.'); }
     else app.sound.tap();
     this.draw();
   }
   hover(i) { if (this.phase === 'plan' && i !== this.spot) { this.spot = i; this.ui?.hover?.(i); } }
   peek(i) { this.focus = i; this.app.sound.tap(); this.arena.board.pulse(i, 0.5); this.ui?.update(); }
   skill(id) { this.mode = this.mode === id ? '' : id; if (this.mode) this.tell(SKILLS[id].desc); else if (this.unit) this.orders.uncast(this.unit); this.app.sound.tap(); this.draw(); }
-  hold() { if (this.unit) { const on = this.orders.hold(this.unit); this.app.sound.tap(); if (on) this.tell('이 유닛은 이번 턴에 공격하지 않아요. 고르지 않아도 닿는 적이 있으면 공격해요.'); this.draw(); } }
+  hold() { if (this.unit) { const on = this.orders.hold(this.unit); this.app.sound.tap(); if (on) this.tell('이번 턴에는 공격하지 않아요. 따로 정하지 않으면 사거리 안의 적을 자동으로 공격해요.'); this.draw(); } }
   undo() { if (this.unit) { this.orders.drop(this.unit); this.mode = ''; this.app.sound.tap(); this.draw(); } }
   auto() { if (this.phase !== 'plan') return; this.orders.fill(plan(this.view, 2)); this.mode = ''; this.app.sound.coin(); this.draw(); }
-  tell(t) { this.ui?.tell(t); }
+  tell(t) { this.ui?.tell(t.replace(/\.$/, '')); }       // 잠깐 떴다 사라지는 알림에는 마침표를 찍지 않습니다.
 
   async done() {
     if (this.phase !== 'plan') return;
@@ -298,7 +298,7 @@ class Battle {
   /** 상대를 기다립니다. 끊기면 알리고 다시 해 봅니다. */
   async #ask(f) {
     for (let n = 0; !this.closed; n++) {
-      try { const d = await f(); return this.closed ? null : d; } catch (e) { if (e.fatal) { this.app.toast(e.message); this.quit(); return null; } this.tell(e.message || '연결이 고르지 않아요. 다시 해 보고 있어요.'); await new Promise((r) => setTimeout(r, Math.min(8000, 1200 * (n + 1)))); }
+      try { const d = await f(); return this.closed ? null : d; } catch (e) { if (e.fatal) { this.app.toast(e.message); this.quit(); return null; } this.tell(e.message || '연결이 불안정해요. 다시 시도하고 있어요.'); await new Promise((r) => setTimeout(r, Math.min(8000, 1200 * (n + 1)))); }
     }
     return null;
   }
@@ -337,7 +337,7 @@ class Battle {
   menu() {
     if (this.asking || this.closed) return;
     const end = () => { this.asking = null; };
-    this.asking = ask(this.root, { title: '대전을 그만둘까요?', text: this.match.practice ? '연습이라 기록에는 남지 않아요.' : '그만두면 이 대전은 진 것으로 끝나요.', yes: '그만두기', onyes: () => { end(); this.#give(); }, onno: end });
+    this.asking = ask(this.root, { title: this.match.practice ? '연습 대전을 끝낼까요?' : '기권하고 나갈까요?', text: this.match.practice ? '연습 대전은 전적에 기록되지 않아요.' : '기권하면 이 대전은 패배로 기록돼요.', yes: this.match.practice ? '끝내기' : '기권하기', onyes: () => { end(); this.#give(); }, onno: end });
   }
   async #give() { if (!this.match.practice) { try { await this.match.give(); } catch { /* 연결이 끊겨도 시간이 지나면 끝납니다 */ } } this.quit(); }
 

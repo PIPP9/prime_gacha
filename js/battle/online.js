@@ -14,7 +14,7 @@ export class OnlineMatch {
     const { cloud } = app;
     let r = await cloud.judge({ op: 'find', size: k, deck, rules: RULES });
     for (let n = 0; !r.match; n++) {
-      say(r.waiting > 1 ? `상대를 찾고 있어요. 지금 ${r.waiting}명이 기다려요` : '상대를 찾고 있어요');
+      say(r.waiting > 1 ? `상대를 찾고 있어요 (대기 중 ${r.waiting}명)` : '상대를 찾고 있어요');
       await nap(n < 30 ? 2000 : 3500);
       if (gone()) { await cloud.judge({ op: 'leave' }).catch(() => {}); return null; }
       try { r = await cloud.call('battle_peek', {}); } catch (e) { if (e.status === 401) throw e; r = {}; continue; }
@@ -45,7 +45,7 @@ export class OnlineMatch {
       if (this.closed) return null;
       let p;
       try { p = await cloud.call('battle_peek', { p_match: this.id }); miss = 0; } catch (e) { if (e.status === 401 || ++miss > 12) throw e; continue; }
-      if (!p) throw fatal('대전이 사라졌어요.');
+      if (!p) throw fatal('종료된 대전이에요.');
       if (p.ver !== this.ver || (p.done[0] && p.done[1]) || p.left <= 0) d = await cloud.judge({ op: 'pull', match: this.id, ver: this.ver });
     }
     this.#note(d);

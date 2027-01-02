@@ -26,8 +26,8 @@ export default class MobileBattle {
     this.foot = h('div.b-foot');
     this.dock = h('div.b-dock', this.cell, this.unit, this.strip, this.foot);
     this.side = h('div.b-side', this.map.el,
-      h('button.b-tool', { type: 'button', 'aria-label': '처음 자리에서 보기', onclick: () => { b.app.sound.tap(); b.arena.home(); } }, icon('down')),
-      h('button.b-tool', { type: 'button', 'aria-label': '그만두기', onclick: () => b.menu() }, icon('close')));
+      h('button.b-tool', { type: 'button', 'aria-label': '기본 시점으로', onclick: () => { b.app.sound.tap(); b.arena.home(); } }, icon('down')),
+      h('button.b-tool', { type: 'button', 'aria-label': '나가기', onclick: () => b.menu() }, icon('close')));
     this.el = h('div.b-ui', this.score.el, this.side, this.line, this.dock);
     host.append(this.el);
     play(this.score.el, [{ transform: 'translateY(-110%)' }, { transform: 'none' }], 560);
@@ -55,17 +55,17 @@ export default class MobileBattle {
     if (info) this.cell.replaceChildren(info);
     if (placing) {
       const left = list.filter((x) => x.at < 0).length;
-      this.foot.replaceChildren(h('button.btn', { type: 'button', onclick: () => b.scatter() }, '무작위 배치'), h('button.btn.main', { type: 'button', onclick: () => b.ready() }, '준비 완료', h('small', left ? `${left}기는 무작위` : '모두 놓음')));
+      this.foot.replaceChildren(h('button.btn', { type: 'button', onclick: () => b.scatter() }, '무작위 배치'), h('button.btn.main', { type: 'button', onclick: () => b.ready() }, '준비 완료', h('small', left ? `${left}개 무작위 배치` : '배치 완료')));
     } else if (b.phase !== 'over') {
       const n = b.orders.all.size, all = V.team.length;
-      this.foot.replaceChildren(h('button.btn', { type: 'button', disabled: !planning || n >= all, onclick: () => b.auto() }, '나머지 자동'), h('button.btn.main', { type: 'button', disabled: !planning, onclick: () => b.done() }, planning ? '행동 완료' : b.phase === 'wait' ? '상대를 기다려요' : '턴 진행 중', planning && h('small', `${n} / ${all}`)));
+      this.foot.replaceChildren(h('button.btn', { type: 'button', disabled: !planning || n >= all, onclick: () => b.auto() }, '나머지 자동'), h('button.btn.main', { type: 'button', disabled: !planning, onclick: () => b.done() }, planning ? '행동 완료' : b.phase === 'wait' ? '상대 대기 중' : '턴 진행 중', planning && h('small', `${n} / ${all}`)));
     } else if (!this.ended) this.foot.replaceChildren();
     if (!this.said) this.guide();
   }
   /** 지금 할 일을 한 줄로 */
   guide() {
     const { b } = this;
-    const t = b.phase === 'place' ? '푸른 칸을 눌러 소수를 놓으세요.' : b.phase === 'plan' ? (b.mode ? '' : !b.unit ? '소수를 누르면 가까이 다가가요. 빈 곳을 누르면 돌아와요.' : b.view.turn <= 3 ? '밝은 칸을 눌러 이동하세요. 닿는 적이 있으면 먼저 공격하고 움직여요.' : '') : '';
+    const t = b.phase === 'place' ? '파란 칸을 눌러 소수를 배치하세요.' : b.phase === 'plan' ? (b.mode ? '' : !b.unit ? '소수를 누르면 확대되고, 빈 곳을 누르면 원래 시점으로 돌아가요.' : b.view.turn <= 3 ? '밝은 칸을 눌러 이동하세요. 공격은 이동보다 먼저 진행돼요.' : '') : '';
     this.line.textContent = t;
     this.line.hidden = !t;
   }

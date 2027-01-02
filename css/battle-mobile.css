@@ -60,7 +60,8 @@
 [data-turn=wide] .b-stats dt { font-size: 11px; }
 [data-turn=wide] .b-stats dd, [data-turn=wide] .b-stats dd .w { font-size: 13px; }
 [data-turn=wide] .b-stats div { gap: 0 5px; }
-[data-turn=wide] .b-stats dd small { display: none; }
+[data-turn=wide] .b-stats dd small:not(.sum) { display: none; }
+[data-turn=wide] .b-stats dd .sum { font-size: 11px; }
 [data-turn=wide] .b-stats .s-power, [data-turn=wide] .b-stats .s-atk { grid-column: 1 / -1; }
 [data-turn=wide] .b-stats :is(.s-move, .s-range, .s-resist, .s-vision) dd { font-size: 12.5px; }
 [data-turn=wide] .b-leap { font-size: 12px; }

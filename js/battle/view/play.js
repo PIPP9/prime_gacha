@@ -2,7 +2,7 @@
 import { tween, wait, ease, clock } from '../../ui/common/anim.js';
 import { lerp } from '../../stage/math.js';
 import { TEAM } from './gfx.js';
-import { SKILLS } from '../rules/skills.js';
+import { SKILLS } from '../words.js';
 
 const HUE = { seal: [1, 1, 1], sieve: [0.05, 0.75, 0.7], veil: [0.45, 0.4, 0.95], mend: [0.4, 0.9, 1], cast: [0.1, 0.7, 1], burst: [1, 0.35, 0.6] };
 

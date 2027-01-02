@@ -19,8 +19,8 @@ export default class PcBattle {
     this.foot = h('div.b-foot');
     this.left = h('aside.b-left', h('h3', '내 소수'), this.list);
     this.right = h('aside.b-right', this.unit, this.cell);
-    this.corner = h('div.b-corner', this.map.el, h('div.b-tools', h('button.b-tool', { type: 'button', onclick: () => b.arena.home() }, '처음 자리', h('kbd', 'H')), h('button.b-tool', { type: 'button', onclick: () => b.menu() }, '그만두기', h('kbd', 'Esc'))));
-    this.keys = h('p.b-keys', [['끌기', '돌리기'], ['오른쪽 끌기', '옮기기'], ['휠', '확대'], ['Tab', '다음 소수']].map(([k, t]) => h('span', h('kbd', k), t)));
+    this.corner = h('div.b-corner', this.map.el, h('div.b-tools', h('button.b-tool', { type: 'button', onclick: () => b.arena.home() }, '기본 시점', h('kbd', 'H')), h('button.b-tool', { type: 'button', onclick: () => b.menu() }, '나가기', h('kbd', 'Esc'))));
+    this.keys = h('p.b-keys', [['드래그', '회전'], ['우클릭 드래그', '이동'], ['휠', '확대·축소'], ['Tab', '다음 소수']].map(([k, t]) => h('span', h('kbd', k), t)));
     this.el = h('div.b-ui', this.score.el, this.left, this.right, this.corner, h('div.b-base', this.line, this.foot, this.keys));
     host.append(this.el);
     play(this.score.el, [{ transform: 'translate(-50%, -110%)' }, { transform: 'translate(-50%, 0)' }], 560);
@@ -42,17 +42,17 @@ export default class PcBattle {
     this.hover(b.focus);
     if (placing) {
       const left = list.filter((x) => x.at < 0).length;
-      this.foot.replaceChildren(h('button.btn', { type: 'button', onclick: () => b.scatter() }, '무작위 배치', h('kbd', 'F')), h('button.btn.main', { type: 'button', onclick: () => b.ready() }, '준비 완료', h('small', left ? `${left}기는 무작위` : '모두 놓음'), h('kbd', 'Enter')));
+      this.foot.replaceChildren(h('button.btn', { type: 'button', onclick: () => b.scatter() }, '무작위 배치', h('kbd', 'F')), h('button.btn.main', { type: 'button', onclick: () => b.ready() }, '준비 완료', h('small', left ? `${left}개 무작위 배치` : '배치 완료'), h('kbd', 'Enter')));
     } else if (b.phase !== 'over') {
       const n = b.orders.all.size, all = V.team.length;
-      this.foot.replaceChildren(h('button.btn', { type: 'button', disabled: !planning || n >= all, onclick: () => b.auto() }, '나머지 자동', h('kbd', 'F')), h('button.btn.main', { type: 'button', disabled: !planning, onclick: () => b.done() }, planning ? '행동 완료' : b.phase === 'wait' ? '상대를 기다려요' : '턴 진행 중', planning && h('small', `${n} / ${all}`), planning && h('kbd', 'Enter')));
+      this.foot.replaceChildren(h('button.btn', { type: 'button', disabled: !planning || n >= all, onclick: () => b.auto() }, '나머지 자동', h('kbd', 'F')), h('button.btn.main', { type: 'button', disabled: !planning, onclick: () => b.done() }, planning ? '행동 완료' : b.phase === 'wait' ? '상대 대기 중' : '턴 진행 중', planning && h('small', `${n} / ${all}`), planning && h('kbd', 'Enter')));
     } else if (!this.ended) this.foot.replaceChildren();
     if (!this.said) this.guide();
   }
   hover(i) { const { b } = this; const x = b.phase !== 'place' ? cellInfo(b, i) || cellInfo(b, b.focus) : null; this.cell.hidden = !x; if (x) this.cell.replaceChildren(x); }
   guide() {
     const { b } = this;
-    const t = b.phase === 'place' ? '푸르게 빛나는 칸을 눌러 소수를 놓으세요.' : b.phase === 'plan' && !b.mode && b.view.turn <= 3 ? !b.unit ? '행동을 정할 소수를 누르세요. 빈 곳을 누르면 원래 보던 곳으로 돌아와요.' : '밝은 칸을 누르면 이동하고, 적을 누르면 공격할 상대가 돼요. 공격을 먼저 하고 움직여요.' : '';
+    const t = b.phase === 'place' ? '파랗게 빛나는 칸을 눌러 소수를 배치하세요.' : b.phase === 'plan' && !b.mode && b.view.turn <= 3 ? !b.unit ? '행동할 소수를 고르세요. 빈 곳을 누르면 원래 시점으로 돌아가요.' : '밝은 칸을 누르면 이동하고, 적을 누르면 공격 대상으로 정해요. 공격은 이동보다 먼저 진행돼요.' : '';
     this.line.textContent = t;
     this.line.hidden = !t;
   }

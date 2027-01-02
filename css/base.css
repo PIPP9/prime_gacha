@@ -474,7 +474,7 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .b-stats .s-hp { grid-column: 1 / -1; }
 .b-stats .s-power, .b-stats .s-atk { grid-column: span 2; }
 .b-stats dt { font-size: 12px; line-height: 1.3; color: var(--ink2); white-space: nowrap; }
-.b-stats dt em { font: 700 11.5px/1 var(--num); color: #078a83; margin-left: 3px; }
+.b-stats dd .sum em { font: inherit; font-weight: 700; color: #078a83; }
 .b-stats dd { margin: 0; font: 700 16px/1.15 var(--num); white-space: nowrap; text-align: right; }
 .b-stats dd small { font-size: 12px; font-weight: 600; color: var(--ink3); }
 .b-stats dd .w { font: 700 14px/1 var(--num); color: #078a94; margin-left: 6px; }

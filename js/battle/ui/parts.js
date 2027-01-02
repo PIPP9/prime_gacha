@@ -3,9 +3,11 @@ import { h, svg, ko } from '../../ui/common/dom.js';
 import { emblem, icon, short } from '../../ui/common/parts.js';
 import { play, clock } from '../../ui/common/anim.js';
 import { GRADES } from '../../core/grades.js';
-import { KINDS, LANDMARKS, factor } from '../rules/num.js';
-import { RELATIONS, ROLES, boost } from '../rules/unit.js';
-import { SKILLS } from '../rules/skills.js';
+import { factor } from '../rules/num.js';
+import { ROLES } from '../rules/unit.js';
+import { SKILLS, RELATIONS, kindName, landmark } from '../words.js';
+import { mightAt } from '../forecast.js';
+import { josa } from '../../ui/common/josa.js';
 import { layers } from '../cover.js';
 import { might, punch, resist, rangeOf, moves, leapOf } from '../rules/match.js';
 import { TEAM } from '../view/gfx.js';
@@ -17,8 +19,8 @@ export const sup = (k) => [...String(k)].map((c) => SUP[+c]).join('');
 export function leaps(F, u) {
   const out = [];
   const v = leapOf(F, u);
-  if (v) out.push(v[0] ? `제곱합 도약 ${v[0]}칸 × ${v[1]}칸` : `제곱합 도약 곧게 ${v[1]}칸`);
-  if (u.key) out.push(`${KINDS[u.key.kind].name} 칸으로 도약`);
+  if (v) out.push(v[0] ? `제곱합 도약: 가로세로 ${v[0]}칸, ${v[1]}칸` : `제곱합 도약: 직선으로 ${v[1]}칸`);
+  if (u.key) out.push(`수 도약: ${kindName(u.key.kind)}`);
   return out;
 }
 
@@ -28,9 +30,9 @@ const FULL = { hp: 120, power: 120, atk: 120, move: 5, range: 5, resist: 50, vis
 export function stats(F, u) {
   const v = { ...u, sum: u.sum || 0 }, now = u.bond ? might(u) : u.power;
   return [
-    { id: 'power', name: '위력', v: now, up: now - u.power },
-    { id: 'atk', name: '공격', v: punch(v) },
-    { id: 'move', name: '이동', v: moves(F, u), of: FULL.move * F.size.step },
+    { id: 'power', name: '위력', v: now, up: now - u.power, from: u.power },
+    { id: 'atk', name: '공격력', v: punch(v) },
+    { id: 'move', name: '이동력', v: moves(F, u), of: FULL.move * F.size.step },
     { id: 'range', name: '사거리', v: rangeOf(F, u), of: FULL.range * F.size.reach },
     { id: 'resist', name: '저항', v: resist(v) },
     { id: 'vision', name: '시야', v: Math.round(u.vision * F.size.sight), of: FULL.vision * F.size.sight },
@@ -45,8 +47,8 @@ export function statRow(F, u, cover) {
   const hp = u.hp === undefined ? u.full : u.hp, full = u.full || hp;
   return h('dl.b-stats',
     h(`div.s-hp${cover === undefined ? '' : '.two'}`, { 'data-life': cover === undefined ? null : u.id }, h('dt', '체력'), cover === undefined ? h('i.bar', { style: { '--v': part(hp, FULL.hp) } }) : h('i.life', { style: life(hp, full, cover) }),
-      h('dd', h('span.n', String(hp)), cover === undefined ? null : h('small', `/${full}`), cover === undefined ? null : h('em.w', { title: '영역이 대신 받아 주는 피해' }, wall(cover)))),
-    stats(F, u).map((s) => h(`div.s-${s.id}`, h('dt', s.name, s.up > 0 ? h('em', `+${s.up}`) : null), h('i.bar', { style: { '--v': part(s.v, s.of || FULL[s.id]), '--u': part(s.up || 0, FULL[s.id]) } }), h('dd', String(s.v)))));
+      h('dd', h('span.n', String(hp)), cover === undefined ? null : h('small', `/${full}`), cover === undefined ? null : h('em.w', { title: '영역이 대신 받는 피해' }, wall(cover)))),
+    stats(F, u).map((s) => h(`div.s-${s.id}`, h('dt', s.name), h('i.bar', { style: { '--v': part(s.v, s.of || FULL[s.id]), '--u': part(s.up || 0, FULL[s.id]) } }), h('dd', s.up > 0 ? h('small.sum', { title: '기본 위력과 공명으로 오른 위력' }, `${s.from} + `, h('em', s.up), ' = ') : null, String(s.v)))));
 }
 /** 맞는 순간, 화면에 나와 있는 그 유닛의 막대를 모두 줄입니다. */
 export function hurt(root, u, hp, cover, by) {
@@ -66,7 +68,7 @@ export function hurt(root, u, hp, cover, by) {
 export function chip(b, u, { key } = {}) {
   const o = b.orders.of(u);
   const placing = b.phase === 'place';
-  const state = !u.alive ? '파괴됨' : placing ? (u.at >= 0 ? '놓음' : '대기') : o ? [o.leap >= 0 ? '도약' : o.path.length ? '이동' : '', o.skill ? SKILLS[o.skill].name : o.hit >= 0 ? '공격' : '', o.hold ? '공격 안 함' : ''].filter(Boolean).join(' · ') : '행동 없음';
+  const state = !u.alive ? '파괴됨' : placing ? (u.at >= 0 ? '배치됨' : '대기') : o ? [o.leap >= 0 ? '도약' : o.path.length ? '이동' : '', o.skill ? SKILLS[o.skill].name : o.hit >= 0 ? '공격' : '', o.hold ? '공격 안 함' : ''].filter(Boolean).join(' · ') : '행동 미정';
   return h(`button.b-chip.g${u.grade}${b.sel === u.id ? '.on' : ''}${!u.alive ? '.dead' : o || (placing && u.at >= 0) ? '.set' : ''}`, { type: 'button', 'data-life': u.id, disabled: !u.alive, 'aria-pressed': String(b.sel === u.id), onclick: () => b.select(u.id, true) },
     emblem(u.grade), h('b', short(u.n, 7)), h('small', state), h('i.life', { style: life(u.hp, u.full, b.cover(u)) }), key ? h('kbd', key) : null);
 }
@@ -76,32 +78,43 @@ export function unitHead(u, extra) { return h(`header.b-uh.g${u.grade}`, emblem(
 export function unitActs(b, u) {
   const o = b.orders.of(u);
   const on = b.phase === 'plan';
-  const act = u.skills.filter((s) => SKILLS[s].kind === 'active').map((s) => h(`button.b-act.skill${b.mode === s ? '.on' : ''}${o?.skill === s ? '.set' : ''}`, { type: 'button', disabled: !on || u.cool > 0, 'aria-pressed': String(b.mode === s), onclick: () => b.skill(s) }, h('strong', SKILLS[s].name), h('small', u.cool > 0 ? `${u.cool}턴 뒤` : o?.skill === s ? '정함' : '능력')));
-  const calm = u.skills.filter((s) => SKILLS[s].kind === 'passive').map((s) => h('button.b-act.calm', { type: 'button', onclick: () => b.tell(`${SKILLS[s].name}: ${SKILLS[s].desc}`) }, h('strong', SKILLS[s].name), h('small', '늘 켜짐')));
+  const act = u.skills.filter((s) => SKILLS[s].kind === 'active').map((s) => h(`button.b-act.skill${b.mode === s ? '.on' : ''}${o?.skill === s ? '.set' : ''}`, { type: 'button', disabled: !on || u.cool > 0, 'aria-pressed': String(b.mode === s), onclick: () => b.skill(s) }, h('strong', SKILLS[s].name), h('small', u.cool > 0 ? `${u.cool}턴 후 가능` : o?.skill === s ? '사용 예정' : '사용 가능')));
+  const calm = u.skills.filter((s) => SKILLS[s].kind === 'passive').map((s) => h('button.b-act.calm', { type: 'button', onclick: () => b.tell(`${SKILLS[s].name}: ${SKILLS[s].desc}`) }, h('strong', SKILLS[s].name), h('small', '상시 적용')));
   return h('div.b-acts', act, calm,
     h(`button.b-act${o?.hold ? '.set' : ''}`, { type: 'button', disabled: !on, 'aria-pressed': String(!!o?.hold), onclick: () => b.hold() }, h('strong', '공격 안 함')),
-    h('button.b-act', { type: 'button', disabled: !on || !o, onclick: () => b.undo() }, h('strong', '되돌리기')),
-    b.view.F.size.deck > 5 && h('button.b-act.go', { type: 'button', disabled: !on, 'aria-label': '아직 정하지 않은 다음 소수', onclick: () => b.idle() }, h('strong', '다음'), icon('right')));
+    h('button.b-act', { type: 'button', disabled: !on || !o, onclick: () => b.undo() }, h('strong', '행동 취소')),
+    b.view.F.size.deck > 5 && h('button.b-act.go', { type: 'button', disabled: !on, 'aria-label': '행동을 정하지 않은 다음 소수', onclick: () => b.idle() }, h('strong', '다음'), icon('right')));
 }
 
+/** 이 칸을 얻을 수 있는지를 위력으로 견준 말. 실제 턴과 같은 셈(forecast.js)에서 나옵니다. */
+export function verdict(b, i) {
+  const { view: V, unit: u } = b;
+  if (!u || V.gone(i) || V.sideAt(i) === V.side) return null;
+  const r = b.orders.outlook(u, i), late = r.have !== V.power(u), lack = r.need - r.have;
+  const mine = r.id < 0 || r.id === u.id, what = V.sideAt(i) >= 0 ? '탈취' : '획득';
+  if (V.seals.has(i)) return { ...r, ok: false, text: '봉인된 칸이라 들어갈 수 없어요' };
+  if (!mine) return { ...r, ok: true, text: `${josa(short(V.units[r.id].n, 9), '이')} 먼저 ${what}해요` };
+  const head = `${r.far ? '능력 위력' : late ? '도착할 때 위력' : '내 위력'} ${r.have}`;
+  return { ...r, ok: r.id === u.id, text: r.id === u.id ? `${head} · ${what} 가능` : lack > 0 ? `${head} · ${lack} 부족` : `${head} · ${what} 불가` };
+}
 /** 칸의 정보 */
 export function cellInfo(b, i) {
   const { view: V } = b, { F } = V;
   if (i < 0 || F.hole[i]) return null;
   const n = F.num[i], u = b.unit;
-  const side = V.sideAt(i);
-  const own = V.gone(i) ? '파괴된 칸' : side < 0 ? '빈 땅' : side === V.side ? '내 영역' : '상대 영역';
-  const need = V.worth(i);
-  const have = u ? V.power(u) : 0;
+  const side = V.sideAt(i), gone = V.gone(i);
+  const own = gone ? '파괴된 칸' : side < 0 ? '빈 칸' : side === V.side ? '내 영역' : '상대 영역';
+  const say = verdict(b, i), need = say ? say.need : V.worth(i), wall = side >= 0 ? V.res[i] : 0;
   const ties = u?.bond ? u.bond.of(n) : [];
-  const gain = u?.bond ? boost(u.sum + u.bond.bits[n]) - boost(u.sum) : 0;
+  const sum = say?.sum ?? u?.sum ?? 0;
+  const gain = say && u?.bond ? mightAt(u, sum + u.bond.bits[n]) - mightAt(u, sum) : 0;
   const foe = V.enemies.find((v) => v.at === i);
   return h('div.b-cell',
     h('b.n', ko(n)),
-    h('div.c-a', h('p', LANDMARKS[n] ? h('em', LANDMARKS[n]) : null, h('span', factor(n).length === 1 && factor(n)[0][1] === 1 ? '소수' : split(n))),
-      h('p', h('span', own), !V.gone(i) && h('span', '단단함 ', h('strong', need)), F.h[i] ? h('span', `높이 ${F.h[i] > 0 ? '+' : ''}${F.h[i]}`) : null, u && !V.gone(i) && side !== V.side ? h(`span.${have >= need ? 'yes' : 'no'}`, have >= need ? '얻을 수 있어요' : `위력 ${need - have} 모자라요`) : null),
-      u && !V.gone(i) ? h('p.tie', ties.length ? [h('span', ties.map((t) => RELATIONS[t.id].name).join(', ')), gain > 0 && side !== V.side ? h('span.yes', `얻으면 위력 +${gain}`) : null] : h('span', '이어진 관계 없음')) : null,
-      foe ? h('p.foe', h('span', `${short(foe.n, 9)} · 체력 ${foe.hp}/${foe.full} · 보호막 ${ko(b.cover(foe))} 이상 · 위력 ${V.power(foe)} · 공격 ${foe.atk}`)) : null));
+    h('div.c-a', h('p', landmark(n) ? h('em', landmark(n)) : null, h('span', factor(n).length === 1 && factor(n)[0][1] === 1 ? '소수' : split(n)), F.h[i] ? h('span', `높이 ${F.h[i] > 0 ? '+' : ''}${F.h[i]}`) : null),
+      h('p', h('span', own), !gone && h('span', '필요 위력 ', h('strong', need), wall ? ` (저항 ${wall} 포함)` : ''), say ? h(`span.${say.ok ? 'yes' : 'no'}`, say.text) : null),
+      u && !gone ? h('p.tie', ties.length ? [h('span', ties.map((t) => RELATIONS[t.id]).join(', ')), gain > 0 ? h('span.yes', `${side < 0 ? '획득' : '탈취'}하면 위력 +${gain}`) : null] : h('span', '연관성 없음')) : null,
+      foe ? h('p.foe', h('span', `${short(foe.n, 9)} · 체력 ${foe.hp}/${foe.full} · 보호막 ${ko(b.cover(foe))} 이상 · 위력 ${V.power(foe)} · 공격력 ${foe.atk + ((V.power(foe) - foe.power) >> 1)}`)) : null));
 }
 
 /** 작은 지도. 내 진영이 늘 아래에 옵니다. */
@@ -111,7 +124,7 @@ export class Map2 {
     const { n } = b.view.F;
     this.c = h('canvas', { width: n, height: n });
     this.eye = svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: '', fill: 'rgba(31,107,255,.22)', stroke: '#1f6bff', 'stroke-width': 1.2 }));
-    this.el = h('button.b-map', { type: 'button', 'aria-label': '작은 지도. 누르면 그곳으로 카메라를 옮겨요.', onclick: (e) => this.#go(e) }, this.c, this.eye);
+    this.el = h('button.b-map', { type: 'button', 'aria-label': '미니맵. 누른 위치로 시점을 옮겨요.', onclick: (e) => this.#go(e) }, this.c, this.eye);
     if (!b.view.side) this.el.style.rotate = '180deg';
   }
   #go(e) { const r = this.el.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (!this.b.view.side) { x = 1 - x; y = 1 - y; } const { n } = this.b.view.F; this.b.arena.look(Math.min(n - 1, Math.floor(y * n)) * n + Math.min(n - 1, Math.floor(x * n))); }
@@ -145,7 +158,7 @@ export class Map2 {
 }
 const b2 = (b, i) => b.phase === 'place' && b.view.zone(i);
 
-/** 점수판: 내 땅, 턴, 상대 */
+/** 점수판: 내 영역, 턴, 상대 */
 export function board(b) {
   const me = h('b', '0'), you = h('b'), turn = h('strong'), of = h('small'), time = h('i');
   const mine = h('div.b-pips'), foes = h('div.b-pips');
@@ -159,7 +172,7 @@ export function board(b) {
       if (s !== shown) { const d = s - shown; shown = s; me.textContent = ko(s); if (d && V.turn > 1) { const t = h(`em${d < 0 ? '.down' : ''}`, `${d > 0 ? '+' : ''}${d}`); me.append(t); play(t, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 1600, easing: 'ease-in', fill: 'forwards' }); } }
       const S = V.F.size;
       turn.textContent = b.phase === 'place' || !V.turn ? '배치' : `${Math.min(V.turn, S.turns)}턴`;
-      of.textContent = b.phase === 'place' || !V.turn ? S.name : `${S.turns}턴까지`;
+      of.textContent = b.phase === 'place' || !V.turn ? S.name : `총 ${S.turns}턴`;
       const pip = (list) => list.map((a) => h(`i${a ? '' : '.x'}`));
       mine.replaceChildren(...pip(V.units.filter((u) => u && u.side === V.side).map((u) => u.alive)));
       const dead = V.units.filter((u) => u && u.side !== V.side && !u.alive).length;
@@ -177,7 +190,7 @@ export function matching(size, label, oncancel) {
   const ring = (n, r, w, c) => svg('svg', { viewBox: '-110 -110 220 220', class: `m-ring r${n}` }, svg('path', { d: poly(n, r), fill: 'none', stroke: c, 'stroke-width': w }));
   const core = svg('svg', { viewBox: '-110 -110 220 220', class: 'm-core' }, ['#38b6ff', '#1748c9', '#5b7bff', '#12c9c0', '#1f6bff'].map((f, k) => { const a = (k / 5) * 6.28319 - 1.5708, b = ((k + 1) / 5) * 6.28319 - 1.5708; return svg('path', { d: `M0 0L${Math.cos(a) * 40} ${Math.sin(a) * 40}L${Math.cos(b) * 40} ${Math.sin(b) * 40}Z`, fill: f }); }));
   const title = h('strong', label), sub = h('span', `${size.name} ${size.n} × ${size.n}`);
-  const stop = oncancel && h('button.btn.sm', { type: 'button', onclick: oncancel }, '그만 찾기');
+  const stop = oncancel && h('button.btn.sm', { type: 'button', onclick: oncancel }, '찾기 취소');
   const el = h('section.b-match', h('div.m-bg', h('i'), h('i'), h('i')), h('div.m-gem', ring(11, 104, 1, '#19b8dc'), ring(7, 84, 1.6, '#1f6bff'), ring(5, 62, 2.4, '#7a5cff'), core), h('div.m-txt', title, sub, stop));
   return {
     el,
@@ -214,7 +227,7 @@ export async function versus(host, b) {
   el.remove();
 }
 
-const WHY = { wipe: ['상대 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 땅을 지켰어요', '마지막 턴에 상대의 땅이 더 넓었어요'], lead: ['영역이 세 배 넘게 앞섰어요', '영역이 세 배 넘게 벌어졌어요'], resign: ['상대가 그만뒀어요', '대전을 그만뒀어요'], gone: ['상대가 자리를 비웠어요', '세 턴 동안 행동하지 않아 졌어요'] };
+const WHY = { wipe: ['상대의 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 영역을 지켰어요', '마지막 턴에 상대의 영역이 더 넓었어요'], lead: ['상대보다 세 배 넓은 영역을 차지했어요', '상대가 세 배 넓은 영역을 차지했어요'], resign: ['상대가 기권했어요', '대전을 기권했어요'], gone: ['상대가 자리를 비웠어요', '3턴 동안 행동하지 않아 패배했어요'] };
 /** 결과에 적을 수: [나, 상대]. 판의 결과는 먼저 들어온 쪽부터 적혀 있어서, 내가 둘째 쪽이면 뒤집습니다. */
 export const tally = ({ side, result: R }) => [R.score, R.left].map((a) => [a[side], a[1 - side]]);
 
@@ -222,12 +235,12 @@ export const tally = ({ side, result: R }) => [R.score, R.left].map((a) => [a[si
 export function outcome(b, { again, leave, look }) {
   const R = b.view.result;
   const [area, left] = tally(b.view), win = R.win, k = win === 1 ? 0 : 1;
-  const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 함께 파괴했어요' : R.why === 'gone' ? '둘 다 자리를 비웠어요' : '영역도 체력도 똑같아요') : WHY[R.why][k];
+  const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 동시에 파괴했어요' : R.why === 'gone' ? '둘 다 자리를 비웠어요' : '영역과 남은 체력이 같아요') : WHY[R.why][k];
   const line = (t, a, c) => h('div.o-row', h('b', ko(a)), h('span', t), h('b', ko(c)));
   return h(`section.b-over.${win < 0 ? 'draw' : win ? 'win' : 'lose'}`, h('div.o-card',
     h('div.o-t', h('strong', win < 0 ? '무승부' : win ? '승리' : '패배'), h('p', why)),
     h('div.o-vs', h('div.o-row.head', h('b', '나'), h('span'), h('b', b.match.foe.name)), line('영역', ...area), line('남은 소수', ...left)),
-    b.match.practice ? h('p.set-note', '연습 대전이라 기록에는 남지 않아요.') : null,
+    b.match.practice ? h('p.set-note', '연습 대전은 전적에 기록되지 않아요.') : null,
     h('div.o-b', again && h('button.btn.main', { type: 'button', onclick: again }, '다시 하기'), h('button.btn', { type: 'button', onclick: look }, '필드 보기'), h('button.btn', { type: 'button', onclick: leave }, '나가기'))));
 }
 

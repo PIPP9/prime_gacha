@@ -63,9 +63,9 @@ declare
 begin
   perform game.allow(p);
   if p_lv = now_lv then
-    if game.free(p_user, p_n) < 1 then raise exception '가지고 있지 않은 소수예요.' using errcode = 'P0001'; end if;
-    if cost is null then raise exception '더 올릴 수 없어요.' using errcode = 'P0001'; end if;
-    if p.photon < cost then raise exception '광자가 모자라요.' using errcode = 'P0001', detail = 'photon'; end if;
+    if game.free(p_user, p_n) < 1 then raise exception '보유하지 않은 소수예요.' using errcode = 'P0001'; end if;
+    if cost is null then raise exception '이미 최고 레벨이에요.' using errcode = 'P0001'; end if;
+    if p.photon < cost then raise exception '광자가 부족해요.' using errcode = 'P0001', detail = 'photon'; end if;
     perform game.why('enhance:' || p_lv || ':' || p_n);
     insert into public.units as u (user_id, n, lv) values (p_user, p_n, p_lv + 1) on conflict (user_id, n) do update set lv = p_lv + 1;
     p.photon := p.photon - cost; p.rev := p.rev + 1;
@@ -82,8 +82,8 @@ declare
 begin
   perform game.allow(p);
   if p_st = now_st then
-    if now_st >= @STACK_MAX@ then raise exception '더 겹칠 수 없어요.' using errcode = 'P0001'; end if;
-    if game.free(p_user, p_n) < 2 then raise exception '같은 소수가 하나 더 있어야 해요.' using errcode = 'P0001'; end if;
+    if now_st >= @STACK_MAX@ then raise exception '이미 최대 단계까지 겹쳤어요.' using errcode = 'P0001'; end if;
+    if game.free(p_user, p_n) < 2 then raise exception '겹치려면 같은 소수가 1개 더 필요해요.' using errcode = 'P0001'; end if;
     insert into public.units as u (user_id, n, st, used) values (p_user, p_n, 1, 1) on conflict (user_id, n) do update set st = u.st + 1, used = u.used + 1;
     p.rev := p.rev + 1;
     update public.players set photon = p.photon, at = p.at, rev = p.rev, updated_at = now() where user_id = p_user;
@@ -106,17 +106,17 @@ begin
   select k.result into r from game.draw_keys k where k.user_id = p_user and k.key = p_key;
   if found then return r; end if;
   perform game.allow(p);
-  if p_key is null or coalesce(array_length(p_from, 1), 0) <> 3 or (select count(*) from unnest(p_from) f (n) join game.primes g using (n)) <> 3 then raise exception '소수 셋을 골라 주세요.' using errcode = '22023'; end if;
+  if p_key is null or coalesce(array_length(p_from, 1), 0) <> 3 or (select count(*) from unnest(p_from) f (n) join game.primes g using (n)) <> 3 then raise exception '재료로 쓸 소수 3개를 골라 주세요.' using errcode = '22023'; end if;
   select sum(f.n::numeric), sum(g.score) into total, worth from unnest(p_from) f (n) join game.primes g using (n);
   select * into goal from game.primes where n = total::text;
-  if not found then raise exception '더한 값이 도감에 있는 소수가 아니에요.' using errcode = 'P0001'; end if;
-  if worth < goal.score * 2 then raise exception '재료의 희소성 값이 모자라요.' using errcode = 'P0001'; end if;
+  if not found then raise exception '재료의 합이 도감에 있는 소수가 아니에요.' using errcode = 'P0001'; end if;
+  if worth < goal.score * 2 then raise exception '재료의 희소성 값이 부족해요.' using errcode = 'P0001'; end if;
   for x in select n, count(*)::integer as need from unnest(p_from) f (n) group by n loop
     c := game.free(p_user, x.n) - x.need;
-    if c < 0 then raise exception '재료로 쓸 %이(가) 모자라요.', left(x.n, 12) using errcode = 'P0001'; end if;
+    if c < 0 then raise exception '재료가 부족해요 (%).', left(x.n, 12) using errcode = 'P0001'; end if;
     -- 키운 유닛과 덱에 든 소수는 마지막 하나까지 쓰지 않습니다.
-    if c < 1 and exists (select 1 from public.units where user_id = p_user and n = x.n and (lv > 1 or st > 0)) then raise exception '키운 소수는 재료로 쓸 수 없어요.' using errcode = 'P0001'; end if;
-    if c < 1 and exists (select 1 from public.decks where user_id = p_user and x.n = any (list)) then raise exception '덱에 있는 소수는 재료로 쓸 수 없어요.' using errcode = 'P0001'; end if;
+    if c < 1 and exists (select 1 from public.units where user_id = p_user and n = x.n and (lv > 1 or st > 0)) then raise exception '강화하거나 겹친 소수는 재료로 쓸 수 없어요.' using errcode = 'P0001'; end if;
+    if c < 1 and exists (select 1 from public.decks where user_id = p_user and x.n = any (list)) then raise exception '덱에 편성한 소수는 재료로 쓸 수 없어요.' using errcode = 'P0001'; end if;
     insert into public.units as u (user_id, n, used) values (p_user, x.n, x.need) on conflict (user_id, n) do update set used = u.used + x.need;
   end loop;
   insert into public.collection as k (user_id, n, first_at) values (p_user, goal.n, t) on conflict (user_id, n) do update set copies = k.copies + 1 returning k.copies into c;
@@ -135,9 +135,9 @@ declare
   p public.players := game.lock_player(p_user);
   l text[] := coalesce(p_list, '{}');
 begin
-  if p_k is null or exists (select 1 from unnest(l) x (n) where n is null) or p_k not between 0 and @DECKS@ - 1 or cardinality(l) > @DECK_MAX@ then raise exception '덱을 저장할 수 없어요.' using errcode = '22023'; end if;
-  if (select count(distinct n) from unnest(l) x (n)) <> cardinality(l) then raise exception '같은 소수는 한 덱에 하나만 넣을 수 있어요.' using errcode = 'P0001'; end if;
-  if exists (select 1 from unnest(l) x (n) where game.free(p_user, n) < 1 or not exists (select 1 from game.primes g where g.n = x.n)) then raise exception '가지고 있지 않은 소수가 들어 있어요.' using errcode = 'P0001'; end if;
+  if p_k is null or exists (select 1 from unnest(l) x (n) where n is null) or p_k not between 0 and @DECKS@ - 1 or cardinality(l) > @DECK_MAX@ then raise exception '덱을 저장하지 못했어요.' using errcode = '22023'; end if;
+  if (select count(distinct n) from unnest(l) x (n)) <> cardinality(l) then raise exception '같은 소수는 한 덱에 하나만 편성할 수 있어요.' using errcode = 'P0001'; end if;
+  if exists (select 1 from unnest(l) x (n) where game.free(p_user, n) < 1 or not exists (select 1 from game.primes g where g.n = x.n)) then raise exception '보유하지 않은 소수가 덱에 들어 있어요.' using errcode = 'P0001'; end if;
   insert into public.decks values (p_user, p_k, l) on conflict (user_id, k) do update set list = l;
   p.rev := p.rev + 1;
   update public.players set photon = p.photon, at = p.at, rev = p.rev, updated_at = now() where user_id = p_user;
@@ -214,7 +214,7 @@ begin
     end if;
     return '{"saved": true}';
   end if;
-  raise exception '모르는 부탁이에요.' using errcode = '22023';
+  raise exception '지원하지 않는 요청이에요.' using errcode = '22023';
 end $$;
 
 -- 상대가 마쳤는지 살펴보는 가벼운 함수. 숨겨야 할 것은 아무것도 담지 않습니다.
@@ -227,7 +227,7 @@ begin
   if p_user is null then raise exception '로그인이 필요해요.' using errcode = '42501'; end if;
   -- 한꺼번에 12, 그 뒤로 1초에 1.5까지
   insert into game.peeks as o values (p_user, 11, t) on conflict (user_id) do update set level = least(12, o.level + greatest(0, extract(epoch from t - o.at)) * 1.5) - 1, at = t returning level into v;
-  if v < 0 then raise exception '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.' using errcode = 'PT429'; end if;
+  if v < 0 then raise exception '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.' using errcode = 'PT429'; end if;
   if p_match is null then
     update public.battle_queue set seen = now() where user_id = p_user;
     select jsonb_build_object('match', id) into r from public.battles where phase <> 'over' and p_user in (a, b) order by at desc limit 1;

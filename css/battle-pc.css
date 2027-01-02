@@ -24,7 +24,7 @@
 /* 넓은 화면에서는 능력치를 한 줄에 하나씩 */
 .b-right .b-stats { grid-template-columns: 1fr; gap: 8px; }
 .b-right .b-stats div { grid-column: 1 !important; grid-template-columns: 62px 1fr 34px; }
-.b-right .b-stats .s-hp.two { grid-template-columns: 62px 1fr auto; }
+.b-right .b-stats :is(.s-hp.two, .s-power) { grid-template-columns: 62px 1fr minmax(34px, auto); }
 .b-right .b-stats div .bar { grid-row: auto !important; grid-column: auto !important; height: 9px !important; }
 .b-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .b-act { min-height: 42px; min-width: 0; padding-inline: 4px; font-size: 13px; }

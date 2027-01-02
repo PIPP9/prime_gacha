@@ -46,7 +46,7 @@ const turn = async (n = 1) => {
 const scene = {
   unit: async () => { (await till(() => all('.bt-slots .bt-slot')[1])).click(); },
   fuse: async () => { named('.s-battle .pill', '합성').click(); await nap(500); all('.bt-pick')[0].click(); await nap(100); all('.bt-pick')[1].click(); },
-  how: async () => named('.s-battle .pill', '하는 법').click(),
+  how: async () => named('.s-battle .pill', '대전 방법').click(),
   find: start, place, turn,
   vs: async () => { await start(); await till(() => app.field?.phase === 'intro'); clock.rate = 30; await till(() => document.querySelector('.b-vs')); clock.rate = 0.02; },
   // 능력이 둘인 유닛을 고르고 칸의 정보까지 띄운, 가장 붐비는 장면
@@ -55,7 +55,16 @@ const scene = {
     b.select(u.id, true);
     await nap(800);
     b.peek(b.view.enemies[0]?.at ?? u.at);
-    b.tell('지금 보이고 능력이 닿는 칸을 눌러 주세요.');
+    b.tell('시야와 능력의 범위 안에 있는 칸을 골라 주세요.');
+  },
+  // 지금 위력으로는 모자라지만 가는 길에 올라서 얻는 칸(없으면 한 걸음 모자란 칸)까지 길을 정한 모습
+  gain: async () => {
+    const b = await turn(+q.get('turn') || 5), V = b.view, hit = [];
+    for (const u of V.team) for (const [i, r] of b.orders.reach(u)) if (V.worth(i) > V.power(u)) hit.push([r.take ? 0 : V.worth(i), u, i]);
+    const [, u, i] = hit.sort((a, c) => a[0] - c[0])[0];
+    b.select(u.id, true);
+    await nap(700);
+    b.tap(i);
   },
   // 맞아서 막대가 줄어드는 순간
   hit: async () => {

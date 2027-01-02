@@ -1,7 +1,6 @@
 // 도감의 정렬과 거르기
 import { josa } from './josa.js';
 
-
 export const SORTS = [['num', '작은 수부터'], ['score', '희소한 순'], ['recent', '최근 만난 순'], ['copies', '많이 만난 순']];
 
 export function select(app, { grades, own, sort, feature, query }) {

@@ -62,20 +62,20 @@ it('강화는 광자를 쓰고, 같은 요청이 두 번 와도 한 번만 오�
   assert.ok(Math.abs(store.photons() - (had - LEVEL_COST[0])) < 5);
   const again = await rpc(me)('game_enhance', { p_n: '3', p_lv: 1 });
   assert.deepEqual(again.units, { 3: [2, 0, 0] });
-  await assert.rejects(rpc(me)('game_enhance', { p_n: '17', p_lv: 1 }), /가지고 있지 않은/);
+  await assert.rejects(rpc(me)('game_enhance', { p_n: '17', p_lv: 1 }), /보유하지 않은/);
   await db.query('update public.players set photon = 100 where user_id = $1', [me]);
-  await assert.rejects(grow.enhance(at(3)), /광자가 모자라요/);
+  await assert.rejects(grow.enhance(at(3)), /광자가 부족해요/);
   await db.query('update public.players set photon = 90000 where user_id = $1', [me]);
   for (let lv = 2; lv < LEVEL_MAX; lv++) await grow.enhance(at(3));
-  await assert.rejects(grow.enhance(at(3)), /더 올릴 수 없어요/);
+  await assert.rejects(grow.enhance(at(3)), /최고 레벨/);
 });
 
 it('겹침은 남는 중복만 쓰고 다섯 단계에서 멈춘다', async () => {
   for (let k = 1; k <= STACK_MAX; k++) assert.equal(await grow.pile(at(7)), k);
   assert.equal(grow.free(at(7)), 3);
   assert.equal(store.copies(at(7)), 8);
-  await assert.rejects(grow.pile(at(7)), /더 겹칠 수 없어요/);
-  await assert.rejects(grow.pile(at(11)), /하나 더 있어야/);
+  await assert.rejects(grow.pile(at(7)), /최대 단계/);
+  await assert.rejects(grow.pile(at(11)), /1개 더 필요/);
 });
 
 it('덱은 가진 소수만 하나씩 담는다', async () => {
@@ -98,10 +98,10 @@ it('합성은 재료를 한 번만 쓰고, 키웠거나 덱에 든 마지막 하
   await store.refresh();
   assert.equal(grow.free(at(2)), 1); assert.equal(grow.free(at(11)), 1);
   const no = (l, why) => assert.rejects(rpc(me)('game_fuse', { p_from: l, p_key: randomUUID() }), why);
-  await no(['2', '2', '7'], /모자라요/);
-  await no(['5', '11', '13'], /덱에 있는/);             // 29
-  await no(['3', '5', '11'], /키운 소수/);              // 19
-  await no(['5', '5'], /셋을/); await no(['5', '5', '4'], /셋을/); await no(['5', '5', '5'], /도감에 있는/);
+  await no(['2', '2', '7'], /부족해요/);
+  await no(['5', '11', '13'], /덱에 편성한/);             // 29
+  await no(['3', '5', '11'], /강화하거나 겹친/);              // 19
+  await no(['5', '5'], /3개를/); await no(['5', '5', '4'], /3개를/); await no(['5', '5', '5'], /도감에 있는/);
 });
 
 it('장부와 점검이 강화와 합성을 알아본다', async () => {

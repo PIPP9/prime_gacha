@@ -1,7 +1,8 @@
 // 이번 턴에 내릴 행동. 눌린 칸을 뜻으로 바꾸고, 갈 수 있는 곳을 셉니다. 화면은 모르는 순수한 계산입니다.
-import { moves, rangeOf, need } from './rules/match.js';
+import { moves, rangeOf } from './rules/match.js';
 import { SKILLS } from './rules/skills.js';
 import { MARK } from './mark.js';
+import { Forecast, SHORT } from './forecast.js';
 
 export class Orders {
   constructor(view) { this.V = view; this.all = new Map(); }
@@ -24,38 +25,42 @@ export class Orders {
     const { V } = this;
     const o = this.of(u);
     const busy = this.booked(u);
-    const clean = (m) => { for (const i of busy) m.delete(i); return m; };
-    const walk = clean(V.walk(u));
-    const more = o?.path.length ? clean(V.walk(u, this.end(u), this.left(u))) : null;
+    // 다른 내 소수가 가기로 한 칸은 이미 누가 서 있는 것처럼 비켜 갑니다.
+    const W = Object.create(V, { units: { value: [...V.units, ...[...busy].map((at) => ({ alive: true, at }))] } });
+    const walk = W.walk(u);
+    const trail = o?.path.length ? W.walk(u, this.end(u), this.left(u)) : null, more = trail && new Map(trail);
     if (more) { more.delete(u.at); for (const i of o.path) more.delete(i); }
     const r = rangeOf(V.F, u);         // 공격은 움직이기 전, 지금 자리에서 먼저 합니다.
-    return { walk, more, jumps: new Set(V.jumps(u).filter((i) => !busy.has(i))), foes: V.enemies.filter((v) => V.inReach(u.at, v.at, r)), reach: r };
+    return { walk, more, trail, jumps: new Set(V.jumps(u).filter((i) => !busy.has(i))), foes: V.enemies.filter((v) => V.inReach(u.at, v.at, r)), reach: r };
   }
 
-  /** a에서 b까지, 걸음이 모자라지 않는 길 가운데 가장 많이 얻는 길 */
-  route(u, a, b, left, walk) {
-    const { V } = this, { n } = V.F;
-    const quick = V.route(walk, b);
-    if (left > 6) return quick;
-    let best = { g: -1, c: 99, path: quick };
-    const seen = new Set([a]), path = [];
-    const worth = (i) => (V.canTake(u, i) ? 1 + (V.F.land[i] ? 4 : 0) + u.bond.bits[V.F.num[i]] / 500 : 0);
-    const go = (at, rest, g, c) => {
-      if (at === b) { if (g > best.g + 1e-6 || (g > best.g - 1e-6 && c < best.c)) best = { g, c, path: [...path] }; return; }
-      const x = at % n, far = Math.max(Math.abs((b % n) - x), Math.abs(Math.floor(b / n) - Math.floor(at / n)));
-      if (far > rest) return;
-      for (const d of [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1]) {
-        const i = at + d;
-        if (seen.has(i) || (i !== b && !walk.has(i))) continue;
-        const w = V.cost(u, at, i);
-        if (!w || w > rest) continue;
-        seen.add(i); path.push(i);
-        go(i, rest - w, g + worth(i), c + w);
-        path.pop(); seen.delete(i);
-      }
-    };
-    go(a, left, 0, 0);
-    return best.path;
+  /** 지금 정한 대로 턴이 펼쳐지면 어떻게 될지. 정한 것이 바뀌면 다시 셉니다. */
+  get forecast() {
+    const key = `${this.V.turn} ${JSON.stringify(this.send())}`;
+    if (this.key !== key) { this.key = key; this.next = new Forecast(this.V, this.all.values()); this.memo = new Map(); }
+    return this.next;
+  }
+  /** 이 유닛이 앞으로 닿는 칸마다 가는 길과 도착할 때의 위력. more면 정한 길에 이어서 봅니다. */
+  reach(u, more = false) {
+    const f = this.forecast, key = `${u.id} ${more}`;
+    if (!this.memo.has(key)) {
+      const op = this.options(u), left = more ? this.left(u) : moves(this.V.F, u), walk = !more ? op.walk : left > SHORT ? op.trail : op.more, o = this.of(u);
+      this.memo.set(key, f.reach(u, more ? this.end(u) : u.at, left, walk, more ? o.path : []));
+    }
+    return this.memo.get(key);
+  }
+  /** 고른 칸까지 가는 길. 걸음이 모자라지 않는 길 가운데 가장 많이 얻는 길입니다. */
+  route(u, b, walk, more) { return this.reach(u, more).get(b)?.path || this.V.route(walk, b); }
+
+  /** 이번 턴에 그 칸을 얻을 수 있는지. { id: 얻는 유닛(없으면 -1), have: 그 순간의 위력, need, sum: 그 순간의 공명, sure: 이미 정한 행동인지, far: 멀리서 얻는지 } */
+  outlook(u, i) {
+    const f = this.forecast, { V } = this;
+    if (f.got.has(i)) { const id = f.got.get(i); return { id, sure: true, ...f.tries.get(`${id}:${i}`) }; }
+    const t = f.try(u, i);
+    if (t) return { id: -1, sure: true, ...t };
+    const o = this.of(u), a = o?.path.length ? this.reach(u, true).get(i) : null, b = a || (V.team.includes(u) ? this.reach(u).get(i) : null);
+    const sum = b ? b.at : f.S.get(u.id)?.sum ?? u.sum, have = b ? b.have : f.end(u), need = f.need(i);
+    return { id: f.open(i) && have >= need ? u.id : -1, sure: false, have, need, sum, walk: !!b };
   }
 
   /** 칸을 눌렀을 때. 무슨 일이 되었는지 돌려줍니다. */
@@ -76,8 +81,8 @@ export class Orders {
     const k = o ? o.path.indexOf(i) : -1;
     if (k >= 0) { o.path = k === o.path.length - 1 ? o.path.slice(0, -1) : o.path.slice(0, k + 1); this.#tidy(u); return 'cut'; }
     if (o?.leap === i) { o.leap = -1; this.#tidy(u); return 'stay'; }
-    if (op.more?.has(i)) { o.path.push(...this.route(u, this.end(u), i, this.left(u), op.more)); this.#tidy(u); return 'move'; }
-    if (op.walk.has(i)) { const q = this.#make(u); q.leap = -1; q.path = this.route(u, u.at, i, moves(V.F, u), op.walk); this.#tidy(u); return 'move'; }
+    if (op.more?.has(i)) { o.path.push(...this.route(u, i, op.trail, true)); this.#tidy(u); return 'move'; }
+    if (op.walk.has(i)) { const path = this.route(u, i, op.walk, false), q = this.#make(u); q.leap = -1; q.path = path; this.#tidy(u); return 'move'; }
     if (op.jumps.has(i)) { const q = this.#make(u); q.path = []; q.leap = i; this.#tidy(u); return 'leap'; }
     return 'no';
   }
@@ -103,7 +108,8 @@ export class Orders {
     }
     if (u) {
       const op = this.options(u);
-      for (const i of (op.more || op.walk).keys()) m.set(i, V.canTake(u, i) ? MARK.can : MARK.pass);
+      const to = this.reach(u, !!op.more);
+      for (const i of (op.more || op.walk).keys()) m.set(i, to.get(i)?.take ? MARK.can : MARK.pass);
       for (const i of op.jumps) if (!m.has(i)) m.set(i, MARK.leap);
       for (const v of op.foes) m.set(v.at, MARK.foe);
     }
@@ -112,7 +118,4 @@ export class Orders {
   }
   /** 서버에 보낼 모양 */
   send() { return [...this.all.values()].map((o) => ({ u: o.u, ...(o.leap >= 0 ? { leap: o.leap } : o.path.length ? { path: o.path } : {}), ...(o.skill ? { skill: o.skill, at: o.at } : o.hit >= 0 ? { hit: o.hit } : {}), ...(o.hold ? { hold: true } : {}) })); }
-  /** 어떤 칸을 얻는 데 모자란 값 */
-  short(u, i) { const { V } = this; return V.worth(i) - V.power(u); }
 }
-export { need };
