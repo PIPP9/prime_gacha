@@ -2,10 +2,10 @@
 import { h, ko } from '../common/dom.js';
 import { play, between } from '../common/anim.js';
 import { Shutter, turnStage } from '../common/shutter.js';
-import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short } from '../common/parts.js';
+import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short, goalPill } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
-import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, facesView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
 import { pcLobby } from '../../battle/lobby.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
@@ -68,7 +68,7 @@ export class PcLayout {
     const el = h('section.screen.s-draw',
       h('div.hero-title', h('small', 'SIEVE OF PRIMES'), h('h1', '체로 걸러 낸', h('br'), '단 하나의 소수')),
       have,
-      h('div.draw-dock', (this.face = faceView(app)), drawButtons(app, true)),
+      h('div.draw-dock', (this.face = facesView(app)), drawButtons(app, true)),
       h('aside.draw-side', h('div.panel.side-card', h('h3', '확정까지'), this.pity), h('div.panel.side-card.grow', h('h3', '최근 획득한 소수'), recent), h('button.pill', { type: 'button', onclick: () => this.modal('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')));
     return {
       el, update: () => {
@@ -94,6 +94,8 @@ export class PcLayout {
     const input = h('input', { id: 'codex-q', type: 'search', inputmode: 'numeric', placeholder: '소수 검색  /', autocomplete: 'off', oninput: (e) => { f.query = e.target.value; refresh(); } });
     const sort = h('select', { id: 'codex-sort', 'aria-label': '정렬', onchange: (e) => { f.sort = e.target.value; refresh(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t)));
     const feat = h('select', { id: 'codex-f', 'aria-label': '특징', onchange: (e) => { f.feature = e.target.value || null; refresh(); } });
+    const aim = h('div.aim-box');
+    const wish = () => { const x = f.feature && app.pool.featureById.get(f.feature); const n = x && !x.story ? app.store.summary.feat.get(x.id) || 0 : 0; aim.replaceChildren(...(x && !x.story ? [h('p.set-note', n < x.n ? `${ko(n)} / ${ko(x.n)}개 획득. ${app.goalOdds({ f: x })}` : `${ko(x.n)}개를 모두 모았어요.`), n < x.n && goalPill(app, { f: x })].filter(Boolean) : [])); };
     const fill = () => {
       const seen = app.store.summary.feat;
       feat.replaceChildren(h('option', { value: '' }, '모든 특징'), ...Object.entries(app.pool.categories).map(([c, t]) => { const g = h('optgroup', { label: t }, app.pool.features.filter((x) => x.cat === c && (!x.story || seen.has(x.id))).map((x) => h('option', { value: x.id }, `${x.name} (${ko(x.n)})`))); return g.children.length ? g : null; }).filter(Boolean));
@@ -118,11 +120,12 @@ export class PcLayout {
       count.textContent = `${ko(list.length)}개`;
       empty.textContent = list.length ? '' : explain(f.query, factor);
       feat.value = f.feature || '';
+      wish();
       grid?.set(list);
       if (sel < 0 && list.length) pick(list.find((i) => app.store.has(i)) ?? list[0]);
     };
     const el = h('section.screen.s-codex',
-      h('div.col-filter.panel', h('label.search', icon('search'), input), h('h3', '등급'), h('div.g-list', gbtn), h('h3', '특징'), feat, h('h3', '정렬'), sort, h('label.set-row.tight', h('span', '획득한 소수만'), own)),
+      h('div.col-filter.panel', h('label.search', icon('search'), input), h('h3', '등급'), h('div.g-list', gbtn), h('h3', '특징'), feat, aim, h('h3', '정렬'), sort, h('label.set-row.tight', h('span', '획득한 소수만'), own)),
       h('div.col-grid', h('div.sec-head', h('h2', '소수 도감'), count), scroller, empty), detail);
     return {
       el, refresh, update: (why) => {

@@ -3,10 +3,10 @@ import { h, ko } from '../common/dom.js';
 import { play, stagger, clock, between } from '../common/anim.js';
 import { Shutter, turnStage } from '../common/shutter.js';
 import { watchTurn, wide, safe } from './turn.js';
-import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip } from '../common/parts.js';
+import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip, goalPill } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
-import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, facesView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
 import { mobileLobby } from '../../battle/lobby.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
@@ -73,7 +73,7 @@ export class MobileLayout {
   #draw() {
     const { app } = this;
     this.hint = h('p.stage-hint');
-    const el = h('section.screen.s-draw', h('div.draw-top', this.hint, h('button.pill', { type: 'button', onclick: () => this.sheet('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')), h('div.draw-bottom', (this.face = faceView(app)), this.pity, drawButtons(app)));
+    const el = h('section.screen.s-draw', h('div.draw-top', this.hint, h('button.pill', { type: 'button', onclick: () => this.sheet('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')), h('div.draw-bottom', (this.face = facesView(app)), this.pity, drawButtons(app)));
     return { el, update: () => { this.pity.update(); this.face.update(); const s = app.store.summary; this.hint.replaceChildren(h('b', ko(s.own)), ` / ${ko(app.pool.size)}개 수집`); } };
   }
 
@@ -123,16 +123,16 @@ export class MobileLayout {
   }
 
   #trait(f, seen) {
-    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.#openTrait(f, seen); } },
+    return h(`button.trait${seen ? '.seen' : ''}`, { type: 'button', onclick: () => { this.app.sound.tap(); this.openTrait(f, seen); } },
       h('div.tr-t', h('strong', f.name), h('b', `+${f.w}`)),
       h('p', f.desc),
       h('div.tr-b', h('div.bar', h('i', { style: { transform: `scaleX(${seen / f.n})` } })), h('small', `${ko(seen)} / ${ko(f.n)}`)));
   }
 
-  #openTrait(f, seen) {
+  openTrait(f, seen = this.app.store.summary.feat.get(f.id) || 0) {
     if (f.story) { if (seen) this.openPrime(f.members[0]); else this.app.sound.deny(); return; }
     const go = () => { this.closeSheet(); Object.assign(this.filter, { feature: f.id, query: '', own: false, grades: new Set() }); this.app.go('codex'); };
-    this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 소수 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이에요. 지금까지 ${ko(seen)}개를 획득했어요.`), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 보기')));
+    this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 소수 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이에요. 지금까지 ${ko(seen)}개를 획득했어요.${seen < f.n ? ` ${this.app.goalOdds({ f })}` : ''}`), h('div.two-b', seen < f.n && goalPill(this.app, { f }), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 보기'))));
   }
 
   #log() { const v = logView(this.app, { onopen: (i) => this.openPrime(i) }); return { el: h('section.screen.s-log', h('div.scroll', v)), update: (w) => { if (w === 'enter' || w === 'replace') v.update(); } }; }
@@ -161,7 +161,7 @@ export class MobileLayout {
 
   reveal(item, { single }) { return revealView(this.app, item, { single, ...this.big }); }
   summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }
-  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width, max: () => (wide() ? 56 : 84), onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
+  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width, max: () => (wide() ? 56 : 84), onfeature: (f) => this.openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
   shortage(n) {
     const need = this.app.store.cost(n) - this.app.store.photons();
     this.app.toast(`광자가 ${ko(need)}개 부족해요. 약 ${Math.ceil(need / 60)}분 후에 충전돼요.`);

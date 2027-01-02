@@ -28,7 +28,8 @@
 [data-turn=wide] .draw-top { height: 48px; justify-content: flex-start; gap: 14px; }
 [data-turn=wide] .draw-bottom { position: absolute; right: var(--pr); top: calc(54px + var(--safe-t)); bottom: calc(12px + var(--safe-b)); width: clamp(280px, 38vw, 350px); display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; pointer-events: none; }
 [data-turn=wide] .draw-bottom > * { pointer-events: auto; flex: none; }
-[data-turn=wide] .draw-bottom .face { align-self: flex-end; min-height: 40px; }
+[data-turn=wide] .draw-bottom .faces { align-self: flex-end; }
+[data-turn=wide] .draw-bottom .face { min-height: 40px; }
 [data-turn=wide] .pities { grid-template-columns: 1fr; gap: 8px; padding: 9px 14px 11px; }
 [data-turn=wide] .pities .pity { grid-template-columns: 1fr auto; }
 [data-turn=wide] .pities .pity em { display: inline; }

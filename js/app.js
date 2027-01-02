@@ -16,6 +16,10 @@ import { reprice } from './ui/common/price.js';
 import { Director } from './ui/common/director.js';
 import { News } from './ui/common/news.js';
 import { Lobby } from './battle/lobby.js';
+import * as target from './core/goal.js';
+import { REAL } from './core/odds.js';
+import { MULTI } from './core/gacha.js';
+import { GRADES } from './core/grades.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
 const TABS = ['draw', 'battle', 'codex', 'traits', 'log', 'reward'];
@@ -240,6 +244,16 @@ class App {
     const L = new Lobby(this);
     if (!L.on) return { label: '기본 덱으로 연습', go: () => L.practice() };
     return { label: '이 소수로 연습', no: L.units.includes(i) ? '' : '합성 재료로 모두 사용해서 지금은 대전에 나갈 수 없어요', go: () => L.practice(i) };
+  }
+
+  /** 목표로 둔 소수나 특징. 이 기기에만 적어 둡니다. */
+  get goal() { return target.read(this.pool, json.get('pg.goal', null)); }
+  setGoal(goal) { json.set('pg.goal', target.write(this.pool, goal)); this.layout.update('goal'); }
+  isGoal(x) { const g = this.goal; return !!g && (x.f ? g.f === x.f : g.i === x.i); }
+  /** 11연 뽑기 한 번에 그 목표의 새 소수가 나올 확률을 한 문장으로 */
+  goalOdds(goal) {
+    const p = target.chance(this.pool, this.store, goal, this.store.dated ? GRADES.map((G) => G.rate) : REAL, MULTI);
+    return p > 0.985 ? `${MULTI}연 뽑기 한 번이면 거의 항상 새로 나와요.` : `${MULTI}연 뽑기 한 번에 ${goal.f ? '새로 ' : ''}나올 확률은 약 ${target.percent(p)}예요.`;
   }
 
   toast(text) {

@@ -9,6 +9,7 @@ import { COST, MULTI, MULTI_COST, PITY } from '../../core/gacha.js';
 import { CHARGE, fresh } from '../../core/store.js';
 import { josa } from './josa.js';
 import { spot, best } from '../../core/spot.js';
+import { hit, progress } from '../../core/goal.js';
 
 const SLICES = 7;
 
@@ -62,7 +63,7 @@ export function revealView(app, item, { single, width, max }) {
   const leave = app.layers.open(() => done(0), () => done(0));
   const el = h(`section.reveal.g${item.g}`, { role: 'dialog', 'aria-label': `${G.name} 등급 소수 ${s}` },
     h('div.rv-main',
-      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.demo ? h('em', item.demo) : item.isNew ? h('em.new', '첫 획득') : h('em', `${item.copies}번째 획득`, photon(item.refund, '.plus'))),
+      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.demo ? h('em', item.demo) : item.isNew ? h('em.new', hit(pool, app.goal, [item]) ? '목표 획득' : '첫 획득') : h('em', `${item.copies}번째 획득`, photon(item.refund, '.plus'))),
       num,
       h('p.rv-sub', [ord && `${ko(ord)}번째 소수`, s.length > 5 && `${s.length}자리`].filter(Boolean).join(' · '))),
     h('div.rv-info',
@@ -106,7 +107,7 @@ export function summaryView(app, r, { spotlight, open }) {
     return el;
   });
   const news = r.items.filter((x) => x.isNew).length;
-  const S = spot(pool, app.store.summary.feat, r.items);
+  const S = spot(pool, app.store.summary.feat, r.items, app.goal);
   const star = h(`button.sm-spot.g${pool.grade[S.i]}`, { type: 'button', onclick: () => { sound.tap(); open(S.i); } },
     emblem(pool.grade[S.i]), h('span.sp-t', h('small', S.label), h('strong', h('b', short(pool.nums[S.i], 12)), S.title && h('i', S.title))), h('p', S.line), icon('right'));
   const el = h('section.summary', { role: 'dialog', 'aria-label': `${MULTI}연 뽑기 결과`, onclick: (e) => { if (e.target === el) fast = true; } },
@@ -123,7 +124,7 @@ export function summaryView(app, r, { spotlight, open }) {
         if (!fast && !clock.reduced) await wait(g >= 3 ? 420 : 130);
         if (g >= 3) plates[k].classList.add('charge');
         if (g >= 3 && !fast && !clock.reduced) { sound.step(g); await wait(380); }
-        if (g >= 4) await spotlight(r.items[k]);
+        if (g >= 4 || (S.label === '목표 달성' && S.i === r.items[k].i && r.items[k].isNew)) await spotlight(r.items[k]);        // 목표를 이룬 소수는 등급이 낮아도 크게 공개합니다.
         plates[k].classList.add('open');
         if (!fast) sound.flip(k, g);
       }
@@ -176,6 +177,33 @@ export function faceView(app) {
     el.replaceChildren(emblem(g), h('b', short(app.pool.nums[i], 12)), h('small', '대표 소수'));
   };
   el.update();
+  return el;
+}
+
+/** 첫 화면에 보이는 목표. 누르면 그 소수나 특징이 열리고, 다 모은 목표는 그때 거둡니다. */
+export function goalView(app) {
+  const el = h('button.face.aim', { type: 'button', onclick: () => {
+    const { goal } = app;
+    app.sound.tap();
+    if (progress(app.store, goal).done) app.setGoal(null);
+    if (goal.f) app.layout.openTrait(goal.f); else app.layout.openPrime(goal.i);
+  } });
+  el.update = () => {
+    const { goal } = app;
+    el.hidden = !goal;
+    if (!goal) return;
+    const { have, all, done } = progress(app.store, goal);
+    el.className = `face aim${goal.f ? '' : ` g${app.pool.grade[goal.i]}`}${done ? ' done' : ''}`;
+    el.replaceChildren(icon('aim'), h(`b${goal.f ? '.t' : ''}`, goal.f ? goal.f.name : short(app.pool.nums[goal.i], 7)), h('small', done ? '달성' : goal.f ? `${ko(have)} / ${ko(all)}` : '목표'));
+  };
+  return el;
+}
+
+/** 첫 화면의 대표 소수와 목표를 한 줄에 놓습니다. */
+export function facesView(app) {
+  const face = faceView(app), goal = goalView(app);
+  const el = h('div.faces', face, goal);
+  el.update = () => { face.update(); goal.update(); el.hidden = face.hidden && goal.hidden; el.classList.toggle('two', !face.hidden && !goal.hidden); };
   return el;
 }
 

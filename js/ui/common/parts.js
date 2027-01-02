@@ -62,6 +62,7 @@ const ICONS = {
   search: 'M10.5 3.5 17 7.2V14.2L10.5 18 4 14.2V7.2Z M16 15.5 21 21',
   info: 'M12 2 21 7V17L12 22 3 17V7Z M12 11V17 M12 7V8.4',
   left: 'M15 4 7 12 15 20', right: 'M9 4 17 12 9 20', down: 'M4 9 12 17 20 9',
+  aim: 'M12 3 21 12 12 21 3 12Z M12 9.2 14.8 12 12 14.8 9.2 12Z M12 1V5 M12 19V23 M1 12H5 M19 12H23',
   lock: 'M6 11H18V21H6Z M8.5 11V6.5L12 3 15.5 6.5V11',
   user: 'M12 3 16 6V10L12 13 8 10V6Z M3 21 6 16H18L21 21Z',
 };
@@ -121,10 +122,21 @@ export function dossier(app, i, { width = 320, max = 84, onfeature } = {}) {
     h('div.dos-num', number(pool.nums[i], width, max)),
     h('ul.dos-facts', facts.map((t) => h('li', t))),
     meter(pool.score[i]),
-    own && actions(app, i),
+    own ? actions(app, i) : wish(app, { i }),
     h('div.dos-head', h('span', `특징 ${tags.length}가지`), h('small', own ? '가중치를 모두 더한 값이 희소성 값이에요.' : '획득하면 특징이 모두 공개돼요.')),
     h('div.feats', tags.map((f) => featureRow(pool, f, i, { locked: !own, onclick: own && onfeature ? () => onfeature(f) : undefined }))));
 }
+
+/** 목표로 두거나 거두는 버튼 */
+export function goalPill(app, goal) {
+  const el = h('button.pill.aim', { type: 'button', onclick: () => { const on = app.isGoal(goal); app.setGoal(on ? null : goal); app.sound.tap(); el.update(); app.toast(on ? '목표를 해제했어요' : '목표로 설정했어요. 뽑기 화면에서 볼 수 있어요'); } });
+  el.update = () => { const on = app.isGoal(goal); el.setAttribute('aria-pressed', String(on)); el.replaceChildren(icon('aim'), on ? '목표' : '목표로 설정'); };
+  el.update();
+  return el;
+}
+
+/** 아직 없는 소수로 할 수 있는 일 */
+const wish = (app, goal) => h('div.wish', h('div.dos-act', goalPill(app, goal)), h('p.set-note', app.goalOdds(goal)));
 
 /** 획득한 소수로 할 수 있는 일 */
 function actions(app, i) {
