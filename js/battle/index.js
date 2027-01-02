@@ -85,8 +85,10 @@ class Battle {
     // 위의 목표 글과 아래의 정보판에 가리지 않는 곳에, 필드의 네모를 꼭 맞게 넣습니다.
     const { F } = this.view, { n } = F, live = [...F.hole.keys()].filter((c) => !F.hole[c]), X = live.map((c) => c % n), Y = live.map((c) => Math.floor(c / n));
     const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), flat = w > hh, pc = !f.box;
-    const box = pc ? [0.25, 90 / hh, 0.75, 1 - 170 / hh] : flat ? [f.box[0], 88 / hh, f.box[2], 1 - 74 / hh] : [0.03, 142 / hh, 0.97, 1 - 296 / hh];
-    const pitch = 1.2, cell = Math.min(pc ? 104 : 84, (w * (box[2] - box[0])) / (x1 - x0 + 1.5), (hh * (box[3] - box[1])) / ((y1 - y0 + 1.5) * 0.98));
+    const fit = (q) => Math.min(pc ? 104 : 84, (w * (q[2] - q[0])) / (x1 - x0 + 1.5), (hh * (q[3] - q[1])) / ((y1 - y0 + 1.5) * 0.98));
+    let box = pc ? [0.25, 90 / hh, 0.75, 1 - 170 / hh] : flat ? [f.box[0], 88 / hh, f.box[2], 1 - 74 / hh] : [0.03, 140 / hh, 0.97, 1 - 336 / hh];
+    if (!pc && !flat && fit(box) < 44) box = [0.03, 140 / hh, 0.97, 1 - 246 / hh];      // 키가 작은 화면에서는 칸의 정보가 필드 아래쪽을 조금 가리더라도 칸을 크게 둡니다.
+    const pitch = 1.2, cell = fit(box);
     return { ...f, pitch, cell, box, mid: [(x0 + x1 + 1 - n) / 2, (y0 + y1 + 1 - n) / 2], shift: box[0] + box[2] - 1, lift: 0.5 - (box[1] + box[3]) / 2, lean: 0.5 - (box[1] + box[3]) / 2 };
   }
 
