@@ -8,6 +8,7 @@ import { GRADES } from '../../core/grades.js';
 import { COST, MULTI, MULTI_COST, PITY } from '../../core/gacha.js';
 import { CHARGE, fresh } from '../../core/store.js';
 import { josa } from './josa.js';
+import { spot, best } from '../../core/spot.js';
 
 const SLICES = 7;
 
@@ -99,15 +100,18 @@ export function summaryView(app, r, { spotlight, open }) {
   const leave = app.layers.open(next, next);
   const plates = r.items.map((item) => {
     const s = pool.nums[item.i];
-    const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}`, onclick: () => { if (foot.classList.contains('on')) { sound.tap(); open(item.i); } else fast = true; } },
+    const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}, ${item.isNew ? `첫 획득, ${best(pool, item.i).name}` : `${item.copies}번째 획득`}`, onclick: () => { if (foot.classList.contains('on')) { sound.tap(); open(item.i); } else fast = true; } },
       h('span.pl-in', h('span.pl-back', icon('draw')),
-        h('span.pl-face', emblem(item.g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('small', item.isNew ? '첫 획득' : `×${item.copies}`))));
+        h('span.pl-face', emblem(item.g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), item.isNew ? h('small.new', best(pool, item.i).name) : h('small', `×${item.copies}`))));
     return el;
   });
   const news = r.items.filter((x) => x.isNew).length;
+  const S = spot(pool, app.store.summary.feat, r.items);
+  const star = h(`button.sm-spot.g${pool.grade[S.i]}`, { type: 'button', onclick: () => { sound.tap(); open(S.i); } },
+    emblem(pool.grade[S.i]), h('span.sp-t', h('small', S.label), h('strong', h('b', short(pool.nums[S.i], 12)), S.title && h('i', S.title))), h('p', S.line), icon('right'));
   const el = h('section.summary', { role: 'dialog', 'aria-label': `${MULTI}연 뽑기 결과`, onclick: (e) => { if (e.target === el) fast = true; } },
     h('header', h('h2', `${MULTI}연 뽑기 결과`), h('p', `새로운 소수 ${news}개`, r.refund > 0 && [' · 돌려받은 광자 ', h('b', ko(r.refund))])),
-    h('div.plates', plates), foot);
+    star, h('div.plates', plates), foot);
   return {
     el, result,
     async enter() {
@@ -124,6 +128,8 @@ export function summaryView(app, r, { spotlight, open }) {
         if (!fast) sound.flip(k, g);
       }
       foot.classList.add('on');
+      star.classList.add('on');
+      play(star, [{ opacity: 0, transform: 'translateX(-22px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 120 });
       play(foot, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 420);
     },
   };

@@ -150,7 +150,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .feat-bar { height: 2px; margin: 4px 0 5px; background: var(--fill); }
 .feat-bar i { display: block; height: 100%; width: calc(var(--w) * 100%); background: var(--g, var(--blue)); }
 .feat p { font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
-.feat em { font-style: normal; font-weight: 600; color: var(--gi, var(--blue2)); margin-right: 2px; }
+.feat em { display: block; font-style: normal; font-weight: 600; font-size: 13.5px; line-height: 1.5; color: var(--gi, var(--blue2)); overflow-wrap: anywhere; }
 .feat.locked { opacity: .72; }
 
 .meter { position: relative; height: 8px; margin: 10px 0 12px; }
@@ -301,7 +301,19 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 .pl-face .emblem { width: 34px; height: 34px; }
 .pl-face b { font: 700 22px/1.1 var(--num); color: var(--gi); }
 .pl-face b.s { font-size: 16px; }
-.pl-face small { font-size: 12px; color: var(--ink2); }
+.pl-face small { max-width: calc(100% - 12px); font-size: 12px; line-height: 1.25; color: var(--ink2); text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
+.pl-face small.new { color: var(--gi); font-weight: 600; }
+/* 11연 결과에서 눈여겨볼 소수 하나 */
+.sm-spot { visibility: hidden; --c: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; padding: 10px 14px; text-align: left; background: linear-gradient(112deg, #fff 0 46%, color-mix(in srgb, var(--g2) 40%, #fff) 46.2% 82%, color-mix(in srgb, var(--g2) 70%, #fff) 82.2%); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%); }
+.sm-spot.on { visibility: visible; }
+.sm-spot .emblem { width: 34px; height: 34px; grid-row: 1 / span 2; }
+.sm-spot .icon { width: 18px; height: 18px; color: var(--gi); grid-column: 3; grid-row: 1 / span 2; }
+.sp-t { display: grid; min-width: 0; }
+.sp-t small { font-size: 12px; color: var(--ink2); }
+.sp-t strong { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.sp-t b { font: 700 18px/1.2 var(--num); color: var(--gi); }
+.sp-t i { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+.sm-spot p { grid-column: 2; font-size: 13px; line-height: 1.4; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .plate.open .pl-in { transform: rotateY(180deg); }
 .plate.charge .pl-back { background: linear-gradient(118deg, #fff 0 38%, var(--g2) 38.3% 68%, var(--g) 68.3%); color: #fff; animation: charge .38s ease-in both; }
 @keyframes charge { to { filter: brightness(1.5); transform: scale(1.06); } }

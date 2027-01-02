@@ -1,5 +1,6 @@
 // 두 레이아웃이 함께 쓰는 작은 부품들. 배치는 각 레이아웃의 CSS가 따로 정합니다.
 import { h, svg, ko, date } from './dom.js';
+import { proof } from '../../core/proof.js';
 import { GRADES } from '../../core/grades.js';
 import { comma } from '../../core/pool.js';
 import { levels, gem as grownGem } from './look.js';
@@ -86,11 +87,11 @@ export const gradeChip = (g) => h(`span.chip.g${g}`, emblem(g), GRADES[g].name);
 
 /** 특징 한 줄 */
 export function featureRow(pool, f, i, { locked = false, onclick } = {}) {
-  const note = i === undefined ? '' : pool.note(f, i);
+  const note = i === undefined ? '' : pool.note(f, i) || proof(pool, f, i);
   return h(`${onclick ? 'button' : 'div'}.feat${f.story ? '.story' : ''}${locked ? '.locked' : ''}`, onclick ? { onclick, type: 'button' } : {},
     h('div.feat-top', h('strong', locked ? '숨겨진 특징' : f.name), h('span.feat-w', `+${f.w}`)),
     h('div.feat-bar', h('i', { style: { '--w': Math.max(0.02, f.w / 132) } })),
-    !locked && h('p', note && h('em', note), note && ' ', f.desc));
+    !locked && h('p', f.desc), !locked && note && h('em', note));
 }
 
 /** 아직 발견하지 못한 이야기는 한 칸에 모읍니다. 작은 마름모 하나가 이야기 하나입니다. */
