@@ -290,7 +290,7 @@ class Battle {
     this.ui.update();
     if (!d.events) { V.meet(d); V.apply(d); arena.board.sync(); this.#turn(); return; }      // 한 턴을 넘게 놓쳤으면 지금 모습만 받습니다.
     const gaze = async (i) => { if (!arena.sees(i)) await arena.look(i, { ms: 380 }); };
-    await playTurn(arena.board, d, { sound: this.app.sound, gaze, hurt: (id, hp, cover, by) => hurt(this.root, V.units[id], hp, cover, by), float: (at, t, mine, strong) => arena.float(at, t, `${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
+    await playTurn(arena.board, d, { sound: this.app.sound, gaze, hurt: (id, hp, cover, by) => hurt(this.root, V.units[id], hp, cover, by), float: (at, t, mine, strong) => arena.float(at, t, `${t[0] === '+' ? '' : '.hit'}${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
     if (this.closed) return;
     this.#turn();
   }

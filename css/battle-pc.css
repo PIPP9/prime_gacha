@@ -58,3 +58,5 @@
 .m-txt span { font-size: 18px; }
 .b-float { font-size: 22px; }
 .b-float.strong { font-size: 30px; }
+.b-float.hit { font-size: 18px; }
+.b-float.hit.strong { font-size: 24px; }

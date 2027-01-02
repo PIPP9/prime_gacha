@@ -168,11 +168,22 @@ export class Arena {
     if (!this.tips) return;
     const el = h(`b.b-float${cls}`, text);
     this.tips.append(el);
-    const f = { at, el, t: 0, life: cls.includes('name') ? 1.3 : 1 };
+    const f = { at, el, t: 0, life: cls.includes('name') ? 1.3 : cls.includes('hit') ? 1.25 : 1, side: cls.includes('hit') ? this.#side(at) : 0 };
     this.floats.add(f);
     this.#pin(f);
   }
-  #pin(f) { const p = this.cam.vp && this.cam.project([f.at[0], f.at[1] + 0.25 + f.t * 0.75, f.at[2]]); const k = this.size[0] / (this.cam.size?.[0] || 1); f.el.style.transform = p ? `translate(${(p[0] * k).toFixed(1)}px, ${(p[1] * k).toFixed(1)}px) translate(-50%, -100%)` : 'translate(-999px, 0)'; f.el.style.opacity = f.t > f.life * 0.65 ? String(1 - (f.t / f.life - 0.65) / 0.35) : 1; }
+  /** 깎인 양은 이름표를 가리지 않게 옆에 둡니다. 오른쪽에 다른 소수가 붙어 있으면 왼쪽에 둡니다. */
+  #side(at) {
+    const p = this.cam.vp && this.cam.project(at); if (!p) return 1;
+    const k = this.size[0] / (this.cam.size?.[0] || 1);
+    for (const g of this.board.figs.values()) {
+      const q = this.cam.project([g.at[0], at[1], g.at[2]]); if (!q) continue;
+      const dx = (q[0] - p[0]) * k;
+      if (dx > 12 && dx < 120 && Math.abs(q[1] - p[1]) * k < 26) return -1;
+    }
+    return 1;
+  }
+  #pin(f) { const p = this.cam.vp && this.cam.project([f.at[0], f.at[1] + 0.25 + f.t * (f.side ? 0.2 : 0.75), f.at[2]]); const k = this.size[0] / (this.cam.size?.[0] || 1); f.el.style.transform = p ? `translate(${(p[0] * k).toFixed(1)}px, ${(p[1] * k).toFixed(1)}px) ${f.side ? `translate(${f.side > 0 ? '34px' : 'calc(-100% - 34px)'}, -70%)` : 'translate(-50%, -100%)'}` : 'translate(-999px, 0)'; f.el.style.opacity = f.t > f.life * 0.65 ? String(1 - (f.t / f.life - 0.65) / 0.35) : 1; }
 
   frame(ms) {
     if (this.lost) return;
