@@ -11,6 +11,7 @@ import { SKILLS } from './rules/skills.js';
 import { LocalMatch, sample } from './session.js';
 import { OnlineMatch, ONLINE } from './online.js';
 import { RULES } from './rules/match.js';
+import { howto } from './howto.js';
 import { statRow, leaps } from './ui/parts.js';
 
 const LEVELS = [['쉬움', 0], ['보통', 1], ['어려움', 2]];
@@ -131,7 +132,7 @@ function starter(L, paint) {
   const S = SIZES[L.k];
   return h('div.bt-start.panel',
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
-    h('p.set-note', `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`),
+    h('div.bt-say', h('p.set-note', `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전하는 법', howto()); } }, '하는 법')),
     h('div.bt-go', h('div.bt-foe', h('small', '상대의 실력'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h(`button.btn${L.judge ? '' : '.main'}`, { type: 'button', onclick: () => L.practice() }, '연습 대전')),
     L.judge && h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', h('small', L.k >= ONLINE ? '이 크기는 연습만 할 수 있어요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))));
 }
@@ -243,6 +244,7 @@ export function fuseView(L, first = -1, done = () => {}) {
 /** 모바일: 위에서부터 시작 판, 덱, 내 소수. 소수를 누르면 시트가 올라옵니다. */
 export function mobileLobby(app, { sheet, close }) {
   const L = new Lobby(app);
+  L.show = sheet;
   const top = h('div.bt-top');
   const scroll = h('div.scroll', top);
   const el = h('section.screen.s-battle', scroll);
@@ -265,6 +267,7 @@ export function mobileLobby(app, { sheet, close }) {
 /** PC: 왼쪽에 덱과 시작 판, 가운데에 내 소수, 오른쪽에 고른 소수를 펼쳐 둡니다. */
 export function pcLobby(app, { modal, close }) {
   const L = new Lobby(app);
+  L.show = modal;
   const left = h('div.bt-left'), scroll = h('div.scroll'), head = h('div.bt-head'), side = h('aside.detail.panel');
   const el = h('section.screen.s-battle', left, h('div.bt-mid', head, scroll), side);
   const open = (i) => {

@@ -413,6 +413,14 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .bt-note { --glass: rgba(214, 234, 253, .9); }
 .bt-note strong { font-weight: 600; }
 .bt-start { --glass: rgba(240, 248, 255, .9); padding: 13px 15px 15px; display: grid; gap: 9px; }
+.bt-say { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bt-say .pill { flex: none; }
+.bt-how { display: grid; gap: 14px; max-width: 520px; }
+.bt-how ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.bt-how li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+.bt-how li i { display: grid; place-items: center; height: 30px; background: var(--blue); color: #fff; font: 700 15px/1 var(--num); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.bt-how b { font-size: 15.5px; }
+.bt-how p { margin: 2px 0 0; color: var(--ink2); font-size: 14px; line-height: 1.5; }
 .bt-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .bt-sizes button { display: grid; justify-items: center; align-content: center; min-height: 46px; background: var(--fill); color: var(--ink2); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); line-height: 1.2; }
 .bt-sizes b { font-weight: 600; font-size: 14px; }
