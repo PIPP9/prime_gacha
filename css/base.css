@@ -95,6 +95,7 @@ button:disabled { cursor: default; }
 .lack { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .lack .icon { width: 1.15em; height: 1.15em; stroke-width: 2.2; }
 .lack b { font: inherit; }
+[data-placing] .btn.draw { filter: saturate(.5) brightness(1.05); }      /* 저장할 곳을 확인하는 동안 */
 .photon.plus b::before { content: "+"; }
 .pill { --c: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; font-size: 13.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .pill[aria-pressed=true], .pill.tag { background: var(--blue); color: #fff; box-shadow: none; }

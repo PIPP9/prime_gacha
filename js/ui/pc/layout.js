@@ -185,7 +185,8 @@ export class PcLayout {
   openPrime(i) { if (this.app.tab === 'codex' && !this.app.director.busy) { this.pick(i); return; } this.modal(null, dossier(this.app, i, { width: 460, onfeature: (f) => { if (this.app.director.busy) return; this.closeModal(); if (f.story) this.openPrime(f.members[0]); else this.openTrait(f); } })); }
   shortage(n) { const need = this.app.store.cost(n) - this.app.store.photons(); this.app.toast(`광자가 ${ko(need)}개 부족해요. 약 ${Math.ceil(need / 60)}분 후에 충전돼요.`); }
 
-  pop(title, body) { this.modal(title, body); }
+  /** done은 창이 어떻게 닫히든 한 번 불립니다. */
+  pop(title, body, done) { this.modal(title, body); this.done = done; }
 
   modal(title, body) {
     this.closeModal(true);
@@ -207,6 +208,7 @@ export class PcLayout {
     this.dialog = null;
     this.leave();
     this.body = null;
+    const { done } = this; this.done = null; done?.();
     if (!quiet) this.app.sound.tap();
     el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => el.remove());
     return true;
