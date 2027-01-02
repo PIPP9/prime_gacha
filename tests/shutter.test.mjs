@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Anim, pass, reel, time } from './fakes.mjs';
 
 class El {
-  constructor() { this.kids = []; this.cls = new Set(); this.style = { setProperty() {} }; this.inert = false; const c = this.cls; this.classList = { add: (x) => c.add(x), remove: (x) => c.delete(x) }; Object.assign(this, { offsetWidth: 412, offsetHeight: 760, offsetLeft: 0, offsetTop: 0 }); }
+  constructor() { this.kids = []; this.cls = new Set(); this.style = { setProperty() {} }; this.inert = false; const c = this.cls; this.classList = { add: (x) => c.add(x), remove: (...x) => x.forEach((y) => c.delete(y)), toggle: (x, on) => (on ? c.add(x) : c.delete(x)) }; Object.assign(this, { offsetWidth: 412, offsetHeight: 760, offsetLeft: 0, offsetTop: 0 }); }
   append(...a) { for (const x of a) if (x instanceof El) { x.up = this; this.kids.push(x); } }
   remove() { if (this.up) this.up.kids = this.up.kids.filter((x) => x !== this); this.up = null; }
   replaceChildren(...a) { for (const x of [...this.kids]) x.remove(); this.append(...a); }
@@ -14,9 +14,11 @@ class El {
   animate(f, o) { return (this.anim = new Anim(f, o)); }
 }
 globalThis.Node = El;
+globalThis.location = { search: '' };
+globalThis.devicePixelRatio = 3;
 globalThis.addEventListener = () => {};
 globalThis.document = { createElement: () => new El(), createElementNS: () => new El(), timeline: { get currentTime() { return time.now; } } };
-const { Shutter, measure, edges, shift, dawn } = await import('../js/ui/common/shutter.js');
+const { Shutter, measure, edges, shift, cut, dawn } = await import('../js/ui/common/shutter.js');
 const { tick, clock } = await import('../js/ui/common/anim.js');
 
 const K = Math.tan((18 * Math.PI) / 180);
@@ -65,6 +67,14 @@ test('자르는 상자의 기운 변이 날과 겹치고, 상자는 남길 쪽�
   }
 });
 
+test('clip-path로 자르는 선도 같은 자리, 같은 기울기다', () => {
+  const m = measure({ w: 412, h: 760, y: 56, ph: 640 });
+  for (const side of [1, -1]) {
+    const [x1, y1, x2, y2] = cut(300, m, side).match(/-?[\d.]+px/g).map(parseFloat).slice(2, 6);
+    assert.ok(Math.abs((x1 - x2) / (y2 - y1) - K) < 0.001 && Math.abs(x1 + (y1 + 56) * K - 300) < 0.2);
+  }
+});
+
 const rig = () => {
   const root = new El(), main = new El(), log = [];
   root.append(main);
@@ -74,7 +84,7 @@ const rig = () => {
   const go = (n, first) => s.go(P[n], () => log.push(n), first);
   go('a', true);
   const on = () => main.kids.map((x) => x.n).join('');
-  const clean = () => { for (const x of Object.values(P)) assert.deepEqual([x.inert, x.cls.has('cut'), !!x.film], [false, false, false]); assert.equal(root.kids.length, 1); assert.equal(reel.size, 0, '남은 움직임이 없다'); };
+  const clean = () => { for (const x of Object.values(P)) assert.deepEqual([x.inert, x.cls.has('cut') || x.cls.has('box'), !!x.film], [false, false, false]); assert.equal(root.kids.length, 1); assert.equal(reel.size, 0, '남은 움직임이 없다'); };
   return { s, go, on, log, P, clean, run: (ms) => { for (let t = 0; t < ms; t += 16) { pass(16); tick(16); } } };
 };
 
@@ -95,7 +105,8 @@ test('한 번 누르면 한 번 지나가고 흔적이 남지 않는다', () => 
   assert.equal(r.go('b'), false);
 });
 
-test('빠르게 여러 번 누르면 마지막 것만 남는다', () => {
+for (const dpr of [1, 3]) test(`빠르게 여러 번 누르면 마지막 것만 남는다 (점 밀도 ${dpr})`, () => {
+  globalThis.devicePixelRatio = dpr;
   const r = rig();
   r.go('b'); r.run(60); r.go('c'); r.run(60); r.go('d');
   assert.equal(r.on(), 'ad', '아직 안 보인 화면은 갈아 끼운다');
@@ -104,7 +115,8 @@ test('빠르게 여러 번 누르면 마지막 것만 남는다', () => {
   r.clean();
 });
 
-test('이미 드러나기 시작했으면 마저 지나간 뒤 마지막 화면으로 간다', () => {
+for (const dpr of [1, 3]) test(`이미 드러나기 시작했으면 마저 지나간 뒤 마지막 화면으로 간다 (점 밀도 ${dpr})`, () => {
+  globalThis.devicePixelRatio = dpr;
   const r = rig();
   r.go('b'); r.run(560); r.go('c'); r.go('d'); r.go('a');
   assert.equal(r.on(), 'ab');
@@ -115,14 +127,16 @@ test('이미 드러나기 시작했으면 마저 지나간 뒤 마지막 화면�
   r.clean();
 });
 
-test('떠나온 화면으로 바로 되돌아가도 멈추지 않는다', () => {
+for (const dpr of [1, 3]) test(`떠나온 화면으로 바로 되돌아가도 멈추지 않는다 (점 밀도 ${dpr})`, () => {
+  globalThis.devicePixelRatio = dpr;
   const r = rig();
   r.go('b'); r.run(40); r.go('a'); r.run(2000);
   assert.equal(r.on(), 'a');
   r.clean();
 });
 
-test('뽑기가 시작되면 지나가던 막을 바로 끝낸다', () => {
+for (const dpr of [1, 3]) test(`뽑기가 시작되면 지나가던 막을 바로 끝낸다 (점 밀도 ${dpr})`, () => {
+  globalThis.devicePixelRatio = dpr;
   const r = rig();
   r.go('b'); r.run(560); r.go('c');
   r.s.finish();

@@ -366,13 +366,14 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .hold > .screen { pointer-events: auto; }
 .hold > .s-draw { pointer-events: none; }
 /* 비스듬한 상자가 화면을 자르며 지나가고, 안의 내용은 반대로 움직여 제자리에 섭니다. 60px은 shutter.js의 OVER */
-.pane.cut { inset: -60px auto -60px 0; width: var(--reach); overflow: hidden; transform-origin: 0 0; will-change: transform; }
-.cut > .hold { inset: 60px auto auto 0; width: var(--w); height: var(--h); transform-origin: 0 -60px; will-change: transform; }
+.pane.box { inset: -60px auto -60px 0; width: var(--reach); overflow: hidden; transform-origin: 0 0; will-change: transform; }
+.box > .hold { inset: 60px auto auto 0; width: var(--w); height: var(--h); transform-origin: 0 -60px; will-change: transform; }
 .cut .emblem, .cut .btn::after { animation-play-state: paused !important; }
 .shutter { position: absolute; inset: 0; z-index: 5; display: none; overflow: hidden; contain: strict; pointer-events: none; }
 .shutter.on { display: block; }
-.sh-cut, .sh-still { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 0; will-change: transform; }
-.sh-cut { overflow: hidden; }
+.sh-cut, .sh-still { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 0; }
+.box .sh-cut, .box .sh-still { will-change: transform; }
+.box .sh-cut { overflow: hidden; }
 .sh-still { background: linear-gradient(108deg, rgba(255, 255, 255, .74), rgba(214, 234, 255, .6) 46%, rgba(232, 244, 255, .7) 46.2%, rgba(255, 255, 255, .78)); }
 .blade { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 0; will-change: transform; }
 .blade i { position: absolute; top: 0; bottom: 0; }

@@ -4,8 +4,10 @@
 //
 // 두 날의 자리, 두 화면을 자르는 선, 로고의 움직임은 모두 하나의 진행값 p(0~1)에서 나오므로 서로 어긋나지 않습니다.
 //
-// 지나가는 동안 화면을 다시 그리지 않습니다. 비스듬한 상자(pane)가 화면을 자르며 움직이고, 그 안의 내용(hold)은 정확히 반대로 움직여
-// 제자리에 서 있습니다. 둘 다 이미 그려 둔 그림을 옮기기만 하므로, 자바스크립트가 바쁠 때도 막은 끊기지 않습니다.
+// 촘촘한 화면(휴대폰)에서는 지나가는 동안 화면을 다시 그리지 않습니다. 비스듬한 상자(pane)가 화면을 자르며 움직이고, 그 안의 내용(hold)은
+// 정확히 반대로 움직여 제자리에 서 있습니다. 이미 그려 둔 그림을 옮기기만 하므로, 자바스크립트가 바쁠 때도 막은 끊기지 않습니다.
+// 그렇게 옮긴 그림은 반 점쯤 흐려집니다. 점이 큰 화면에서는 그것이 보이므로 clip-path로 또렷하게 자릅니다.
+// 주소에 ?sweep=box나 ?sweep=path를 붙이면 방식을 정할 수 있습니다.
 import { h, svg } from './dom.js';
 import { clock, loop, play, to, wait, ease } from './anim.js';
 
@@ -39,11 +41,19 @@ export function dawn(m) {
   return p;
 }
 
+/** 같은 일을 하는 clip-path. 화면은 그대로 두고 날의 한쪽만 남깁니다. */
+export function cut(edge, m, side) {
+  const e = edge - m.x - m.y * SLOPE, far = side < 0 ? -OVER : m.pw + OVER;
+  const top = e + OVER * SLOPE, low = e - (m.ph + OVER) * SLOPE;
+  return `polygon(${px(far)} ${px(-OVER)}, ${px(top)} ${px(-OVER)}, ${px(low)} ${px(m.ph + OVER)}, ${px(far)} ${px(m.ph + OVER)})`;
+}
+const between = (a, b, m) => `polygon(${px(b)} 0px, ${px(a)} 0px, ${px(a - m.slant)} 100%, ${px(b - m.slant)} 100%)`;
+
 const px = (n) => `${n.toFixed(2)}px`;
 const lean = (x) => `translateX(${px(x)}) skewX(${-TILT}deg)`;
 const still = (x) => `skewX(${TILT}deg) translateX(${px(-x)})`;
 /** 진행값마다의 자세를 이어 붙인 움직임 */
-const film = (fn, n = STEPS) => Array.from({ length: n + 1 }, (_, k) => ({ transform: fn(k / n) }));
+const film = (fn, n = STEPS, key = 'transform') => Array.from({ length: n + 1 }, (_, k) => ({ [key]: fn(k / n) }));
 
 const FACETS = ['#38b6ff', '#1748c9', '#5b7bff', '#12c9c0', '#1f6bff'];
 const poly = (n, r, turn = 0) => Array.from({ length: n }, (_, k) => { const a = ((k + turn) / n) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * r]; });
@@ -130,20 +140,26 @@ export class Shutter {
     this.now.inert = true;
     this.main.after(this.el);
     this.el.classList.add('on');
+    const want = new URLSearchParams(location.search).get('sweep');
+    this.box = want ? want === 'box' : devicePixelRatio >= 2;
+    this.el.classList.toggle('box', this.box);
     const m = this.#measure();
     this.dawn = dawn(m) * this.ms;
     const a = (p) => edges(p, m).a, b = (p) => edges(p, m).b;
     this.#run(this.lead, film((p) => lean(a(p) - m.blade))).onfinish = () => this.#done();
     this.#run(this.tail, film((p) => lean(b(p))));
-    // 유리막은 두 날 사이에만 보입니다. 앞날의 왼쪽을 남기는 상자 안에, 뒷날의 오른쪽을 남기는 상자를 넣습니다.
-    this.#run(this.outer, film((p) => lean(a(p) - m.way)));
-    this.#run(this.inner, film((p) => `translateX(${px(b(p) - a(p) + m.way)})`));
-    this.#run(this.calm, film((p) => still(b(p))));
+    // 유리막은 두 날 사이에만 보입니다. 상자로 자를 때는 앞날의 왼쪽을 남기는 상자 안에, 뒷날의 오른쪽을 남기는 상자를 넣습니다.
+    if (this.box) {
+      this.#run(this.outer, film((p) => lean(a(p) - m.way)));
+      this.#run(this.inner, film((p) => `translateX(${px(b(p) - a(p) + m.way)})`));
+      this.#run(this.calm, film((p) => still(b(p))));
+    } else this.#run(this.outer, film((p) => between(a(p), b(p), m), STEPS, 'clipPath'));
     for (const [el, f] of this.crest.films) this.#run(el, f);
     // 잘린 곳은 눌리지 않으므로, 드러나기 시작하면 바로 쓸 수 있습니다.
     this.#run(this.el, [], this.dawn).onfinish = () => { if (this.set) this.next.inert = false; };
     this.#cut(this.now, 1);
-    // 새 화면은 막이 움직이기 시작한 다음 프레임에 만듭니다. 만드느라 바빠도 누른 즉시 막이 출발합니다.
+    // 상자로 자를 때는 새 화면을 막이 움직이기 시작한 다음 프레임에 만듭니다. 만드느라 바빠도 누른 즉시 막이 출발합니다.
+    if (!this.box) { this.#bring(); return; }
     let n = 0;
     this.halt = loop(() => { if (++n < 2) return; this.halt(); this.#bring(); this.#sync(); });
   }
@@ -156,9 +172,11 @@ export class Shutter {
 
   /** 화면 하나를 날의 한쪽만 남기고 자릅니다. */
   #cut(pane, side) {
-    const { m } = this, at = (p) => { const e = edges(p, m); return shift(side > 0 ? e.a : e.b, m, side); };
-    for (const [k, v] of [['--w', m.pw], ['--h', m.ph], ['--reach', m.reach]]) pane.style.setProperty(k, `${v}px`);
+    const { m } = this, edge = (p) => edges(p, m)[side > 0 ? 'a' : 'b'], at = (p) => shift(edge(p), m, side);
     pane.classList.add('cut');
+    if (!this.box) { pane.film = [this.#run(pane, film((p) => cut(edge(p), m, side), STEPS, 'clipPath'))]; return; }
+    for (const [k, v] of [['--w', m.pw], ['--h', m.ph], ['--reach', m.reach]]) pane.style.setProperty(k, `${v}px`);
+    pane.classList.add('box');
     pane.film = [this.#run(pane, film((p) => lean(at(p)))), this.#run(pane.firstElementChild, film((p) => still(at(p))))];
   }
 
@@ -175,7 +193,7 @@ export class Shutter {
     for (const x of pane.film || []) { x.cancel(); this.reel = this.reel.filter((y) => y !== x); }
     pane.film = null;
     pane.inert = false;
-    pane.classList.remove('cut');
+    pane.classList.remove('cut', 'box');
   }
 
   /** 모든 움직임을 같은 시각, 같은 빠르기에 맞춥니다. 갈 곳이 더 남았으면 서두릅니다. */
@@ -210,7 +228,7 @@ export class Shutter {
     const a = this.el, b = this.main; // 연출 뒤 제자리로 미끄러지는 중이어도 흔들리지 않는 값으로 잽니다.
     const m = (this.m = measure({ w: a.offsetWidth, h: a.offsetHeight, x: b.offsetLeft - a.offsetLeft, y: b.offsetTop - a.offsetTop, pw: b.offsetWidth, ph: b.offsetHeight }));
     for (const x of [this.lead, this.tail]) x.style.width = px(m.blade);
-    for (const x of [this.outer, this.inner]) x.style.width = px(m.way);
+    for (const x of [this.outer, this.inner]) x.style.width = px(this.box ? m.way : m.w);
     this.calm.style.width = px(m.w);
     return m;
   }
