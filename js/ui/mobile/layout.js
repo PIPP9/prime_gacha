@@ -83,9 +83,9 @@ export class MobileLayout {
     const scroller = h('div.scroll.codex-grid');
     const count = h('small');
     const empty = h('p.empty');
-    const input = h('input', { id: 'codex-q', type: 'search', inputmode: 'numeric', placeholder: '수로 찾기', autocomplete: 'off', oninput: (e) => { f.query = e.target.value; refresh(); } });
+    const input = h('input', { id: 'codex-q', type: 'search', inputmode: 'numeric', placeholder: '소수 검색', autocomplete: 'off', oninput: (e) => { f.query = e.target.value; refresh(); } });
     const grades = h('div.chips', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', 'aria-pressed': 'false', 'aria-label': G.name, onclick: (e) => { f.grades.has(g) ? f.grades.delete(g) : f.grades.add(g); e.currentTarget.setAttribute('aria-pressed', String(f.grades.has(g))); app.sound.tap(); refresh(); } }, emblem(g), h('span', G.name))));
-    const own = h('button.pill', { type: 'button', 'aria-pressed': 'false', onclick: () => { f.own = !f.own; own.setAttribute('aria-pressed', String(f.own)); app.sound.tap(); refresh(); } }, '만난 소수만');
+    const own = h('button.pill', { type: 'button', 'aria-pressed': 'false', onclick: () => { f.own = !f.own; own.setAttribute('aria-pressed', String(f.own)); app.sound.tap(); refresh(); } }, '획득한 소수만');
     const sort = h('select', { id: 'codex-sort', 'aria-label': '정렬', onchange: (e) => { f.sort = e.target.value; refresh(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t)));
     const tag = h('button.pill.tag', { type: 'button', hidden: true, onclick: () => { f.feature = null; refresh(); } });
     let grid;
@@ -115,7 +115,7 @@ export class MobileLayout {
       const seen = app.store.summary.feat;
       const fs = app.pool.features.filter((x) => x.cat === cat).sort((a, b) => a.w - b.w || a.k - b.k);
       const open = fs.filter((x) => !x.story || seen.has(x.id));
-      list.replaceChildren(...[h('button.how-open', { type: 'button', onclick: () => this.sheet('희소성 값이 정해지는 방법', howView(app)) }, icon('info'), '희소성 값은 어떻게 정해지나요?'), ...open.map((x) => this.#trait(x, seen.get(x.id) || 0)), fs.length > open.length && hiddenStories(fs.length - open.length)].filter(Boolean));
+      list.replaceChildren(...[h('button.how-open', { type: 'button', onclick: () => this.sheet('희소성 값 계산 방법', howView(app)) }, icon('info'), '희소성 값은 어떻게 계산하나요?'), ...open.map((x) => this.#trait(x, seen.get(x.id) || 0)), fs.length > open.length && hiddenStories(fs.length - open.length)].filter(Boolean));
       list.scrollTop = 0;
       if (anim) stagger([...list.children].slice(0, 12), { step: 26, y: 12, ms: 380 });
     };
@@ -132,7 +132,7 @@ export class MobileLayout {
   #openTrait(f, seen) {
     if (f.story) { if (seen) this.openPrime(f.members[0]); else this.app.sound.deny(); return; }
     const go = () => { this.closeSheet(); Object.assign(this.filter, { feature: f.id, query: '', own: false, grades: new Set() }); this.app.go('codex'); };
-    this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이고, 지금까지 ${ko(seen)}개를 만났어요.`), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 모아 보기')));
+    this.sheet(f.name, h('div', featureRow(this.app.pool, f), h('p.set-note', `전체 소수 ${ko(this.app.pool.size)}개 중 ${ko(f.n)}개가 가진 특징이에요. 지금까지 ${ko(seen)}개를 획득했어요.`), h('button.btn.main', { type: 'button', onclick: go }, '도감에서 보기')));
   }
 
   #log() { const v = logView(this.app, { onopen: (i) => this.openPrime(i) }); return { el: h('section.screen.s-log', h('div.scroll', v)), update: (w) => { if (w === 'enter' || w === 'replace') v.update(); } }; }
@@ -164,7 +164,7 @@ export class MobileLayout {
   openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width, max: () => (wide() ? 56 : 84), onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
   shortage(n) {
     const need = this.app.store.cost(n) - this.app.store.photons();
-    this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`);
+    this.app.toast(`광자가 ${ko(need)}개 부족해요. 약 ${Math.ceil(need / 60)}분 후에 충전돼요.`);
   }
 
   pop(title, body) { this.sheet(title, body); }

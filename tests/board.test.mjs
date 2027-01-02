@@ -61,7 +61,7 @@ async function run(d) {
   await p;
 }
 
-for (const [name, opt, rate] of [['계속 단추', { press: (l) => l.at(-1)() }, 1], ['뒤로 가기', { back: true }, 1], ['건너뛰며', { press: (l) => l.at(-1)() }, 40]]) {
+for (const [name, opt, rate] of [['계속 버튼', { press: (l) => l.at(-1)() }, 1], ['뒤로 가기', { back: true }, 1], ['건너뛰며', { press: (l) => l.at(-1)() }, 40]]) {
   test(`성좌 이상을 크게 보여 주는 동안 결과판은 비켜나 있다 (${name})`, async () => {
     const s = stage(opt);
     clock.rate = rate;

@@ -32,7 +32,7 @@ export class Director {
     try {
       app.sound.start();
       app.layout.cinema(true);
-      const late = setTimeout(() => app.toast('서버에서 뽑고 있어요'), 1500);
+      const late = setTimeout(() => app.toast('소수를 뽑고 있어요'), 1500);
       const result = await Promise.resolve(app.store.draw(n)).finally(() => clearTimeout(late));
       if (result) {
         await this.#sieve(result.best);
@@ -53,7 +53,7 @@ export class Director {
     if (again) app.layout.shortage(again);
   }
 
-  /** 기록에 남기지 않고 연출만 보여 줍니다. i를 주면 이미 만난 소수를 다시 공개합니다. */
+  /** 기록에 남기지 않고 연출만 보여 줍니다. i를 주면 이미 획득한 소수를 다시 공개합니다. */
   async demo(g, i) {
     const { app } = this;
     if (this.busy) return;
@@ -108,7 +108,7 @@ export class Director {
     const { stage, sound } = app;
     const pose = app.layout.poses;
     const count = h('b', ko(CELLS * CELLS - 1));
-    const label = h('span', '체를 준비하고 있어요');
+    const label = h('span', '숫자를 펼치고 있어요');
     const ticks = SIEVE_PRIMES.map((p) => h('i', String(p)));
     const hurry = () => { clock.rate = 40; sound.tap(); };
     const leave = app.layers.open(hurry, hurry);

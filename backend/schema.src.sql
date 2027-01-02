@@ -219,8 +219,8 @@ begin
   insert into game.pace as o values (p_user, 40 - p_cost, t, today, p_cost)
     on conflict (user_id) do update set level = least(40, o.level + greatest(0, extract(epoch from t - o.at)) * 2) - p_cost, at = t, day = today, used = case when o.day = today then o.used else 0 end + p_cost
     returning * into x;
-  if x.level < 0 then raise exception '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.' using errcode = 'PT429'; end if;
-  if x.used > 3000 then raise exception '오늘은 요청이 너무 많았어요. 내일 다시 해 주세요.' using errcode = 'PT429'; end if;
+  if x.level < 0 then raise exception '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.' using errcode = 'PT429'; end if;
+  if x.used > 3000 then raise exception '오늘 할 수 있는 요청을 모두 사용했어요. 내일 다시 시도해 주세요.' using errcode = 'PT429'; end if;
 end $$;
 
 -- 누구인지 확인하고 그 사람의 줄을 잠급니다. 같은 사람의 요청은 한 번에 하나씩 처리됩니다.
@@ -282,8 +282,8 @@ declare
   had    integer;
   got    integer;
 begin
-  if cost is null then raise exception '1회나 @MULTI@연만 뽑을 수 있어요.' using errcode = '22023'; end if;
-  if p_key is null then raise exception '요청의 열쇠가 없어요.' using errcode = '22023'; end if;
+  if cost is null then raise exception '1회 뽑기와 @MULTI@연 뽑기만 할 수 있어요.' using errcode = '22023'; end if;
+  if p_key is null then raise exception '올바르지 않은 요청이에요. 새로고침한 뒤 다시 시도해 주세요.' using errcode = '22023'; end if;
   p := game.lock_player(p_user);
   -- 연결이 끊겨 같은 요청이 다시 오면, 또 뽑지 않고 처음 결과를 돌려줍니다.
   if p.last_key is not null and p.last_key = p_key then return p.last_result; end if;
@@ -291,7 +291,7 @@ begin
   if found then return items; end if;
   items := '[]';
   perform game.allow(p);
-  if p.photon < cost then raise exception '광자가 모자라요.' using errcode = 'P0001', detail = 'photon'; end if;
+  if p.photon < cost then raise exception '광자가 부족해요.' using errcode = 'P0001', detail = 'photon'; end if;
   p.photon := p.photon - cost;
   t := clock_timestamp();
   select coalesce(max(o), 0) into best from unnest(p.tally) with ordinality x (v, o) where v > 0;
@@ -396,7 +396,7 @@ begin
   return game.head(p) || jsonb_build_object('amount', n, 'done', p.done);
 end $$;
 
--- 대표 소수. 만난 소수만 세울 수 있고, 빈 글자를 주면 내립니다.
+-- 대표 소수. 획득한 소수만 설정할 수 있고, 빈 글자를 주면 해제합니다.
 create or replace function game.set_face(p_user uuid, p_n text) returns jsonb language plpgsql volatile set search_path = '' as $$
 declare
   p public.players := game.lock_player(p_user);
@@ -424,13 +424,13 @@ begin
     if c <= 10 then return; end if;
   elsif c <= 1000 then return;
   end if;
-  raise exception '오늘은 새 게스트가 너무 많이 생겼어요. Discord로 로그인하면 바로 시작할 수 있어요.' using errcode = 'PT429', detail = 'guest';
+  raise exception '오늘은 게스트를 더 만들 수 없어요. Discord로 로그인하면 바로 시작할 수 있어요.' using errcode = 'PT429', detail = 'guest';
 end $$;
 
 -- Discord로 로그인한 사람만 할 수 있는 일(온라인 대전)의 문
 create or replace function game.member(p_user uuid) returns void language plpgsql stable set search_path = '' as $$
 begin
-  if not exists (select 1 from public.profiles where user_id = p_user and discord_id is not null) then raise exception '온라인 대전은 Discord로 로그인한 사람만 할 수 있어요.' using errcode = '42501', detail = 'discord'; end if;
+  if not exists (select 1 from public.profiles where user_id = p_user and discord_id is not null) then raise exception '온라인 대전을 하려면 Discord로 로그인해 주세요.' using errcode = '42501', detail = 'discord'; end if;
 end $$;
 
 -- 처음이면 계정을 만들고, 지금까지의 기록을 모두 돌려줍니다. 모양은 js/core/store.js의 저장 데이터와 같습니다.
@@ -447,7 +447,7 @@ begin
   select provider_id as id, coalesce(identity_data -> 'custom_claims' ->> 'global_name', identity_data ->> 'full_name', identity_data ->> 'name', '') as name, coalesce(identity_data ->> 'avatar_url', '') as avatar
     into d from auth.identities where user_id = p_user and provider = 'discord' order by (provider_id = had) desc nulls last, provider_id limit 1;
   if found then
-    if had <> d.id or exists (select 1 from public.profiles where discord_id = d.id and user_id <> p_user) then raise exception '이 Discord 계정과 이어진 기록이 아니에요. 운영자에게 알려 주세요.' using errcode = '42501', detail = 'discord'; end if;
+    if had <> d.id or exists (select 1 from public.profiles where discord_id = d.id and user_id <> p_user) then raise exception '이 Discord 계정에 연결된 데이터가 아니에요. 운영자에게 문의해 주세요.' using errcode = '42501', detail = 'discord'; end if;
     insert into public.profiles as x (user_id, discord_id, name, avatar_url) values (p_user, d.id, left(d.name, 80), left(d.avatar, 300))
       on conflict (user_id) do update set discord_id = excluded.discord_id, name = excluded.name, avatar_url = excluded.avatar_url
       where (x.discord_id, x.name, x.avatar_url) is distinct from (excluded.discord_id, excluded.name, excluded.avatar_url);
@@ -597,7 +597,7 @@ declare
 begin
   if r is not null then return r; end if;
   update game.notices set until = now() where id = (p ->> 'id')::bigint and site and until > now() returning * into x;
-  if not found then raise exception '이미 내려간 공지예요.' using errcode = 'P0001'; end if;
+  if not found then raise exception '이미 내린 공지예요.' using errcode = 'P0001'; end if;
   return game.note(p || jsonb_build_object('reason', x.title), 'notice_off', null, x.id, jsonb_build_object('id', x.id, 'title', x.title));
 end $$;
 
@@ -616,7 +616,7 @@ declare
 begin
   select data into d from game.bot for update;
   if d ? 'guild_id' and d ->> 'guild_id' <> p ->> 'guild' and not coalesce((p ->> 'move')::boolean, false) then raise exception '이미 다른 서버에 연결된 봇이에요. 이 서버로 옮기려면 옮기기를 켜고 다시 시도해 주세요.' using errcode = 'P0001', detail = 'guild'; end if;
-  if not game.gate('setup_at', 120) then raise exception '이미 설치하고 있어요. 2분 뒤에 다시 시도해 주세요.' using errcode = 'P0001', detail = 'busy'; end if;
+  if not game.gate('setup_at', 120) then raise exception '이미 설치하고 있어요. 2분 후 다시 시도해 주세요.' using errcode = 'P0001', detail = 'busy'; end if;
   if d ->> 'guild_id' is distinct from p ->> 'guild' then
     update game.bot set data = data - 'channels' - 'roles' - 'rules' - 'panel' - 'invite' || jsonb_build_object('guild_id', p ->> 'guild') where id;
   end if;
@@ -704,7 +704,7 @@ begin
       return r;
     when 'done' then delete from game.outbox where id = (p ->> 'id')::bigint; return null;
     when 'fail' then update game.outbox set error = left(p ->> 'error', 300) where id = (p ->> 'id')::bigint; return null;
-    else raise exception '모르는 일이에요: %', p_op using errcode = '22023';
+    else raise exception '알 수 없는 요청이에요: %', p_op using errcode = '22023';
   end case;
 end $$;
 

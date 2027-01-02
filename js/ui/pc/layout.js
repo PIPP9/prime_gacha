@@ -66,10 +66,10 @@ export class PcLayout {
     const recent = h('div.recent');
     const have = h('div.have.panel');
     const el = h('section.screen.s-draw',
-      h('div.hero-title', h('small', 'SIEVE OF PRIMES'), h('h1', '수의 체를 통과한', h('br'), '단 하나의 소수')),
+      h('div.hero-title', h('small', 'SIEVE OF PRIMES'), h('h1', '체로 걸러 낸', h('br'), '단 하나의 소수')),
       have,
       h('div.draw-dock', (this.face = faceView(app)), drawButtons(app, true)),
-      h('aside.draw-side', h('div.panel.side-card', h('h3', '확정까지'), this.pity), h('div.panel.side-card.grow', h('h3', '최근 만난 소수'), recent), h('button.pill', { type: 'button', onclick: () => this.modal('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')));
+      h('aside.draw-side', h('div.panel.side-card', h('h3', '확정까지'), this.pity), h('div.panel.side-card.grow', h('h3', '최근 획득한 소수'), recent), h('button.pill', { type: 'button', onclick: () => this.modal('확률과 규칙', ratesView(app)) }, icon('info'), '확률과 규칙')));
     return {
       el, update: () => {
         this.pity.update();
@@ -77,7 +77,7 @@ export class PcLayout {
         const s = app.store.summary;
         have.replaceChildren(h('div.have-t', h('small', '수집한 소수'), h('b', ko(s.own)), h('span', `/ ${ko(app.pool.size)}`)), h('div.have-g', GRADES.map((G, g) => h(`div.g${g}`, { title: G.name }, emblem(g), h('div.bar', h('i', { style: { transform: `scaleX(${s.grades[g] / app.pool.byGrade[g].length})` } })), h('small', ko(s.grades[g]))))));
         const list = [...app.store.s.log].reverse().filter(([n]) => app.pool.index.has(n)).slice(0, 30);
-        recent.replaceChildren(...(list.length ? list.map(([n, , isNew]) => { const i = app.pool.index.get(n); return h(`button.g${app.pool.grade[i]}`, { type: 'button', onclick: () => this.openPrime(i) }, emblem(app.pool.grade[i]), h('b', short(n, 12)), isNew ? h('em', '첫 만남') : null, h('small', ko(app.pool.score[i]))); }) : [h('p.empty', '첫 소수를 기다리고 있어요.')]));
+        recent.replaceChildren(...(list.length ? list.map(([n, , isNew]) => { const i = app.pool.index.get(n); return h(`button.g${app.pool.grade[i]}`, { type: 'button', onclick: () => this.openPrime(i) }, emblem(app.pool.grade[i]), h('b', short(n, 12)), isNew ? h('em', '첫 획득') : null, h('small', ko(app.pool.score[i]))); }) : [h('p.empty', '아직 뽑은 소수가 없어요.')]));
       },
     };
   }
@@ -91,7 +91,7 @@ export class PcLayout {
     const detail = h('aside.detail.panel');
     const gbtn = GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', 'aria-pressed': 'false', onclick: () => { f.grades.has(g) ? f.grades.delete(g) : f.grades.add(g); app.sound.tap(); refresh(); } }, emblem(g), h('span', G.name), h('small')));
     const own = h('input', { type: 'checkbox', role: 'switch', onchange: (e) => { f.own = e.target.checked; refresh(); } });
-    const input = h('input', { id: 'codex-q', type: 'search', inputmode: 'numeric', placeholder: '수로 찾기  /', autocomplete: 'off', oninput: (e) => { f.query = e.target.value; refresh(); } });
+    const input = h('input', { id: 'codex-q', type: 'search', inputmode: 'numeric', placeholder: '소수 검색  /', autocomplete: 'off', oninput: (e) => { f.query = e.target.value; refresh(); } });
     const sort = h('select', { id: 'codex-sort', 'aria-label': '정렬', onchange: (e) => { f.sort = e.target.value; refresh(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t)));
     const feat = h('select', { id: 'codex-f', 'aria-label': '특징', onchange: (e) => { f.feature = e.target.value || null; refresh(); } });
     const fill = () => {
@@ -122,7 +122,7 @@ export class PcLayout {
       if (sel < 0 && list.length) pick(list.find((i) => app.store.has(i)) ?? list[0]);
     };
     const el = h('section.screen.s-codex',
-      h('div.col-filter.panel', h('label.search', icon('search'), input), h('h3', '등급'), h('div.g-list', gbtn), h('h3', '특징'), feat, h('h3', '정렬'), sort, h('label.set-row.tight', h('span', '만난 소수만'), own)),
+      h('div.col-filter.panel', h('label.search', icon('search'), input), h('h3', '등급'), h('div.g-list', gbtn), h('h3', '특징'), feat, h('h3', '정렬'), sort, h('label.set-row.tight', h('span', '획득한 소수만'), own)),
       h('div.col-grid', h('div.sec-head', h('h2', '소수 도감'), count), scroller, empty), detail);
     return {
       el, refresh, update: (why) => {
@@ -143,7 +143,7 @@ export class PcLayout {
       const hidden = (fs, met) => { const n = fs.filter((x) => x.story && !met.has(x.id)).length; return n > 0 && hiddenStories(n); };
       wrap.replaceChildren(...Object.entries(app.pool.categories).map(([c, t]) => {
         const fs = app.pool.features.filter((x) => x.cat === c).sort((a, b) => a.w - b.w || a.k - b.k);
-        return h('section', h('div.sec-head', h('h2', t), h('small', `${fs.filter((x) => seen.has(x.id)).length} / ${fs.length} 찾음`)), h('div.trait-grid', fs.filter((x) => !x.story || seen.has(x.id)).map((x) => {
+        return h('section', h('div.sec-head', h('h2', t), h('small', `${fs.filter((x) => seen.has(x.id)).length} / ${fs.length} 발견`)), h('div.trait-grid', fs.filter((x) => !x.story || seen.has(x.id)).map((x) => {
           const n = seen.get(x.id) || 0;
           return h(`button.trait.panel${n ? '.seen' : ''}`, { type: 'button', onclick: () => { app.sound.tap(); if (x.story) this.openPrime(x.members[0]); else this.openTrait(x); } },
             h('div.tr-t', h('strong', x.name), h('b', `+${x.w}`)), h('p', x.desc),
@@ -151,7 +151,7 @@ export class PcLayout {
         }), hidden(fs, seen)));
       }));
     };
-    return { el: h('section.screen.s-traits', wrap, h('aside.panel.how-side', h('div.scroll', h('h3', '희소성 값이 정해지는 방법'), howView(app)))), update: (why) => { if (why === 'enter' || why === 'replace') paint(); } };
+    return { el: h('section.screen.s-traits', wrap, h('aside.panel.how-side', h('div.scroll', h('h3', '희소성 값 계산 방법'), howView(app)))), update: (why) => { if (why === 'enter' || why === 'replace') paint(); } };
   }
 
   openTrait(f) { Object.assign(this.filter, { feature: f.id, query: '', own: false, grades: new Set() }); const q = this.screens.codex.el.querySelector('#codex-q'); q.value = ''; this.app.go('codex'); }
@@ -183,7 +183,7 @@ export class PcLayout {
   reveal(item, { single }) { return revealView(this.app, item, { single, width: Math.min(820, innerWidth * 0.5), max: 190 }); }
   summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }
   openPrime(i) { if (this.app.tab === 'codex' && !this.app.director.busy) { this.pick(i); return; } this.modal(null, dossier(this.app, i, { width: 460, onfeature: (f) => { if (this.app.director.busy) return; this.closeModal(); if (f.story) this.openPrime(f.members[0]); else this.openTrait(f); } })); }
-  shortage(n) { const need = this.app.store.cost(n) - this.app.store.photons(); this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`); }
+  shortage(n) { const need = this.app.store.cost(n) - this.app.store.photons(); this.app.toast(`광자가 ${ko(need)}개 부족해요. 약 ${Math.ceil(need / 60)}분 후에 충전돼요.`); }
 
   pop(title, body) { this.modal(title, body); }
 

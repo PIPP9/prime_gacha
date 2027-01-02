@@ -11,13 +11,13 @@ export const LOG_MAX = 300;
 export const fresh = (now = Date.now()) => ({
   v: 1, rev: 0, created: now, updated: now,
   photon: 5000, at: now,
-  own: {},                 // { "7": [뽑은 횟수, 처음 만난 시각] }
+  own: {},                 // { "7": [획득한 횟수, 처음 획득한 시각] }
   pity: { 4: 0, 5: 0 },
   pulls: 0, tally: [0, 0, 0, 0, 0, 0],
   log: [],                 // [[수, 시각, 새로 만났는지]]
   daily: { day: '', streak: 0, total: 0 },
   done: {},                // { 업적 id: 달성 시각 }
-  face: '',                // 첫 화면의 결정으로 세워 둔 대표 소수
+  face: '',                // 첫 화면에 보이는 대표 소수
 });
 
 /** 오래되거나 손상된 저장 데이터를 안전하게 고쳐 씁니다. */
@@ -87,13 +87,13 @@ export class Store extends EventTarget {
   /** 다른 기기에서 한 일까지 다시 받아 옵니다. */
   refresh() { if (!this.synced) return Promise.resolve(); return this.#turn(async () => { const s = this.#account(await this.server('game_state')); const same = s.rev === this.s.rev; this.s = s; this.#tell(same ? 'sync' : 'replace'); }); }
 
-  #account(d) { const s = repair(d); if (!s) throw new Error('계정 기록을 읽지 못했어요.'); this.#clock(d); s.at = d.at; return s; }
+  #account(d) { const s = repair(d); if (!s) throw new Error('계정 데이터를 불러오지 못했어요.'); this.#clock(d); s.at = d.at; return s; }
   #clock(d) { this.skew = d.now - Date.now(); this.synced = Date.now(); }
 
   /** 서버에 부탁하는 일은 한 줄로 세워, 답이 뒤섞이지 않게 합니다. */
   #turn(job) {
     const mine = this.server;
-    const next = this.line.then(() => { if (!mine || this.server !== mine) throw new Error('로그인이 바뀌었어요.'); return job(); });
+    const next = this.line.then(() => { if (!mine || this.server !== mine) throw new Error('로그인한 계정이 바뀌었어요.'); return job(); });
     this.line = next.catch(() => {});
     return next;
   }
@@ -156,7 +156,7 @@ export class Store extends EventTarget {
       }
       if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
       const items = r.items.map(({ n: k, ...x }) => ({ ...x, i: this.pool.index.get(k) }));
-      if (items.some((x) => x.i === undefined)) throw new Error('새로운 소수가 나왔어요. 새로 고침하면 기록에서 볼 수 있어요.');
+      if (items.some((x) => x.i === undefined)) throw new Error('새로 추가된 소수가 나왔어요. 새로고침하면 기록에서 볼 수 있어요.');
       return { items, refund: r.refund, best: Math.max(...items.map((x) => x.g)) };
     });
   }

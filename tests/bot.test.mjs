@@ -192,7 +192,7 @@ test('꾸밈 문자가 든 이름과 아주 긴 수', () => {
   assert.equal(num('1031'), '1,031');
   assert.equal(fit(['가', '나'], 100), '가\n나');
   assert.ok(fit(Array.from({ length: 99 }, () => '가'.repeat(30)), 1000).length <= 1000);
-  assert.deepEqual(['draw:11:340', 'claim:tiny', 'enhance:3:1031', 'daily:20270102', 'grant:1', '?', '*새 이유*'].map((x) => because(x)), ['11회 뽑기 (광자 340개 돌려받음)', "업적 '한 자리의 네 왕'", '소수 1,031 강화', '출석 보상', '운영자 지급', '**이유 없음**', '\\*새 이유\\*']);
+  assert.deepEqual(['draw:11:340', 'claim:tiny', 'enhance:3:1031', 'daily:20270102', 'grant:1', '?', '*새 이유*'].map((x) => because(x)), ['11회 뽑기 (광자 340개 돌려받음)', "업적 '한 자리 소수 사총사'", '소수 1,031 강화', '출석 보상', '운영자 지급', '**이유 없음**', '\\*새 이유\\*']);
   assert.ok(num('9'.repeat(200)).length < 40);
   assert.deepEqual(wanted({ best: -1, own: 0 }), []);
   assert.deepEqual(wanted({ best: 4, own: 997 }), ['g4', 'c997']);
@@ -333,7 +333,7 @@ it('뽑기는 사이트와 같은 계정과 규칙을 쓰고, 같은 요청이 �
   assert.equal((await s()).pulls, 12);
   assert.ok(d.guild.members.get('500').some((x) => [0, 1, 2, 3, 4, 5].some((g) => x === role(`g${g}`))));
   await q(`update public.players set photon = 5, at = now() where pulls = 12`);
-  assert.match((await press('500', cmd('뽑기'))).text, /광자가 모자라요/);
+  assert.match((await press('500', cmd('뽑기'))).text, /광자가 부족해요/);
 });
 
 it('사이트에서 답을 못 받은 사이 디스코드에서 뽑아도, 사이트의 재시도는 처음 결과를 돌려준다', async () => {

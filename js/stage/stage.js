@@ -20,7 +20,7 @@ export const initial = () => ({
 export class Stage {
   constructor(canvas, { font = 'sans-serif', makeCanvas } = {}) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('WebGL2를 쓸 수 없습니다.');
+    if (!gl) throw new Error('WebGL2 사용 불가');
     this.canvas = canvas;
     this.gl = gl;
     this.g = new GL(gl);
@@ -40,7 +40,7 @@ export class Stage {
   /** 작은 화면에 한 장을 그려 보고, 제대로 나오는지 확인합니다. 아니면 오류를 던져 간단한 무대로 바꾸게 합니다. */
   check() {
     const { gl } = this;
-    if (gl.isContextLost()) throw new Error('그래픽 장치가 쉬고 있어요');
+    if (gl.isContextLost()) throw new Error('그래픽 장치 사용 불가');
     const keep = [this.v, this.time];
     const [w, h] = [90, 160];
     const read = (v) => {
@@ -51,8 +51,8 @@ export class Stage {
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
       let dark = 0, lo = 255, hi = 0;
       for (let i = 0; i < px.length; i += 4) { const s = (px[i] + px[i + 1] + px[i + 2]) / 3; if (s < 24) dark++; lo = Math.min(lo, s); hi = Math.max(hi, s); }
-      if (dark > w * h * 0.05) throw new Error('화면이 검게 나와요');
-      if (hi - lo < 12) throw new Error('화면이 비어 있어요');
+      if (dark > w * h * 0.05) throw new Error('검은 화면 감지');
+      if (hi - lo < 12) throw new Error('빈 화면 감지');
     };
     try {
       while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* 준비하는 동안 쌓인 것을 비웁니다. */ }
@@ -73,7 +73,7 @@ export class Stage {
     const { gl } = this;
     const x = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
-    return { name: '입체 무대', w: this.main?.w, h: this.main?.h, gpu: gpu.replace(/^ANGLE \((?:[^,]*, )?([^,]*?)(?:,.*)?\)$/, '$1').slice(0, 60), note: [this.err, this.g.hdr ? '' : 'HDR 없음', this.main?.samples ? '' : '계단 줄이기 끔', this.scale < 1 ? `해상도 ${Math.round(this.scale * 100)}%` : ''].filter(Boolean).join(', ') };
+    return { name: '3D 화면', w: this.main?.w, h: this.main?.h, gpu: gpu.replace(/^ANGLE \((?:[^,]*, )?([^,]*?)(?:,.*)?\)$/, '$1').slice(0, 60), note: [this.err, this.g.hdr ? '' : 'HDR 없음', this.main?.samples ? '' : '안티에일리어싱 끔', this.scale < 1 ? `해상도 ${Math.round(this.scale * 100)}%` : ''].filter(Boolean).join(', ') };
   }
 
   #build(font, makeCanvas) {

@@ -50,7 +50,7 @@ export class Pool {
 
 export const loadPool = async (url) => {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`데이터를 불러오지 못했습니다 (${r.status})`);
+  if (!r.ok) throw new Error(`데이터를 불러오지 못했어요 (${r.status})`);
   return new Pool(await r.json());
 };
 

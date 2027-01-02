@@ -37,7 +37,7 @@ test('뒤로 가기는 맨 위 하나만 닫고, 떠 있는 것이 없으면 나
   assert.equal(b.left, true);
 });
 
-test('단추로 닫은 뒤에도 뒤로 가기 한 번이면 나간다', () => {
+test('버튼으로 닫은 뒤에도 뒤로 가기 한 번이면 나간다', () => {
   const b = browser();
   const L = new Layers();
   L.open(() => {})();
@@ -56,7 +56,7 @@ test('닫히지 않고 버티는 화면은 다음 뒤로 가기도 받는다', (
   assert.equal(b.left, false);
 });
 
-test('Esc는 맨 위에만, Enter는 단추 위가 아닐 때만 닿는다', () => {
+test('Esc는 맨 위에만, Enter는 버튼 위가 아닐 때만 닿는다', () => {
   const b = browser();
   const L = new Layers();
   const log = [];

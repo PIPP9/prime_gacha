@@ -2,7 +2,7 @@
 // 간격은 화면이 새로 그려진 사이의 시간, 일은 한 프레임을 준비하느라 쓴 시간입니다. 모두 1000분의 1초 단위입니다.
 import { h } from './dom.js';
 
-const KINDS = [['sweep', '화면 전환'], ['cine', '체 거르기'], ['reveal', '크게 공개'], ['board', '11연 결과판'], ['scroll', '도감 넘기기'], ['rest', '가만히']];
+const KINDS = [['sweep', '화면 전환'], ['cine', '체 거르기'], ['reveal', '크게 공개'], ['board', '11연 결과판'], ['scroll', '도감 넘기기'], ['rest', '대기']];
 const pick = (a, q) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))] : 0);
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
@@ -28,8 +28,8 @@ export function meter(app) {
   const table = h('div.mt-t');
   const turn = h('button.btn.sm', { type: 'button', onclick: () => run(async () => { const t = app.tab; for (const x of ['codex', 'traits', 'log', 'reward', 'draw', 'traits', 'codex', 'reward', 'log', t]) { app.go(x); await nap(1300); } }) }, '화면 10번 바꾸기');
   const roll = h('button.btn.sm', { type: 'button', onclick: () => run(async () => { app.go('codex'); await nap(1300); const s = document.querySelector('.s-codex .vgrid')?.parentElement; for (let y = 0; s && y < 260; y++) { s.scrollTop += 26; await new Promise(requestAnimationFrame); } }) }, '도감 넘기기');
-  const zero = h('button.btn.sm', { type: 'button', onclick: () => { for (const x of Object.values(log)) x.gap = [], x.work = []; paint(); } }, '비우기');
-  const el = h('aside.meter-box', { 'aria-label': '매끄러움 재기' }, table, h('div.mt-b', turn, roll, zero));
+  const zero = h('button.btn.sm', { type: 'button', onclick: () => { for (const x of Object.values(log)) x.gap = [], x.work = []; paint(); } }, '초기화');
+  const el = h('aside.meter-box', { 'aria-label': '부드러움 측정' }, table, h('div.mt-b', turn, roll, zero));
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const run = async (fn) => { if (busy || app.director.busy) return; busy = true; try { await fn(); } finally { busy = false; paint(); } };
   const paint = () => {

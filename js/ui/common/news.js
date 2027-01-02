@@ -39,7 +39,7 @@ export class News {
     const { app, notices, invite } = this;
     if (!notices.length && !invite) return [];
     return [h('h3', '소식'),
-      invite && h('div.set-row', h('span', h('strong', 'Discord 서버'), h('small', '서버에서도 같은 기록으로 뽑을 수 있어요')), h('a.btn.ghost.sm', { href: invite, target: '_blank', rel: 'noopener noreferrer', style: { 'text-decoration': 'none' } }, '들어가기')),
+      invite && h('div.set-row', h('span', h('strong', 'Discord 서버'), h('small', 'Discord에서도 같은 계정으로 뽑을 수 있어요')), h('a.btn.ghost.sm', { href: invite, target: '_blank', rel: 'noopener noreferrer', style: { 'text-decoration': 'none' } }, '참여하기')),
       notices.length && h('div.set-row', h('span', h('strong', '공지'), h('small', { style: FONT }, notices[0].title)), h('button.btn.ghost.sm', { type: 'button', onclick: () => app.layout.pop('공지', newsView(notices)) }, '보기'))].filter(Boolean);
   }
 }

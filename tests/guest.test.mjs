@@ -54,9 +54,9 @@ it('Discord 계정을 떼거나 바꿔 기록을 넘기거나 새로 시작할 �
   await call(a, 'game_state');
   assert.equal((await q('select discord_id from public.profiles where user_id = $1', [a]))[0].discord_id, '510');
   await q(`delete from auth.identities where provider_id = '510'`);
-  await assert.rejects(call(a, 'game_state'), /이어진 기록이 아니에요/);
+  await assert.rejects(call(a, 'game_state'), /연결된 데이터가 아니에요/);
   const b = await user(false); await join(b, '510');       // 떼어 낸 Discord로 새 기록을 만들 수도 없습니다.
-  await assert.rejects(call(b, 'game_state'), /이어진 기록이 아니에요/);
+  await assert.rejects(call(b, 'game_state'), /연결된 데이터가 아니에요/);
   await q(`delete from auth.identities where provider_id = '509'`);
   await q('update auth.users set is_anonymous = true where id = $1', [a]);
   await assert.rejects(call(a, 'game_state'), /Discord로 로그인/);

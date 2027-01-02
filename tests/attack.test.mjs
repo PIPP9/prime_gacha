@@ -30,7 +30,7 @@ it('준비', async () => { db = new PGlite(); await db.exec(SUPABASE); await db.
 it('이상한 값을 넣어도 아무것도 얻지 못한다', async () => {
   const a = await person('1');
   const was = await row(a);
-  for (const n of [0, 2, 10, 12, -1, -11, 2147483647, null]) await assert.rejects(call(a, 'game_draw', n, randomUUID()), /1회나 11연/, String(n));
+  for (const n of [0, 2, 10, 12, -1, -11, 2147483647, null]) await assert.rejects(call(a, 'game_draw', n, randomUUID()), /1회 뽑기와 11연/, String(n));
   await assert.rejects(call(a, 'game_draw', 1, null), /열쇠가 없어요/);
   await assert.rejects(call(a, 'game_draw', 1, "' or 1=1"), /uuid/);
   for (const id of ['g5', 'first', 'own7', '', null, "' or true --", 'x'.repeat(100000), 'seen53', 'own99999']) assert.equal((await call(a, 'game_claim', id)).amount, 0, String(id).slice(0, 20));
@@ -45,7 +45,7 @@ it('광자가 모자라면 줄지도, 기록이 남지도 않는다', async () =
   await q('update public.players set photon = 999, at = now() where user_id = $1', [a]);
   await q('delete from game.ledger where user_id = $1', [a]);
   const key = randomUUID();
-  await assert.rejects(call(a, 'game_draw', 11, key), /모자라요/);
+  await assert.rejects(call(a, 'game_draw', 11, key), /부족해요/);
   assert.equal((await row(a)).pulls, 0);
   assert.equal((await q('select count(*)::int c from public.collection where user_id = $1', [a]))[0].c, 0);
   assert.deepEqual(await ledger(a), []);
@@ -64,7 +64,7 @@ it('같은 열쇠를 다른 횟수로 다시 써도 처음 결과만 나오고, 
   assert.equal((await row(b)).photon, 4900 + other.refund);
   for (let i = 0; i < 6; i++) { await q('update public.players set photon = 5000 where user_id = $1', [a]); await call(a, 'game_draw', 1, randomUUID()); }
   await q('update public.players set photon = 50, at = now() where user_id = $1', [a]);
-  await assert.rejects(call(a, 'game_draw', 1, key), /모자라요/);    // 오래된 열쇠는 새 뽑기이므로 값을 냅니다.
+  await assert.rejects(call(a, 'game_draw', 1, key), /부족해요/);    // 오래된 열쇠는 새 뽑기이므로 값을 냅니다.
 });
 
 it('출석과 업적은 미리, 또는 두 번 받을 수 없다', async () => {

@@ -79,7 +79,7 @@ class App {
     addEventListener('storage', (e) => { if (e.key === 'pg.session' && this.settled && this.cloud.follow()) { this.store.unlink(); this.#enter(); } });
     const { cloud } = this;
     await cloud.start();
-    if (cloud.back && !cloud.taken) this.toast(cloud.error || (cloud.joined ? '게스트 기록을 그대로 이어 왔어요' : `${cloud.user?.name}님, 로그인했어요`));
+    if (cloud.back && !cloud.taken) this.toast(cloud.error || (cloud.joined ? '게스트 데이터를 Discord 계정에 연동했어요' : `${cloud.user?.name}님, 환영해요`));
     await this.#enter();
     if (cloud.taken) this.#taken();
     this.news.check();
@@ -99,8 +99,8 @@ class App {
       const old = store.s.pulls > 0 && !json.get('pg.told');
       this.born = null;
       store.begin((name, args) => this.#guest(name, args));
-      if (cloud.lost) this.toast(cloud.lost === 'guest' ? '전에 하던 게스트 기록을 더는 불러올 수 없어 새로 시작해요' : '로그인이 풀렸어요. 다시 로그인하면 기록이 나와요');
-      else if (old) { json.set('pg.told', 1); this.#ask('이제 기록이 서버에 남아요', '로그인하지 않아도 게스트로 기록이 안전하게 남고, 나중에 Discord로 로그인하면 그대로 이어져요. 전에 하던 체험 기록은 이 기기에서만 계산한 것이라 이어지지 않고, 새 기록으로 시작해요.', [['시작하기']]); }
+      if (cloud.lost) this.toast(cloud.lost === 'guest' ? '이전 게스트 데이터를 불러올 수 없어 새로 시작해요' : '로그인이 만료됐어요. 다시 로그인하면 데이터를 불러와요');
+      else if (old) { json.set('pg.told', 1); this.#ask('이제 데이터가 서버에 저장돼요', '로그인하지 않아도 게스트 데이터가 서버에 안전하게 저장되고, 나중에 Discord로 로그인하면 그대로 이어서 할 수 있어요. 이전 체험 데이터는 이 기기에만 있던 것이라 옮길 수 없어서, 새로 시작해요.', [['시작하기']]); }
       cloud.lost = '';
     }
     this.settled = true;
@@ -117,7 +117,7 @@ class App {
       this.born = null;
       if (e.status === 429) throw e;
       // 서버에 닿지 않거나 게스트를 받지 않으면, 멈춰 있지 않고 체험으로라도 할 수 있게 합니다.
-      if (!e.status || e.status >= 500 || !cloud.session) { store.unlink(); this.layout.body?.update?.(); throw Object.assign(new Error('서버에 연결하지 못했어요. 지금은 체험으로 할 수 있고, 체험 기록은 이어지지 않아요'), { soft: true }); }
+      if (!e.status || e.status >= 500 || !cloud.session) { store.unlink(); this.layout.body?.update?.(); throw Object.assign(new Error('서버에 연결하지 못했어요. 지금은 체험으로 플레이할 수 있고, 체험 데이터는 서버로 옮겨지지 않아요'), { soft: true }); }
       throw e;
     }
     return cloud.call(name, args);
@@ -130,7 +130,7 @@ class App {
   #taken() {
     const n = this.store.summary.own, other = () => this.cloud.signIn().catch((e) => this.toast(e.message));
     if (!this.store.s.pulls && !this.store.s.daily.total) { other(); return; }
-    this.#ask('이 Discord 계정에는 이미 기록이 있어요', `두 기록은 합칠 수 없어요. Discord 계정의 기록으로 바꾸면, 지금 게스트로 모은 소수 ${ko(n)}개는 이 기기에 맡아 두었다가 로그아웃할 때 다시 보여 드려요.`, [['Discord 기록으로 바꾸기', other], ['게스트로 계속하기']]);
+    this.#ask('이 Discord 계정에는 이미 데이터가 있어요', `두 데이터를 합칠 수는 없어요. Discord 계정으로 바꾸면 지금 게스트 데이터(소수 ${ko(n)}개)는 이 기기에 보관되고, 로그아웃하면 다시 불러올 수 있어요.`, [['Discord 계정으로 바꾸기', other], ['게스트로 계속하기']]);
   }
   #ask(title, text, buttons) {
     const close = () => { this.layout.closeSheet?.(); this.layout.closeModal?.(); };
@@ -145,8 +145,8 @@ class App {
       while (this.director.busy) await new Promise((r) => setTimeout(r, 300));
       const had = this.store.s.pulls;
       await this.store.link((name, args) => this.cloud.call(name, args));
-      if (had && !this.store.s.pulls && this.cloud.state === 'in') this.toast('계정은 새 기록으로 시작해요. 체험 기록은 이어지지 않아요');
-    } catch (e) { this.toast(e.status && e.status < 500 ? e.message : '계정 기록을 불러오지 못했어요. 연결되면 다시 해 볼게요'); } finally { this.linking = false; this.layout.body?.update?.(); }
+      if (had && !this.store.s.pulls && this.cloud.state === 'in') this.toast('계정에서는 새로 시작해요. 체험 데이터는 옮겨지지 않아요');
+    } catch (e) { this.toast(e.status && e.status < 500 ? e.message : '계정 데이터를 불러오지 못했어요. 연결되면 다시 시도할게요'); } finally { this.linking = false; this.layout.body?.update?.(); }
   }
   async logout() { await this.cloud.signOut(); this.store.unlink(); await this.#enter(); }
 
@@ -159,7 +159,7 @@ class App {
 
   #stage() {
     const canvas = document.getElementById('stage');
-    if (new URLSearchParams(location.search).get('stage') === 'flat') this.#flat('주소에서 고름');
+    if (new URLSearchParams(location.search).get('stage') === 'flat') this.#flat('주소로 선택함');
     else {
       try { this.stage = new Stage(canvas, FONT); this.stage.check(); this.#guard(canvas); } catch (e) { this.#flat(e.message); }
     }
@@ -177,7 +177,7 @@ class App {
 
   /** 입체 무대를 쓸 수 없으면 2D 무대로 바꿉니다. 진행하던 연출의 값은 그대로 이어받습니다. */
   #flat(why) {
-    console.warn('간단한 무대로 바꿉니다:', why);
+    console.warn('2D 화면으로 바꿉니다:', why);
     const old = this.stage;
     const was = document.getElementById('stage');
     const c = was.cloneNode();       // 한 번 WebGL로 쓴 캔버스에는 2D로 그릴 수 없습니다.
@@ -194,12 +194,12 @@ class App {
     let count = 0;
     const mine = () => this.stage.canvas === canvas;
     const giveUp = (why) => { if (this.lost && mine() && !document.hidden) { this.#flat(why); this.quality(); } };
-    const later = () => { if (this.lost) setTimeout(giveUp, 4000, '그래픽 장치가 돌아오지 않아요'); };
+    const later = () => { if (this.lost) setTimeout(giveUp, 4000, '그래픽 장치 응답 없음'); };
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       if (!mine()) return;
       this.lost = true;
-      if (++count > 3) giveUp('그래픽 장치가 자꾸 끊겨요'); else later();
+      if (++count > 3) giveUp('그래픽 장치가 반복해서 끊김'); else later();
     });
     document.addEventListener('visibilitychange', later);
     canvas.addEventListener('webglcontextrestored', () => {
@@ -290,6 +290,6 @@ const app = new App();
 app.start().catch((e) => {
   console.error(e);
   const b = document.getElementById('boot');
-  if (b) { b.classList.add('fail'); b.querySelector('p').textContent = '불러오지 못했어요. 새로 고침해 주세요.'; }
+  if (b) { b.classList.add('fail'); b.querySelector('p').textContent = '불러오지 못했어요. 새로고침해 주세요.'; }
 });
 export { app };

@@ -1,5 +1,5 @@
 // 게스트와 Discord 로그인, 서버 함수 부르기. Supabase의 공개 API를 직접 불러 쓰므로 추가 라이브러리가 없습니다.
-// 설정(js/config.js)이 비어 있으면 state는 'off'이고, 화면에는 로그인 단추가 나오지 않습니다.
+// 설정(js/config.js)이 비어 있으면 state는 'off'이고, 화면에는 로그인 버튼이 나오지 않습니다.
 import { json, erase } from './local.js';
 
 const SESSION = 'pg.session';
@@ -109,7 +109,7 @@ export class Cloud extends EventTarget {
       if (!this.session && !this.follow()) {
         try { this.#keep(await this.#api('/auth/v1/signup', { body: { data: {} }, auth: false })); } catch (e) {
           if (e.code === 'anonymous_provider_disabled' || e.code === 'signup_disabled') erase(OPEN);
-          if (e.status === 429) throw new CloudError('이 인터넷에서 새 게스트가 너무 많이 생겼어요. 잠시 뒤에 다시 하거나 Discord로 로그인해 주세요.', 429);
+          if (e.status === 429) throw new CloudError('이 네트워크에서 게스트를 너무 많이 만들었어요. 잠시 후 다시 시도하거나 Discord로 로그인해 주세요.', 429);
           throw e;
         }
         this.#set(this.#as);
@@ -119,7 +119,7 @@ export class Cloud extends EventTarget {
 
   /** 로그인 화면으로 이동합니다. 비밀 열쇠 없이도 안전한 PKCE 방식을 씁니다. join을 켜면 지금의 게스트에 Discord를 붙여, 기록이 그대로 이어집니다. */
   async signIn(join = false) {
-    if (this.state === 'off') throw new CloudError('아직 로그인이 연결되지 않았어요.');
+    if (this.state === 'off') throw new CloudError('아직 로그인을 사용할 수 없어요.');
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     json.set(VERIFIER, verifier);
@@ -127,7 +127,7 @@ export class Cloud extends EventTarget {
     const q = new URLSearchParams({ provider: 'discord', redirect_to: back, code_challenge: b64url(hash), code_challenge_method: 's256' });
     if (!join) { this.nav.assign(`${this.url}/auth/v1/authorize?${q}`); return; }
     q.set('skip_http_redirect', 'true');
-    const { url } = await this.#api(`/auth/v1/user/identities/authorize?${q}`, { method: 'GET' }).catch((e) => { throw e.code === 'manual_linking_disabled' ? new CloudError('지금은 게스트 기록을 Discord로 옮길 수 없어요. 게스트로는 계속할 수 있어요.', e.status, e.code) : e; });
+    const { url } = await this.#api(`/auth/v1/user/identities/authorize?${q}`, { method: 'GET' }).catch((e) => { throw e.code === 'manual_linking_disabled' ? new CloudError('지금은 게스트 데이터를 Discord 계정에 연동할 수 없어요. 게스트로는 계속 플레이할 수 있어요.', e.status, e.code) : e; });
     if (!/^https:\/\//.test(url || '')) throw new CloudError('로그인 화면을 열지 못했어요. 다시 시도해 주세요.');
     this.nav.assign(url);
   }
@@ -154,7 +154,7 @@ export class Cloud extends EventTarget {
       } else {
         this.session = json.get(SESSION);
       }
-      if (!this.session) { this.#set('out', code && !verifier ? '로그인을 시작한 브라우저가 아니에요. 여기에서 다시 로그인해 주세요.' : why); return false; }
+      if (!this.session) { this.#set('out', code && !verifier ? '로그인을 시작한 브라우저와 달라요. 이 브라우저에서 다시 로그인해 주세요.' : why); return false; }
       await this.#token();
       this.#set(this.#as, why);
       return true;
@@ -185,7 +185,7 @@ export class Cloud extends EventTarget {
     for (let k = 0; ; k++) {
       try { return await this.#api(`/rest/v1/rpc/${name}`, { body: args }); } catch (e) {
         if (e.status && e.status < 500) throw e;
-        if (k >= RETRY.length) throw new CloudError('서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.', e.status);
+        if (k >= RETRY.length) throw new CloudError('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', e.status);
         await new Promise((r) => setTimeout(r, RETRY[k] * this.pace));
       }
     }

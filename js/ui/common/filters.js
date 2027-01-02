@@ -1,7 +1,7 @@
 // 도감의 정렬과 거르기
 import { josa } from './josa.js';
 
-export const SORTS = [['num', '작은 수부터'], ['score', '희소한 순'], ['recent', '최근 만난 순'], ['copies', '많이 만난 순']];
+export const SORTS = [['num', '작은 수부터'], ['score', '희소성 높은 순'], ['recent', '최근 획득순'], ['copies', '많이 획득한 순']];
 
 export function select(app, { grades, own, sort, feature, query }) {
   const { pool, store } = app;
@@ -22,7 +22,7 @@ export function explain(query, factor) {
   if (!q) return '조건에 맞는 소수가 없어요.';
   const n = Number(q);
   if (n < 2) return `${josa(q, '은')} 소수가 아니에요.`;
-  if (n > 1e12) return '이 도감에 없는 큰 수예요.';
+  if (n > 1e12) return '너무 큰 수라서 도감에 없어요.';
   const f = factor(n);
-  return f.length > 1 ? `${q} = ${f.join(' × ')}. 소수가 아니에요.` : `${josa(q, '은')} 소수지만, 10만보다 커서 이 도감에는 없어요.`;
+  return f.length > 1 ? `${q} = ${f.join(' × ')}. 소수가 아니에요.` : `${josa(q, '은')} 소수지만 도감에는 없어요. 10만보다 큰 소수는 특별한 것만 실려 있어요.`;
 }

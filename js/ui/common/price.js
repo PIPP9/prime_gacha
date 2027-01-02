@@ -1,10 +1,10 @@
-// 값이 드는 단추. 자원이 모자라면 불이 꺼지고 잠긴 모습이 되고, 채워지면 저절로 돌아옵니다. 쓰는 법은 docs/DESIGN.md 3절.
+// 값이 드는 버튼. 자원이 모자라면 불이 꺼지고 잠긴 모습이 되고, 채워지면 저절로 돌아옵니다. 쓰는 법은 docs/DESIGN.md 3절.
 import { h, ko } from './dom.js';
 import { icon } from './parts.js';
 import { play } from './anim.js';
 
 /**
- * 단추를 잠긴 모습으로 바꾸고 무엇이 모자란지 적습니다. 빈 글자를 주면 되돌립니다.
+ * 버튼을 잠긴 모습으로 바꾸고 무엇이 모자란지 적습니다. 빈 글자를 주면 되돌립니다.
  * disabled는 쓰지 않습니다. 눌렀을 때 까닭을 알려 줄 수 있어야 하기 때문입니다.
  * @param {string} text '광자 120개 부족'
  * @param {number} [part] 지금까지 모인 비율(0~1). 주면 아래쪽에 차오르는 선이 보입니다.
@@ -30,8 +30,8 @@ export function lack(btn, text = '', part) {
 
 const look = (app, btn) => { const cost = +btn.dataset.cost, have = app.store.photons(); lack(btn, have < cost ? `광자 ${ko(cost - have)}개 부족` : '', have / cost); };
 
-/** 광자가 드는 단추. 만들 때 한 번 감싸면, 그 뒤로는 초마다 스스로 맞춰집니다. */
+/** 광자가 드는 버튼. 만들 때 한 번 감싸면, 그 뒤로는 초마다 스스로 맞춰집니다. */
 export function priced(app, btn, cost) { btn.dataset.cost = cost; look(app, btn); return btn; }
 
-/** 화면에 있는 값이 드는 단추를 모두 지금 가진 광자에 맞춥니다. */
+/** 화면에 있는 값이 드는 버튼을 모두 지금 가진 광자에 맞춥니다. */
 export function reprice(app, within = '') { for (const btn of document.querySelectorAll(`${within} [data-cost]`)) look(app, btn); }

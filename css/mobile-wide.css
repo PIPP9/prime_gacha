@@ -36,7 +36,7 @@
 [data-turn=wide] .btn.draw { min-height: 66px; padding: 6px 8px; gap: 3px; }
 [data-turn=wide] .draw-l strong { font-size: 17px; }
 
-/* 도감: 거르는 단추는 왼쪽 기둥, 칸은 높이를 다 씁니다. */
+/* 도감: 거르는 버튼은 왼쪽 기둥, 칸은 높이를 다 씁니다. */
 [data-turn=wide] .s-codex { display: grid; grid-template: "bar bar" 48px "chips cells" auto "own cells" minmax(0, 1fr) / 138px minmax(0, 1fr); gap: 0 12px; overflow: hidden; }
 [data-turn=wide] .s-codex > .bar-row:not(.thin) { grid-area: bar; margin-right: calc(var(--hud, 220px) - var(--pr) + 8px); }
 [data-turn=wide] .s-codex .search, [data-turn=wide] .s-codex select { height: 40px; }

@@ -144,10 +144,10 @@ it('뽑으면 광자가 줄고 기록이 쌓이며, 같은 열쇠로 다시 부�
   assert.equal(Object.values(s.own).reduce((t, v) => t + v[0], 0), 11);
   assert.deepEqual(s.log.map((l) => l[0]), r.items.map((x) => x.n));
   assert.equal(s.rev, r.rev);
-  await assert.rejects(call(a, 'game_draw', 5, randomUUID()), /1회나 11연/);
-  await assert.rejects(call(a, 'game_draw', -11, randomUUID()), /1회나 11연/);
+  await assert.rejects(call(a, 'game_draw', 5, randomUUID()), /1회 뽑기와 11연/);
+  await assert.rejects(call(a, 'game_draw', -11, randomUUID()), /1회 뽑기와 11연/);
   await q('update public.players set photon = 99, at = now() where user_id = $1', [a]);
-  await assert.rejects(call(a, 'game_draw', 1, randomUUID()), /모자라요/);
+  await assert.rejects(call(a, 'game_draw', 1, randomUUID()), /부족해요/);
   assert.equal((await call(a, 'game_state')).pulls, 11);
 });
 

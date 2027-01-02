@@ -1,4 +1,4 @@
-// 소수 카드: 만난 소수 하나를 한 장의 그림으로 그립니다. 기기 안에서만 그리고, 어디에도 올리지 않습니다.
+// 소수 카드: 획득한 소수 하나를 한 장의 그림으로 그립니다. 기기 안에서만 그리고, 어디에도 올리지 않습니다.
 import { h, ko } from './dom.js';
 import { GRADES } from '../../core/grades.js';
 import { comma } from '../../core/pool.js';
@@ -102,13 +102,13 @@ export function cardView(app, i) {
   (async () => {
     await Promise.all(['700 40px "PG Num"', '600 40px "PG Num"', '600 40px "PG Text"', '400 40px "PG Text"'].map((f) => document.fonts?.load(f, '소수 1')?.catch(() => {})));
     const blob = await new Promise((ok) => drawCard(app, i).toBlob(ok, 'image/png'));
-    if (!blob) { btns.append(h('p', '이 브라우저에서는 카드를 그릴 수 없어요.')); return; }
+    if (!blob) { btns.append(h('p', '이 브라우저에서는 카드를 만들 수 없어요.')); return; }
     const url = URL.createObjectURL(blob);
     img.src = url;
     const file = new File([blob], name, { type: 'image/png' });
     const save = () => { h('a', { href: url, download: name }).click(); app.toast('카드를 저장했어요'); };
-    btns.append(h('button.btn.ghost', { type: 'button', onclick: save }, '그림으로 저장'));
-    if (navigator.canShare?.({ files: [file] })) btns.append(h('button.btn.main', { type: 'button', onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, '보내기'));
+    btns.append(h('button.btn.ghost', { type: 'button', onclick: save }, '이미지로 저장'));
+    if (navigator.canShare?.({ files: [file] })) btns.append(h('button.btn.main', { type: 'button', onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, '공유하기'));
   })();
   return el;
 }

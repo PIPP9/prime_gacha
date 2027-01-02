@@ -51,7 +51,7 @@ export function revealView(app, item, { single, width, max }) {
   const num = slicedNumber(s, width, max);
   const val = h('b', '0');
   const mt = meter(score);
-  const met = !item.demo || store.has(item.i); // 미리 보기에서는 아직 만나지 못한 이야기를 가려 둡니다.
+  const met = !item.demo || store.has(item.i); // 미리 보기에서는 아직 발견하지 못한 이야기를 가려 둡니다.
   const rows = tags.map((f) => featureRow(pool, f, item.i, { locked: f.story && !met }));
   const ord = pool.ordinal(item.i);
   const buttons = item.demo ? [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '확인')] : single
@@ -61,7 +61,7 @@ export function revealView(app, item, { single, width, max }) {
   const leave = app.layers.open(() => done(0), () => done(0));
   const el = h(`section.reveal.g${item.g}`, { role: 'dialog', 'aria-label': `${G.name} 등급 소수 ${s}` },
     h('div.rv-main',
-      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.demo ? h('em', item.demo) : item.isNew ? h('em.new', '첫 만남') : h('em', `${item.copies}번째 만남`, photon(item.refund, '.plus'))),
+      h('div.rv-grade', emblem(item.g), h('span', h('small', G.en), h('strong', G.name)), item.demo ? h('em', item.demo) : item.isNew ? h('em.new', '첫 획득') : h('em', `${item.copies}번째 획득`, photon(item.refund, '.plus'))),
       num,
       h('p.rv-sub', [ord && `${ko(ord)}번째 소수`, s.length > 5 && `${s.length}자리`].filter(Boolean).join(' · '))),
     h('div.rv-info',
@@ -93,7 +93,7 @@ export function summaryView(app, r, { spotlight, open }) {
   let fast = false;
   const foot = h('div.sm-foot',
     h('button.btn.ghost', { type: 'button', onclick: () => end(0) }, '확인'),
-    priced(app, h('button.btn.main', { type: 'button', onclick: () => again(app, MULTI, () => end(MULTI)) }, h('span', `${MULTI}연 다시`), photon(MULTI_COST)), MULTI_COST));
+    priced(app, h('button.btn.main', { type: 'button', onclick: () => again(app, MULTI, () => end(MULTI)) }, h('span', `${MULTI}연 더 뽑기`), photon(MULTI_COST)), MULTI_COST));
   const end = (v) => { sound.tap(); leave(); finish(v); };
   const next = () => { if (foot.classList.contains('on')) end(0); else fast = true; };
   const leave = app.layers.open(next, next);
@@ -101,12 +101,12 @@ export function summaryView(app, r, { spotlight, open }) {
     const s = pool.nums[item.i];
     const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}`, onclick: () => { if (foot.classList.contains('on')) { sound.tap(); open(item.i); } else fast = true; } },
       h('span.pl-in', h('span.pl-back', icon('draw')),
-        h('span.pl-face', emblem(item.g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('small', item.isNew ? '첫 만남' : `×${item.copies}`))));
+        h('span.pl-face', emblem(item.g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('small', item.isNew ? '첫 획득' : `×${item.copies}`))));
     return el;
   });
   const news = r.items.filter((x) => x.isNew).length;
-  const el = h('section.summary', { role: 'dialog', 'aria-label': `${MULTI}연 결과`, onclick: (e) => { if (e.target === el) fast = true; } },
-    h('header', h('h2', `${MULTI}연 결과`), h('p', `새로 만난 소수 ${news}개`, r.refund > 0 && [' · 돌려받은 광자 ', h('b', ko(r.refund))])),
+  const el = h('section.summary', { role: 'dialog', 'aria-label': `${MULTI}연 뽑기 결과`, onclick: (e) => { if (e.target === el) fast = true; } },
+    h('header', h('h2', `${MULTI}연 뽑기 결과`), h('p', `새로운 소수 ${news}개`, r.refund > 0 && [' · 돌려받은 광자 ', h('b', ko(r.refund))])),
     h('div.plates', plates), foot);
   return {
     el, result,
@@ -129,21 +129,21 @@ export function summaryView(app, r, { spotlight, open }) {
   };
 }
 
-/** 뽑기 단추 두 개 */
+/** 뽑기 버튼 두 개 */
 export function drawButtons(app, keys = false) {
   const mk = (n, label, sub) => priced(app, h(`button.btn.draw${n > 1 ? '.main' : ''}`, { type: 'button', 'data-n': n, onclick: () => app.director.run(n) },
     h('span.draw-l', h('strong', label), h('small', sub)), photon(app.store.cost(n)), keys && h('kbd', n > 1 ? 'W' : 'Q')), app.store.cost(n));
-  return h('div.draws', mk(1, '1회 뽑기', '소수 하나'), mk(MULTI, `${MULTI}연 뽑기`, '프리즘 이상 1개 보장'));
+  return h('div.draws', mk(1, '1회 뽑기', '소수 1개'), mk(MULTI, `${MULTI}연 뽑기`, '프리즘 이상 1개 보장'));
 }
 
 /** 천장까지 남은 횟수. 아직 한 번도 뽑지 않았다면 그 자리에서 놀이 방법을 짧게 알려 줍니다. */
 export function pityView(app) {
   const row = (g) => { const i = h('i'); const b = h('b'); return { g, i, b, el: h(`div.pity.g${g}`, h('span', emblem(g), g === 4 ? '성좌 이상 확정' : '특이점 확정'), b, h('div.bar', i)) }; };
   const rows = [row(4), row(5)];
-  const hello = h('div.hello', h('strong', '처음 오셨군요'), h('ol',
-    h('li', '1부터 961까지의 수를 체로 거르면, 남은 빛이 모여 소수 하나가 나와요.'),
-    h('li', '드문 특징을 많이 가진 소수일수록 등급이 높아요.'),
-    h('li', `광자 ${ko(fresh().photon)}개를 드렸어요. 11연을 다섯 번 뽑을 수 있어요.`)));
+  const hello = h('div.hello', h('strong', '처음 오셨네요'), h('ol',
+    h('li', '뽑기 버튼을 누르면 수많은 수 가운데 소수만 걸러져 하나가 나와요.'),
+    h('li', '희귀한 특징이 많은 소수일수록 등급이 높아요.'),
+    h('li', `시작 선물은 광자 ${ko(fresh().photon)}개예요. 11연 뽑기를 다섯 번 할 수 있어요.`)));
   const join = h('button.pill', { type: 'button', onclick: () => app.login() }, icon('user'), 'Discord로 로그인하고 시작');
   hello.append(join);
   const el = h('div', rows.map((r) => r.el));
@@ -157,7 +157,7 @@ export function pityView(app) {
   return el;
 }
 
-/** 첫 화면에 세운 대표 소수의 이름표 */
+/** 첫 화면에 보이는 대표 소수의 이름표 */
 export function faceView(app) {
   const el = h('button.face', { type: 'button', onclick: () => { app.sound.tap(); app.layout.openPrime(app.store.face); } });
   el.update = () => {
@@ -188,11 +188,11 @@ export function calendarView(app) {
       const own = store.has(i);
       const story = pool.tags[i].some((t) => pool.features[t].story && pool.features[t].cat === 'day');
       all++; met += own;
-      return h(`button.g${pool.grade[i]}${own ? '.own' : ''}${today ? '.today' : ''}${story ? '.story' : ''}`, { type: 'button', 'aria-label': `${m + 1}월 ${d}일, 소수 ${pool.nums[i]}${story ? ', 기념일' : ''}, ${own ? '만남' : '아직 만나지 못함'}`, onclick: () => { app.sound.tap(); app.layout.openPrime(i); } }, d);
+      return h(`button.g${pool.grade[i]}${own ? '.own' : ''}${today ? '.today' : ''}${story ? '.story' : ''}`, { type: 'button', 'aria-label': `${m + 1}월 ${d}일, 소수 ${pool.nums[i]}${story ? ', 기념일' : ''}, ${own ? '획득' : '미획득'}`, onclick: () => { app.sound.tap(); app.layout.openPrime(i); } }, d);
     });
     return h('section.cal-m', h('h3', `${m + 1}월`), h('div.cal-g', Array.from({ length: lead }, () => h('i')), cells));
   });
-  return h('div.cal', h('p.set-note', `10월 9일을 1009로 읽듯, 월과 일을 이어 읽은 수가 소수인 날은 한 해에 ${all}일이에요. 지금까지 ${met}일을 만났어요. 모서리에 점이 있는 날은 기념일이에요.`), h('div.cal-y', months));
+  return h('div.cal', h('p.set-note', `10월 9일은 1009처럼, 월과 일을 이어 쓰면 소수가 되는 날이 1년에 ${all}일 있어요. 지금까지 ${met}일을 모았어요. 모서리에 점이 있는 날은 기념일이에요.`), h('div.cal-y', months));
 }
 
 /** 광자 표시: 초마다 갱신됩니다. */
@@ -206,7 +206,7 @@ export function photonView(app) {
     if (Math.abs(n - shown) > 20) { const from = shown; tween(600, (k) => { b.textContent = ko(Math.round(from + (n - from) * k)); }); } else b.textContent = ko(n);
     shown = n;
     i.style.transform = `scaleX(${Math.min(1, n / CHARGE.cap)})`;
-    t.textContent = app.store.s.at === Infinity ? '첫 뽑기부터 충전' : n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
+    t.textContent = app.store.s.at === Infinity ? '첫 뽑기 후 충전 시작' : n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
   };
   return el;
 }
@@ -223,9 +223,9 @@ export function rewardView(app) {
     const list = app.store.achievements().sort((a, b) => b.ready - a.ready || a.done - b.done || b.now / b.goal - a.now / a.goal);
     el.replaceChildren(
       h(`section.daily.panel${t.prime ? '.prime' : ''}`, h('div', h('small', day), h('h3', t.prime ? '오늘은 소수의 날' : '오늘의 출석'),
-        h('p', t.prime ? `${josa(t.day, '은')} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`),
+        h('p', t.prime ? `${josa(t.day, '은')} 소수예요. 오늘은 출석 보상이 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 날짜 여덟 자리가 소수인 날에는 보상이 두 배예요.`),
         h('div.daily-b', h('button.pill', { type: 'button', onclick: () => app.layout.pop('소수 달력', calendarView(app)) }, icon('log'), '소수 달력'), todayNumber(t.day))),
-      h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받았어요' : [h('span', '받기'), photon(t.amount)])),
+      h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받기 완료' : [h('span', '받기'), photon(t.amount)])),
       h('div.sec-head', h('h3', '업적'), h('small', `${list.filter((a) => a.done).length} / ${list.length}`)),
       h('div.achs', list.map((a) => h(`div.ach.panel${a.done ? '.done' : ''}${a.ready ? '.ready' : ''}`,
         h('div', h('strong', a.name), h('p', a.desc)),
@@ -235,15 +235,15 @@ export function rewardView(app) {
   return el;
 }
 
-const GUEST = '기록은 서버에 남지만 이 브라우저로만 찾을 수 있어서, 방문 기록과 쿠키를 지우면 사라져요. Discord로 로그인하면 지금 기록이 그대로 이어지고, 어느 기기에서나 할 수 있어요.';
-const FLEETING = '이 브라우저는 기록을 간직하지 못하게 막혀 있어서, 창을 닫으면 게스트 기록이 사라져요. 브라우저 설정에서 쿠키와 사이트 데이터를 허용하면 계속 이어 할 수 있어요.';
+const GUEST = '데이터는 서버에 저장되지만 이 브라우저에서만 불러올 수 있어요. 방문 기록과 쿠키를 지우면 다시 찾을 수 없어요. Discord로 로그인하면 지금 데이터 그대로 어느 기기에서나 할 수 있어요.';
+const FLEETING = '이 브라우저에서는 사이트 데이터 저장이 막혀 있어서, 창을 닫으면 게스트 데이터가 사라져요. 브라우저 설정에서 쿠키와 사이트 데이터를 허용하면 계속 이어서 할 수 있어요.';
 const guestText = (app) => (app.cloud.fleeting ? FLEETING : GUEST);
-const TRIAL = '체험 기록은 이 기기에만 남고, 계정으로 옮길 수 없어요. Discord로 로그인하면 계정에 새 기록이 생기고, 어느 기기에서나 이어 할 수 있어요.';
+const TRIAL = '체험 데이터는 이 기기에만 저장되고 계정으로 옮길 수 없어요. Discord로 로그인하면 새로 시작하는 대신, 어느 기기에서나 이어서 할 수 있어요.';
 
 /** 체험과 게스트 표시. Discord로 로그인하기 전까지 늘 떠 있고, 누르면 설정의 계정 칸이 열립니다. */
 export function trialTag(app, open) {
   const el = h('button.trial', { type: 'button', hidden: true, onclick: open });
-  el.update = () => { const t = app.trial ? '체험' : '게스트'; el.hidden = !app.trial && !app.guest; if (el.textContent !== t) { el.textContent = t; el.setAttribute('aria-label', `${t} 중. 눌러서 로그인 안내 보기`); } };
+  el.update = () => { const t = app.trial ? '체험' : '게스트'; el.hidden = !app.trial && !app.guest; if (el.textContent !== t) { el.textContent = t; el.setAttribute('aria-label', `${t} 중. 로그인 안내 열기`); } };
   return el;
 }
 /** 기록 화면의 안내 줄. 로그인하면 사라집니다. */
@@ -258,34 +258,34 @@ export function logView(app, { onopen }) {
     const sum = app.store.summary;
     el.replaceChildren(
       ...[trialNote(app)].filter(Boolean),
-      h('div.log-a', h('div.stats', [['뽑은 횟수', ko(s.pulls)], ['모은 소수', `${ko(sum.own)} / ${ko(app.pool.size)}`], ['찾은 특징', `${sum.seen} / ${app.pool.features.length}`], ['최고 희소성 값', ko(sum.best)]].map(([k, v]) => h('div.stat.panel', h('small', k), h('b', v)))),
-      h('section.dist.panel', h('div.sec-head', h('h3', '등급 분포'), h('small', '막대는 내 결과, 세로 금은 기준 확률')),
+      h('div.log-a', h('div.stats', [['뽑기 횟수', ko(s.pulls)], ['획득한 소수', `${ko(sum.own)} / ${ko(app.pool.size)}`], ['발견한 특징', `${sum.seen} / ${app.pool.features.length}`], ['최고 희소성 값', ko(sum.best)]].map(([k, v]) => h('div.stat.panel', h('small', k), h('b', v)))),
+      h('section.dist.panel', h('div.sec-head', h('h3', '등급 분포'), h('small', '막대는 내 결과, 세로선은 기본 확률')),
         GRADES.map((G, g) => { const p = s.pulls ? s.tally[g] / s.pulls : 0; return h(`div.dist-row.g${g}`, h('span', emblem(g), G.name), h('div.bar', h('i', { style: { transform: `scaleX(${p / max})` } }), h('u', { style: { left: `${(G.rate / 100 / max) * 100}%` } })), h('b', `${(p * 100).toFixed(1)}%`), h('small', `${ko(s.tally[g])}개`)); }))),
-      h('div.log-b', h('div.sec-head', h('h3', '최근 기록'), h('small', '최근 300개까지')),
-      s.log.length ? h('div.history', [...s.log].reverse().slice(0, 120).filter(([n]) => app.pool.index.has(n)).map(([n, t, isNew]) => { const i = app.pool.index.get(n); return h(`button.hist.g${app.pool.grade[i]}`, { type: 'button', onclick: () => onopen(i) }, emblem(app.pool.grade[i]), h('b', short(n, 14)), isNew ? h('em', '첫 만남') : h('span'), h('small', ago(t))); }))
-        : h('div.empty', h('p', '아직 뽑은 소수가 없어요.'), h('button.pill', { type: 'button', onclick: () => app.go('draw') }, icon('draw'), '첫 소수 만나러 가기'))));
+      h('div.log-b', h('div.sec-head', h('h3', '최근 뽑기'), h('small', '최근 120개까지')),
+      s.log.length ? h('div.history', [...s.log].reverse().slice(0, 120).filter(([n]) => app.pool.index.has(n)).map(([n, t, isNew]) => { const i = app.pool.index.get(n); return h(`button.hist.g${app.pool.grade[i]}`, { type: 'button', onclick: () => onopen(i) }, emblem(app.pool.grade[i]), h('b', short(n, 14)), isNew ? h('em', '첫 획득') : h('span'), h('small', ago(t))); }))
+        : h('div.empty', h('p', '아직 뽑은 소수가 없어요.'), h('button.pill', { type: 'button', onclick: () => app.go('draw') }, icon('draw'), '첫 소수 뽑으러 가기'))));
   };
   return el;
 }
 
-/** 희소성 값이 정해지는 방법 */
+/** 희소성 값 계산 방법 */
 export function howView(app) {
   const ex = app.pool.index.get('1031');
   return h('div.how',
-    h('p', '소수마다 여러 특징이 있고, 특징마다 가중치가 있어요. 같은 특징을 가진 소수가 적을수록 가중치가 커져요. 가진 특징의 가중치를 모두 더하면 그 소수의 희소성 값이고, 그 값으로 등급이 정해져요.'),
+    h('p', '소수마다 여러 특징이 있고, 특징마다 가중치가 정해져 있어요. 같은 특징을 가진 소수가 적을수록 가중치가 커요. 가중치를 모두 더한 값이 희소성 값이고, 이 값에 따라 등급이 정해져요.'),
     h('div.formula', h('span', '가중치 = 10 × log₂('), h('b', '전체 소수 수'), h('span', ' ÷ '), h('b', '특징을 가진 소수 수'), h('span', ')')),
-    h('div.how-ex', h('p', '예를 들어 핼러윈 날짜인 1031은 이렇게 계산돼요.'), app.pool.tags[ex].slice(0, 4).map((k) => { const f = app.pool.features[k]; return h('div', h('span', f.name), h('small', `${ko(f.n)}개`), h('b', `+${f.w}`)); }), h('div', h('span', '나머지 특징'), h('small', ''), h('b', `+${app.pool.tags[ex].slice(4).reduce((a, k) => a + app.pool.features[k].w, 0)}`)), h('div.total', h('span', '희소성 값'), gradeChip(app.pool.grade[ex]), h('b', app.pool.score[ex]))));
+    h('div.how-ex', h('p', '예를 들어 핼러윈 날짜인 1031의 희소성 값은 이렇게 계산해요.'), app.pool.tags[ex].slice(0, 4).map((k) => { const f = app.pool.features[k]; return h('div', h('span', f.name), h('small', `${ko(f.n)}개`), h('b', `+${f.w}`)); }), h('div', h('span', '나머지 특징'), h('small', ''), h('b', `+${app.pool.tags[ex].slice(4).reduce((a, k) => a + app.pool.features[k].w, 0)}`)), h('div.total', h('span', '희소성 값'), gradeChip(app.pool.grade[ex]), h('b', app.pool.score[ex]))));
 }
 
 /** 확률과 규칙 */
 export const ratesView = (app) => h('div.rules', rates(app.pool),
-  h('div.demo', h('p', '등급마다 연출이 달라요. 눌러서 미리 볼 수 있고, 기록에는 남지 않아요.'), h('div.demo-b', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', onclick: () => app.director.demo(g) }, emblem(g), G.name)))),
+  h('div.demo', h('p', '등급마다 뽑기 연출이 달라요. 등급을 누르면 미리 볼 수 있고, 실제로 획득하지는 않아요.'), h('div.demo-b', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', onclick: () => app.director.demo(g) }, emblem(g), G.name)))),
   h('ul',
   h('li', '같은 등급 안에서는 모든 소수가 같은 확률로 나와요.'),
   h('li', `성좌 이상은 ${PITY[4]}회, 특이점은 ${PITY[5]}회 안에 반드시 나와요.`),
-  h('li', `${MULTI}연은 ${MULTI - 1}회 값이고, 프리즘 이상이 하나 이상 나와요.`),
-  h('li', '이미 만난 소수가 나오면 등급에 따라 광자를 돌려받아요.'),
-  h('li', '광자는 돈으로 살 수 없어요. 시간이 지나거나 출석, 업적으로만 모여요.')), howView(app));
+  h('li', `${MULTI}연 뽑기는 ${MULTI - 1}회 값으로 ${MULTI}개를 뽑고, 그중 1개 이상은 프리즘 이상이에요.`),
+  h('li', '이미 획득한 소수가 또 나오면 등급에 따라 광자를 돌려받아요.'),
+  h('li', '광자는 돈으로 살 수 없어요. 시간이 지나면 충전되고, 출석과 업적 보상으로도 받을 수 있어요.')), howView(app));
 
 /** 설정 */
 export function settingsView(app) {
@@ -294,11 +294,11 @@ export function settingsView(app) {
   const seg = (label, key, opts) => h('div.set-row', h('span', h('strong', label)), h('div.seg', { role: 'group', 'aria-label': label }, opts.map(([v, t]) => h(`button${app.prefs[key] === v ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(app.prefs[key] === v), onclick: () => { app.setPref(key, v); el.update(); } }, t))));
   const msg = h('p.set-msg', { role: 'status' });
   let arm = false;
-  // 화면이 이상할 때 이 줄만 보내 주면 어떤 무대가 어떻게 도는지 알 수 있습니다.
+  // 화면이 이상할 때 이 줄만 보내 주면 어떤 화면이 어떻게 도는지 알 수 있습니다.
   const stat = h('small');
   const look = () => {
     const { name, w, h: tall, gpu, note } = app.stage.info;
-    stat.textContent = [name, w && `${w}×${tall}`, `초당 ${Math.round(1000 / (app.pace || 16.7))}장`, gpu, note].filter(Boolean).join(' · ');
+    stat.textContent = [name, w && `${w}×${tall}`, `${Math.round(1000 / (app.pace || 16.7))} FPS`, gpu, note].filter(Boolean).join(' · ');
   };
   const beat = setInterval(() => { if (el.isConnected) look(); else if (stat.textContent) clearInterval(beat); }, 1000);
   el.update = () => {
@@ -306,27 +306,27 @@ export function settingsView(app) {
     const { cloud } = app;
     const u = cloud.user;
     const account = cloud.state === 'off'
-      ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', 'Discord 계정 저장은 준비하고 있어요. 연결되면 여기에서 로그인할 수 있어요.')))
+      ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', 'Discord 로그인은 준비 중이에요. 준비가 끝나면 여기에서 로그인할 수 있어요.')))
       : app.guest
-        ? h('div.account.panel', icon('user'), h('div', h('strong', '게스트로 하는 중'), h('p', cloud.error || guestText(app))), h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, 'Discord로 로그인'))
+        ? h('div.account.panel', icon('user'), h('div', h('strong', '게스트로 플레이 중'), h('p', cloud.error || guestText(app))), h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, 'Discord로 로그인'))
       : cloud.state === 'out'
         ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', cloud.error || TRIAL)), h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, 'Discord로 로그인'))
-        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '서버에 연결하지 못해 체험 기록으로 하고 있어요. 연결되면 하던 기록으로 돌아가요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), cloud.state === 'in' && h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
+        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 자동으로 저장돼요. 어느 기기에서나 이어서 할 수 있어요.' : '서버에 연결하지 못해 지금은 체험으로 플레이 중이에요. 다시 연결되면 계정 데이터를 불러와요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), cloud.state === 'in' && h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
     el.replaceChildren(
       h('h3', '계정'), account,
       ...app.news.rows(),
       h('h3', '화면과 소리'),
       sw('효과음', '뽑기와 버튼 소리', 'sound'),
-      seg('화질', 'quality', [['auto', '자동'], ['high', '높음'], ['low', '가볍게']]),
-      seg('움직임', 'motion', [['auto', '기기 설정'], ['full', '모두'], ['less', '줄이기']]),
+      seg('화질', 'quality', [['auto', '자동'], ['high', '높음'], ['low', '낮음']]),
+      seg('움직임', 'motion', [['auto', '기기 설정대로'], ['full', '켜기'], ['less', '줄이기']]),
       seg('화면 배치', 'layout', [['auto', '자동'], ['mobile', '모바일'], ['pc', 'PC']]),
-      h('div.set-row', h('span', h('strong', '무대 상태'), stat)),
-      ...(app.store.server ? [] : [h('h3', '체험 기록'),
-      h('p.set-note', '지우면 처음부터 다시 시작해요. 계정의 기록에는 영향이 없어요.'),
+      h('div.set-row', h('span', h('strong', '그래픽 상태'), stat)),
+      ...(app.store.server ? [] : [h('h3', '체험 데이터'),
+      h('p.set-note', '삭제하면 처음부터 다시 시작해요. 계정 데이터에는 영향이 없어요.'),
       h('div.set-btns',
-        h('button.btn.ghost.sm.danger', { type: 'button', onclick: (e) => { if (!arm) { arm = true; e.currentTarget.textContent = '정말 지울까요?'; msg.textContent = '한 번 더 누르면 이 기기의 체험 기록이 모두 사라져요. 되돌릴 수 없어요.'; return; } arm = false; app.wipe(); msg.textContent = '처음부터 다시 시작해요.'; e.currentTarget.textContent = '체험 기록 지우기'; } }, '체험 기록 지우기')),
+        h('button.btn.ghost.sm.danger', { type: 'button', onclick: (e) => { if (!arm) { arm = true; e.currentTarget.textContent = '정말 삭제할까요?'; msg.textContent = '한 번 더 누르면 이 기기의 체험 데이터가 모두 삭제돼요. 되돌릴 수 없어요.'; return; } arm = false; app.wipe(); msg.textContent = '체험 데이터를 삭제했어요.'; e.currentTarget.textContent = '체험 데이터 삭제'; } }, '체험 데이터 삭제')),
       msg]),
-      h('p.set-note.credits', '글꼴: Chakra Petch, IBM Plex Sans KR (SIL Open Font License). 무료로 즐기는 게임이며 결제 기능이 없어요.'));
+      h('p.set-note.credits', '글꼴: Chakra Petch, IBM Plex Sans KR (SIL Open Font License). 무료 게임이고, 결제 기능은 없어요.'));
   };
   return el;
 }

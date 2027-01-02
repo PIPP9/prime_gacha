@@ -81,14 +81,14 @@ export const gradeChip = (g) => h(`span.chip.g${g}`, emblem(g), GRADES[g].name);
 export function featureRow(pool, f, i, { locked = false, onclick } = {}) {
   const note = i === undefined ? '' : pool.note(f, i);
   return h(`${onclick ? 'button' : 'div'}.feat${f.story ? '.story' : ''}${locked ? '.locked' : ''}`, onclick ? { onclick, type: 'button' } : {},
-    h('div.feat-top', h('strong', locked ? '아직 모르는 특징' : f.name), h('span.feat-w', `+${f.w}`)),
+    h('div.feat-top', h('strong', locked ? '숨겨진 특징' : f.name), h('span.feat-w', `+${f.w}`)),
     h('div.feat-bar', h('i', { style: { '--w': Math.max(0.02, f.w / 132) } })),
     !locked && h('p', note && h('em', note), note && ' ', f.desc));
 }
 
-/** 아직 만나지 못한 이야기는 한 칸에 모읍니다. 작은 마름모 하나가 이야기 하나입니다. */
+/** 아직 발견하지 못한 이야기는 한 칸에 모읍니다. 작은 마름모 하나가 이야기 하나입니다. */
 export function hiddenStories(n) {
-  return h('div.trait.panel.hidden-st', h('div.tr-t', h('strong', '아직 만나지 못한 이야기'), h('b', `${n}가지`)), h('p', '이야기를 가진 소수를 뽑으면 하나씩 열려요.'), h('div.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i'))));
+  return h('div.trait.panel.hidden-st', h('div.tr-t', h('strong', '아직 발견하지 못한 이야기'), h('b', `${n}가지`)), h('p', '이야기가 있는 소수를 획득하면 하나씩 공개돼요.'), h('div.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i'))));
 }
 
 /** 희소성 값이 등급표 어디쯤인지 보여 주는 눈금 */
@@ -106,22 +106,22 @@ export function dossier(app, i, { width = 320, max = 84, onfeature } = {}) {
   const own = store.s.own[pool.nums[i]];
   const ord = pool.ordinal(i);
   const tags = pool.tags[i].map((k) => pool.features[k]);
-  const facts = [ord && `${ko(ord)}번째 소수`, pool.nums[i].length > 5 && `${pool.nums[i].length}자리`, own ? `${own[0]}번 만남` : '아직 만나지 못함', own && `${date(own[1])} 첫 만남`].filter(Boolean);
+  const facts = [ord && `${ko(ord)}번째 소수`, pool.nums[i].length > 5 && `${pool.nums[i].length}자리`, own ? `${own[0]}번 획득` : '미획득', own && `${date(own[1])} 첫 획득`].filter(Boolean);
   return h(`div.dossier.g${g}${own ? '' : '.unknown'}`,
     h('header', emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '희소성 값'), h('b', ko(pool.score[i])))),
     h('div.dos-num', number(pool.nums[i], width, max)),
     h('ul.dos-facts', facts.map((t) => h('li', t))),
     meter(pool.score[i]),
     own && actions(app, i),
-    h('div.dos-head', h('span', `특징 ${tags.length}가지`), h('small', own ? '가중치를 모두 더한 값이 희소성 값이에요.' : '뽑으면 특징이 모두 열려요.')),
+    h('div.dos-head', h('span', `특징 ${tags.length}가지`), h('small', own ? '가중치를 모두 더한 값이 희소성 값이에요.' : '획득하면 특징이 모두 공개돼요.')),
     h('div.feats', tags.map((f) => featureRow(pool, f, i, { locked: !own, onclick: own && onfeature ? () => onfeature(f) : undefined }))));
 }
 
-/** 만난 소수로 할 수 있는 일 */
+/** 획득한 소수로 할 수 있는 일 */
 function actions(app, i) {
   const { store } = app;
-  const face = h('button.pill', { type: 'button', onclick: () => { store.setFace(i); app.sound.tap(); paint(); app.toast(store.face === i ? '첫 화면의 결정으로 세웠어요' : '대표 소수를 내렸어요'); } });
-  const paint = () => { const on = store.face === i; face.setAttribute('aria-pressed', String(on)); face.textContent = on ? '대표 소수' : '대표로 세우기'; };
+  const face = h('button.pill', { type: 'button', onclick: () => { store.setFace(i); app.sound.tap(); paint(); app.toast(store.face === i ? '대표 소수로 설정했어요' : '대표 소수를 해제했어요'); } });
+  const paint = () => { const on = store.face === i; face.setAttribute('aria-pressed', String(on)); face.textContent = on ? '대표 소수' : '대표로 설정'; };
   paint();
   return h('div.dos-act', face,
     !app.director.busy && h('button.pill', { type: 'button', onclick: () => app.director.demo(app.pool.grade[i], i) }, '연출 다시 보기'),
@@ -131,7 +131,7 @@ function actions(app, i) {
 /** 확률 안내 표 */
 export function rates(pool) {
   return h('div.rates',
-    h('div.rate-row.head', h('span', '등급'), h('span', '희소성 값'), h('span', '소수'), h('span', '확률')),
+    h('div.rate-row.head', h('span', '등급'), h('span', '희소성 값'), h('span', '개수'), h('span', '확률')),
     GRADES.map((G, g) => h(`div.rate-row.g${g}`, h('span', emblem(g), G.name), h('span', GRADES[g + 1] ? `${G.min} ~ ${GRADES[g + 1].min - 1}` : `${G.min} 이상`), h('span', `${ko(pool.byGrade[g].length)}개`), h('span', `${G.rate}%`))));
 }
 
@@ -176,6 +176,6 @@ export function cell(app, i, onclick, sel = false) {
   const g = pool.grade[i];
   const n = store.copies(i);
   const s = pool.nums[i];
-  return h(`button.cell.g${g}${n ? '.own' : ''}${sel ? '.sel' : ''}`, { onclick, type: 'button', 'data-i': i, 'aria-label': `${s.length > 20 ? `${s.length}자리 소수` : s}, ${GRADES[g].name}, ${n ? `${n}번 만남` : '아직 만나지 못함'}` },
+  return h(`button.cell.g${g}${n ? '.own' : ''}${sel ? '.sel' : ''}`, { onclick, type: 'button', 'data-i': i, 'aria-label': `${s.length > 20 ? `${s.length}자리 소수` : s}, ${GRADES[g].name}, ${n ? `${n}번 획득` : '미획득'}` },
     gem(g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), n > 1 && h('small', `×${n}`));
 }
