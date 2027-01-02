@@ -135,7 +135,7 @@ node tools/build-bot-art.mjs        # Discord용 등급 그림을 다시 만듭�
 
 main에 올리면 GitHub가 같은 검사를 저절로 돌립니다(`.github/workflows/test.yml`). 사이트가 올라가는 것을 막지는 않으니, 커밋 옆에 ✗가 보이면 고쳐야 합니다.
 
-확률이나 천장을 바꾸면 `js/core/gacha.js`의 `REAL`(확정까지 더한 실제 비율)도 다시 재야 합니다. 안 맞으면 `tests/odds.test.mjs`가 알려 줍니다.
+확률이나 천장을 바꾸면 `js/core/odds.js`의 `REAL`(확정까지 더한 실제 비율)도 다시 재야 합니다. 안 맞으면 `tests/odds.test.mjs`가 알려 줍니다.
 
 `tools/preview/`에는 브라우저 없이 무대를 그려 보는 도구가 있습니다.
 

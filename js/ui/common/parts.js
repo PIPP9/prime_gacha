@@ -1,6 +1,6 @@
 // 두 레이아웃이 함께 쓰는 작은 부품들. 배치는 각 레이아웃의 CSS가 따로 정합니다.
 import { h, svg, ko, date } from './dom.js';
-import { REAL } from '../../core/gacha.js';
+import { REAL } from '../../core/odds.js';
 import { proof } from '../../core/proof.js';
 import { GRADES } from '../../core/grades.js';
 import { comma } from '../../core/pool.js';

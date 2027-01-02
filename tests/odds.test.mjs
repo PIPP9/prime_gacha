@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRADES } from '../js/core/grades.js';
-import { pull, MULTI, REAL } from '../js/core/gacha.js';
+import { pull, MULTI } from '../js/core/gacha.js';
+import { REAL } from '../js/core/odds.js';
 
 test('11연을 계속 뽑은 비율이 안내한 값과 같다', () => {
   let a = 7919, b = 362436069, c = 521288629, d = 88675123;
