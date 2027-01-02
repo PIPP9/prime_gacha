@@ -5,6 +5,7 @@ import { clock, wait, play, tween } from '../ui/common/anim.js';
 import { Shutter } from '../ui/common/shutter.js';
 import { View } from './rules/view.js';
 import { SIZES } from './rules/field.js';
+import { moves } from './rules/match.js';
 import { deploy, plan } from './rules/ai.js';
 import { SKILLS } from './rules/skills.js';
 import { Arena } from './arena.js';
@@ -188,8 +189,10 @@ class Battle {
     this.draw();
     this.#clock(this.match.sec, () => this.done());
     const u = this.unit;
-    if (u && (V.turn <= 1 || !this.arena.sees(u.at))) this.arena.look(u.at, { dist: V.turn <= 1 ? 15 : Math.min(this.arena.cam.dist, 20), ms: 900 });
+    if (u && (V.turn <= 1 || !this.arena.sees(u.at))) this.arena.look(u.at, { dist: V.turn <= 1 ? this.#near(u) : Math.min(this.arena.cam.dist, this.#near(u) + 5), ms: 900 });
   }
+  /** 갈 수 있는 칸이 한눈에 들어오는 거리. 걸음이 긴 큰 필드에서는 더 멀리서 봅니다. */
+  #near(u) { return Math.min(32, Math.max(15, moves(this.view.F, u) * 2.4)); }
   /** 표시와 화면을 지금 상태에 맞춥니다. */
   draw() {
     const { board } = this.arena, { cam } = board;
@@ -211,10 +214,12 @@ class Battle {
     this.sel = id; this.mode = '';
     this.app.sound.tap();
     if (this.phase === 'place') { this.#zone(); this.ui.update(); return; }
-    if (go) this.arena.look(this.orders.end(u), { dist: Math.min(this.arena.cam.dist, 17) });
+    if (go) this.arena.look(this.orders.end(u), { dist: Math.min(this.arena.cam.dist, this.#near(u) + 2) });
     this.focus = u.at;
     this.draw();
   }
+  /** 아직 행동을 정하지 않은 다음 유닛 */
+  idle() { const list = this.view.team, k = list.findIndex((u) => u.id === this.sel); const u = [...list.slice(k + 1), ...list.slice(0, k + 1)].find((v) => v.id !== this.sel && !this.orders.of(v)); if (u) this.select(u.id, true); else this.tell('모든 소수의 행동을 정했어요.'); }
   next(d = 1) { const list = this.view.units.filter((u) => u && u.side === this.view.side && u.alive); const k = list.findIndex((u) => u.id === this.sel); if (list.length) this.select(list[(k + d + list.length) % list.length].id, true); }
 
   tap(i) {

@@ -49,7 +49,8 @@ export function unitActs(b, u) {
   const calm = u.skills.filter((s) => SKILLS[s].kind === 'passive').map((s) => h('button.b-act.calm', { type: 'button', onclick: () => b.tell(`${SKILLS[s].name}: ${SKILLS[s].desc}`) }, h('strong', SKILLS[s].name), h('small', '늘 켜짐')));
   return h('div.b-acts', act, calm,
     h(`button.b-act${o?.hold ? '.set' : ''}`, { type: 'button', disabled: !on, 'aria-pressed': String(!!o?.hold), onclick: () => b.hold() }, h('strong', '공격 안 함')),
-    h('button.b-act', { type: 'button', disabled: !on || !o, onclick: () => b.undo() }, h('strong', '되돌리기')));
+    h('button.b-act', { type: 'button', disabled: !on || !o, onclick: () => b.undo() }, h('strong', '되돌리기')),
+    b.view.F.size.deck > 5 && h('button.b-act.go', { type: 'button', disabled: !on, 'aria-label': '아직 정하지 않은 다음 소수', onclick: () => b.idle() }, h('strong', '다음'), icon('right')));
 }
 
 /** 칸의 정보 */
