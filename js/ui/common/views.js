@@ -25,9 +25,9 @@ function slicedNumber(s, width, max) {
   box.enter = async () => {
     if (clock.reduced) { box.replaceChildren(base); return; }
     parts.forEach((p, k) => play(p, [
-      { opacity: 0, transform: `translate3d(${(k % 2 ? 1 : -1) * 34}px, ${(k % 2 ? -1 : 1) * 70}px, 0)`, filter: 'blur(6px)' },
-      { opacity: 1, filter: 'blur(0)', offset: 0.55 },
-      { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 760, delay: k * 34 }));
+      { opacity: 0, transform: `translate3d(${(k % 2 ? 1 : -1) * 34}px, ${(k % 2 ? -1 : 1) * 70}px, 0)` },
+      { opacity: 1, offset: 0.55 },
+      { opacity: 1, transform: 'none' }], { duration: 760, delay: k * 34 }));
     await wait(760 + SLICES * 34);
     box.replaceChildren(base);
   };
@@ -72,10 +72,10 @@ export function revealView(app, item, { single, width, max }) {
       play(el.querySelector('.rv-info'), [{ opacity: 0, transform: 'translate3d(0,40px,0)' }, { opacity: 1, transform: 'none' }], { duration: 720, delay: 620 });
       play(el.querySelector('.rv-foot'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 760 });
       stagger(rows.slice(0, 9), { delay: 860, step: 62, y: 14 });
-      const pin = mt.querySelector('b');
-      const end = pin.style.left;
-      pin.style.left = '0%';
-      wait(820).then(() => { pin.style.left = end; return tween(900, (t) => { val.textContent = ko(Math.round(score * t)); }, ease.out); });
+      const pin = mt.querySelector('u');
+      const end = pin.style.transform;
+      pin.style.transform = 'translateX(0)';
+      wait(820).then(() => { pin.style.transform = end; return tween(900, (t) => { val.textContent = ko(Math.round(score * t)); }, ease.out); });
     },
   };
 }

@@ -35,7 +35,7 @@ export class PcLayout {
     this.main = h('main.desk');
     app.root.append(this.rail, this.main);
     this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
-    this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', x.el)]));
+    this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', h('div.hold', x.el))]));
     this.shutter = new Shutter(this.main, 880);
     addEventListener('keydown', (e) => this.#key(e));
     addEventListener('pointermove', (e) => {

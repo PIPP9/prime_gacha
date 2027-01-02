@@ -145,6 +145,8 @@ class App {
 
   quality() {
     const q = this.prefs.quality;
+    this.even = false;
+    this.rough = 0;
     this.cap = q === 'high' ? 2.5 : q === 'low' ? 1 : 1.75;
     if (this.stage.samples !== undefined) { this.stage.samples = q === 'low' ? 0 : 4; this.stage.mirror = q !== 'low'; this.stage.scale = 1; this.stage.free(); }
     this.resize();
@@ -160,21 +162,25 @@ class App {
   #frame(t) {
     requestAnimationFrame((n) => this.#frame(n));
     const ms = this.last ? Math.min(100, t - this.last) : 16;
-    // 뽑기 화면이 아닐 때는 무대를 절반만 그려 배터리를 아낍니다.
-    const idle = this.tab !== 'draw' && !this.director.busy;
-    this.odd = !this.odd;
     this.mark = performance.now();
     tick(ms);
     this.last = t;
     this.acc = (this.acc || 0) + ms;
-    if (this.lost || (idle && this.odd)) return;
+    // 무대를 그리는 간격: 뽑기 화면이 아니면 초당 30번으로 배터리를 아끼고, 화면이 바뀌는 동안은 막에 힘을 몰아줍니다.
+    // 주사율이 높은 화면에서 제때 못 그리는 일이 잦으면, 들쭉날쭉하지 않게 초당 60번으로 고르게 그립니다.
+    const sweep = this.layout.shutter.busy;
+    const idle = this.tab !== 'draw' && !this.director.busy && !sweep;
+    this.step = Math.min(this.step || 16.7, Math.max(4, ms * 0.1 + (this.step || 16.7) * 0.9));
+    if (!idle && !sweep && this.step < 12) this.rough = lerp(this.rough || 0, ms > this.step * 1.6 ? 1 : 0, 0.02);
+    if (this.rough > 0.12) this.even = true;
+    if (this.lost || this.acc < (idle ? 29 : sweep || this.even ? 12 : 0)) return;
     try { this.stage.render((this.acc / 1000) * Math.min(3, clock.rate)); } catch (e) { if (this.stage instanceof FlatStage) throw e; this.#flat(e.message); this.quality(); }
     this.pace = lerp(this.pace || 16.7, this.acc, 0.05);
     this.acc = 0;
     // 기울기나 마우스를 따라 공개된 수의 표면에서 빛의 경계가 움직입니다.
     const view = this.director.front || this.director.view;
-    if (view) { const k = Math.round(this.stage.look[0] * 40) / 40; if (view.tilt !== k) { view.tilt = k; view.style.setProperty('--tilt', k); } }
-    if (this.prefs.quality === 'auto' && !document.hidden) this.stage.adapt(idle ? ms * 0.7 : ms);
+    if (view) { const k = Math.round(this.stage.look[0] * 40) / 40; if (view.tilt !== k) { view.tilt = k; for (const n of view.querySelectorAll('.sliced')) n.style.setProperty('--tilt', k); } }
+    if (this.prefs.quality === 'auto' && !document.hidden && !sweep) this.stage.adapt(idle ? ms * 0.7 : ms);
   }
 
   go(tab, push = true) {

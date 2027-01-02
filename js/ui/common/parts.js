@@ -25,6 +25,21 @@ export function emblem(g, cls = '') {
   return el;
 }
 
+/** 도감 칸처럼 한꺼번에 많이 보이는 곳의 문양. 그림 한 장을 함께 써서, 넘길 때 만들 것이 줄어듭니다. */
+const GEM = ['#7f9bb8', '#2ba4ff', '#10c4bb', '#3f5bff', '#8f4dff', '#9a5cff'];
+let drawn = false;
+function gem(g) {
+  if (!drawn) {
+    drawn = true;
+    GEM.forEach((color, k) => {
+      const el = emblem(k);
+      el.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      document.documentElement.style.setProperty(`--gem${k}`, `url("data:image/svg+xml,${encodeURIComponent(el.outerHTML.replaceAll('currentColor', color))}")`);
+    });
+  }
+  return h(`i.emblem.gem.g${g}`, { 'aria-hidden': 'true' });
+}
+
 const ICONS = {
   draw: 'M12 2 20 8.5 12 22 4 8.5Z M4 8.5H20 M12 2 8.5 8.5 12 22 15.5 8.5Z',
   codex: 'M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z',
@@ -76,7 +91,7 @@ export function meter(score) {
   const at = (v) => Math.min(1, Math.log(1 + v / 60) / Math.log(1 + 2500 / 60));
   return h('div.meter', { role: 'img', 'aria-label': `희소성 값 ${score}` },
     GRADES.map((G, g) => h(`i.g${g}`, { style: { left: `${at(G.min) * 100}%`, right: `${(1 - (GRADES[g + 1] ? at(GRADES[g + 1].min) : 1)) * 100}%` } })),
-    h('b', { style: { left: `${at(score) * 100}%` } }));
+    h('u', { style: { transform: `translateX(${(at(score) * 100).toFixed(2)}%)` } }, h('b')));
 }
 
 /** 소수 한 개의 상세 정보. mobile은 시트에, PC는 오른쪽 판에 넣습니다. */
@@ -151,5 +166,5 @@ export function cell(app, i, onclick, sel = false) {
   const n = store.copies(i);
   const s = pool.nums[i];
   return h(`button.cell.g${g}${n ? '.own' : ''}${sel ? '.sel' : ''}`, { onclick, type: 'button', 'data-i': i, 'aria-label': `${s.length > 20 ? `${s.length}자리 소수` : s}, ${GRADES[g].name}, ${n ? `${n}번 만남` : '아직 만나지 못함'}` },
-    emblem(g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), n > 1 && h('small', `×${n}`));
+    gem(g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), n > 1 && h('small', `×${n}`));
 }

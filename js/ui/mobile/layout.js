@@ -35,7 +35,7 @@ export class MobileLayout {
     this.nav = h('nav.tabs', { 'aria-label': '메뉴' }, TABS.map(([id, t]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { app.sound.move(); app.go(id); } }, icon(id), h('span', t), id === 'reward' && this.badge)), h('i.tab-mark'));
     app.root.append(this.top, this.main, this.nav);
     this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
-    this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', x.el)]));
+    this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', h('div.hold', x.el))]));
     this.shutter = new Shutter(this.main, 820);
   }
 
