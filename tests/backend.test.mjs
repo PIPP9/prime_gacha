@@ -19,6 +19,13 @@ const sql = readFileSync(new URL('../backend/schema.sql', import.meta.url), 'utf
 
 test('schema.sql이 지금의 규칙과 데이터로 만들어져 있다', () => assert.ok(sql === build(), 'node tools/build-backend.mjs를 돌려 주세요'));
 
+/** where가 없는 update와 delete를 찾습니다. 따옴표 안에 적어 나중에 실행하는 SQL도 봅니다. */
+const bare = (text) => text.replace(/--.*$/gm, '').split(';').flatMap((st) => [...st.matchAll(/(\bfor |\bdo )?\b(update|delete from)\s+(?:only\s+)?[\w."]+[^]*/gi)].filter((m) => !m[1] && !/\bwhere\b/i.test(m[0])).map((m) => m[0].trim().slice(0, 60)));
+test('모든 update와 delete에 where가 있다 (Supabase는 API로 온 요청에서 where가 없는 것을 거절한다)', () => {
+  assert.deepEqual(bare(sql), []);
+  assert.equal(bare('update game.bot set data = 1; delete from a.b; execute \'delete from c\'; update x set y = 1 where id; select 1 for update; insert into a values (1) on conflict do update set b = 1').length, 3);
+});
+
 const setup = readFileSync(new URL('../backend/setup.sql', import.meta.url), 'utf8');
 
 test('setup.sql이 기대는 begin과 commit이 한 줄씩만 있고, 긴 줄이 없다', () => {

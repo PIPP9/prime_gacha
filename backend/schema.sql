@@ -116,7 +116,7 @@ declare
   total integer;
 begin
   lock table game.primes in access exclusive mode;
-  delete from game.grades; delete from game.features; delete from game.primes; delete from game.achievements;
+  delete from game.grades where true; delete from game.features where true; delete from game.primes where true; delete from game.achievements where true;
   insert into game.grades
     select split_part(x, ' ', 1)::smallint, split_part(x, ' ', 2)::integer, split_part(x, ' ', 3)::numeric, split_part(x, ' ', 4)::integer from regexp_split_to_table(p_grades, '\|') x;
   insert into game.achievements
@@ -885,6 +885,7 @@ end $$;
 -- ───────────── 4. 디스코드 봇 ─────────────
 
 -- 봇(Supabase Edge Function)은 아래의 bot_api 하나만 부릅니다. 서버의 비밀 키를 가진 쪽만 부를 수 있습니다.
+-- Supabase는 API로 온 요청에서 where가 없는 update와 delete를 거절합니다(pg-safeupdate). 줄이 하나뿐인 표에도 where를 적습니다.
 -- 누가 보낸 명령인지와 운영자인지는 봇이 디스코드의 서명과 역할로 확인합니다.
 
 create or replace function game.who(p_discord text) returns uuid language plpgsql stable set search_path = '' as $$
@@ -1007,7 +1008,7 @@ begin
   if d ? 'guild_id' and d ->> 'guild_id' <> p ->> 'guild' and not coalesce((p ->> 'move')::boolean, false) then raise exception '이미 다른 서버에 이어져 있어요. 이 서버로 옮기려면 옮기기를 켜고 다시 해 주세요.' using errcode = 'P0001', detail = 'guild'; end if;
   if not game.gate('setup_at', 120) then raise exception '지금 만들고 있어요. 2분 뒤에 다시 해 주세요.' using errcode = 'P0001', detail = 'busy'; end if;
   if d ->> 'guild_id' is distinct from p ->> 'guild' then
-    update game.bot set data = data - 'channels' - 'roles' - 'rules' - 'panel' - 'invite' || jsonb_build_object('guild_id', p ->> 'guild');
+    update game.bot set data = data - 'channels' - 'roles' - 'rules' - 'panel' - 'invite' || jsonb_build_object('guild_id', p ->> 'guild') where id;
   end if;
   return (select data from game.bot);
 end $$;
@@ -1036,10 +1037,10 @@ begin
   case p_op
     -- 봇의 상태
     when 'boot' then return (select data || jsonb_build_object('key', key) from game.bot);
-    when 'configure' then update game.bot set data = data || p; return null;
+    when 'configure' then update game.bot set data = data || p where id; return null;
     when 'gate' then return to_jsonb(game.gate(p ->> 'name', (p ->> 'gap')::integer));
     when 'bind' then return game.bind(p);
-    when 'keep' then update game.bot set data = jsonb_set(data, array[p ->> 'kind'], coalesce(data -> (p ->> 'kind'), '{}') || jsonb_build_object(p ->> 'name', p ->> 'id')); return null;
+    when 'keep' then update game.bot set data = jsonb_set(data, array[p ->> 'kind'], coalesce(data -> (p ->> 'kind'), '{}') || jsonb_build_object(p ->> 'name', p ->> 'id')) where id; return null;
 
     -- 유저
     when 'card' then return game.card(game.who(p ->> 'user'));
@@ -1081,7 +1082,7 @@ begin
 
     -- 디스코드에 전할 일
     when 'take' then
-      update game.bot set data = data || jsonb_build_object('tick_at', game.ms(clock_timestamp()));
+      update game.bot set data = data || jsonb_build_object('tick_at', game.ms(clock_timestamp())) where id;
       with x as (select id from game.outbox where tries < 4 and (taken is null or taken < now() - interval '3 minutes') order by id limit 10 for update skip locked),
         y as (update game.outbox o set taken = now(), tries = tries + 1 from x where o.id = x.id returning o.*)
       select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'data', data, 'who', case when user_id is not null then game.card(user_id) end) order by id), '[]') into r from y;
@@ -1101,7 +1102,7 @@ begin
   select * into b from game.bot;
   if not b.data ? 'guild_id' or not b.data ? 'url' then return; end if;
   if extract(hour from t) >= 9 and b.data ->> 'today' is distinct from to_char(t, 'YYYYMMDD') then
-    update game.bot set data = data || jsonb_build_object('today', to_char(t, 'YYYYMMDD'));
+    update game.bot set data = data || jsonb_build_object('today', to_char(t, 'YYYYMMDD')) where id;
     insert into game.outbox (kind, data) values ('today', jsonb_build_object('day', to_char(t, 'YYYYMMDD')));
     begin execute 'delete from cron.job_run_details where end_time < now() - interval ''2 days'''; exception when others then null; end;
   end if;
