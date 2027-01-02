@@ -100,3 +100,22 @@
 .bt-top { display: grid; gap: 10px; padding-bottom: 10px; }
 .bt-tools select { flex: 1; }
 .s-battle .vgrid { margin: 0; }
+.bt-bar, .s-battle > .bt-left { display: none; }
+/* 눕힌 휴대폰: 첫 줄에 필드의 설명, 왼쪽에 시작 판, 오른쪽만 위아래로 움직입니다. */
+[data-turn=wide] .screen.s-battle { display: grid; grid-template: "bar bar" 48px "go list" minmax(0, 1fr) / clamp(206px, 38%, 330px) minmax(0, 1fr); gap: 0 12px; }
+[data-turn=wide] .screen.s-battle::before { content: none; }
+[data-turn=wide] .bt-bar { grid-area: bar; display: flex; align-items: center; gap: 14px; min-width: 0; margin-right: calc(var(--hud, 220px) - var(--pr) + 8px); }
+[data-turn=wide] .bt-bar h2 { flex: none; font-size: 19px; font-weight: 600; }
+[data-turn=wide] .bt-bar .bt-say { flex: 1; min-width: 0; }
+[data-turn=wide] .bt-bar .set-note { margin: 0; font-size: 13px; line-height: 1.35; }
+[data-turn=wide] .bt-bar .pill { min-height: 40px; white-space: nowrap; }
+[data-turn=wide] .s-battle > .bt-left { grid-area: go; display: block; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: 2px 0 calc(10px + var(--safe-b)); }
+[data-turn=wide] .s-battle > .scroll { grid-area: list; margin-left: 0; padding-left: 2px; }
+[data-turn=wide] .bt-start { padding: 10px 11px 11px; gap: 7px; }
+[data-turn=wide] .bt-sizes button { min-height: 44px; }
+[data-turn=wide] .bt-go { grid-template-columns: 1fr; gap: 7px; }
+[data-turn=wide] .bt-go .bt-foe > small { display: none; }
+[data-turn=wide] .bt-go .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+[data-turn=wide] .bt-start .btn { min-height: 46px; padding-inline: 8px; }
+[data-turn=wide] .bt-slot { min-height: 66px; }
+[data-turn=wide] .bt-top { gap: 8px; }
