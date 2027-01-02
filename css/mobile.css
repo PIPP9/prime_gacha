@@ -37,6 +37,7 @@
 .draw-l strong { font-size: 18px; font-weight: 600; }
 .draw-l small { font-size: 12px; font-weight: 400; }
 .btn.draw:not(.main) .draw-l small { color: var(--ink2); }
+.btn.draw .lack { font-size: 12px; }
 
 .bar-row { display: flex; gap: 8px; align-items: center; }
 .bar-row .search { flex: 1; }

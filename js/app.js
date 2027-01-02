@@ -11,6 +11,7 @@ import { h, ko, date } from './ui/common/dom.js';
 import { clock, tick, play } from './ui/common/anim.js';
 import { Sound } from './ui/common/sound.js';
 import { Layers } from './ui/common/layers.js';
+import { reprice } from './ui/common/price.js';
 import { Director } from './ui/common/director.js';
 import { News } from './ui/common/news.js';
 
@@ -63,7 +64,7 @@ class App {
     addEventListener('pointerdown', () => this.sound.wake(), { once: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.last = 0; this.#sync(); } });
     addEventListener('online', () => this.#sync());
-    setInterval(() => { if (!document.hidden && !this.director.busy) this.layout.wallet.update(); }, 1000);
+    setInterval(() => { if (document.hidden) return; if (this.director.busy) reprice(this, ':is(.reveal, .summary)'); else this.layout.wallet.update(); }, 1000);
     const at = location.hash.slice(1);
     this.tab = TABS.includes(at) ? at : 'draw';
     this.layout.show(this.tab, true);

@@ -3,12 +3,16 @@
 import { h, ko, ago } from './dom.js';
 import { clock, tween, wait, ease, play, stagger } from './anim.js';
 import { emblem, icon, number, featureRow, meter, gradeChip, photon, short, rates, dossier } from './parts.js';
+import { priced, reprice } from './price.js';
 import { GRADES } from '../../core/grades.js';
 import { COST, MULTI, MULTI_COST, PITY } from '../../core/gacha.js';
 import { CHARGE, fresh } from '../../core/store.js';
 import { eun } from './filters.js';
 
 const SLICES = 7;
+
+/** 결과 화면에서 이어 뽑기. 모자라면 결과를 그대로 두고 까닭을 알립니다. */
+const again = (app, n, go) => { if (app.store.can(n)) go(); else { app.sound.deny(); app.layout.shortage(n); } };
 
 /** 수를 비스듬한 조각으로 나눠, 조각들이 미끄러져 들어와 하나로 맞물리게 합니다. */
 function slicedNumber(s, width, max) {
@@ -50,7 +54,7 @@ export function revealView(app, item, { single, width, max }) {
   const rows = tags.map((f) => featureRow(pool, f, item.i, { locked: f.story && !met }));
   const ord = pool.ordinal(item.i);
   const buttons = item.demo ? [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '확인')] : single
-    ? [h('button.btn.ghost', { type: 'button', onclick: () => done(0) }, '확인'), h('button.btn.main', { type: 'button', onclick: () => done(1) }, h('span', '한 번 더'), photon(COST))]
+    ? [h('button.btn.ghost', { type: 'button', onclick: () => done(0) }, '확인'), priced(app, h('button.btn.main', { type: 'button', onclick: () => again(app, 1, () => done(1)) }, h('span', '한 번 더'), photon(COST)), COST)]
     : [h('button.btn.main', { type: 'button', onclick: () => done(0) }, '계속')];
   const done = (v) => { app.sound.tap(); leave(); finish(v); };
   const leave = app.layers.open(() => done(0), () => done(0));
@@ -88,7 +92,7 @@ export function summaryView(app, r, { spotlight, open }) {
   let fast = false;
   const foot = h('div.sm-foot',
     h('button.btn.ghost', { type: 'button', onclick: () => end(0) }, '확인'),
-    h('button.btn.main', { type: 'button', onclick: () => end(MULTI) }, h('span', `${MULTI}연 다시`), photon(MULTI_COST)));
+    priced(app, h('button.btn.main', { type: 'button', onclick: () => again(app, MULTI, () => end(MULTI)) }, h('span', `${MULTI}연 다시`), photon(MULTI_COST)), MULTI_COST));
   const end = (v) => { sound.tap(); leave(); finish(v); };
   const next = () => { if (foot.classList.contains('on')) end(0); else fast = true; };
   const leave = app.layers.open(next, next);
@@ -126,8 +130,8 @@ export function summaryView(app, r, { spotlight, open }) {
 
 /** 뽑기 단추 두 개 */
 export function drawButtons(app, keys = false) {
-  const mk = (n, label, sub) => h(`button.btn.draw${n > 1 ? '.main' : ''}`, { type: 'button', 'data-n': n, onclick: () => app.director.run(n) },
-    h('span.draw-l', h('strong', label), h('small', sub)), photon(app.store.cost(n)), keys && h('kbd', n > 1 ? 'W' : 'Q'));
+  const mk = (n, label, sub) => priced(app, h(`button.btn.draw${n > 1 ? '.main' : ''}`, { type: 'button', 'data-n': n, onclick: () => app.director.run(n) },
+    h('span.draw-l', h('strong', label), h('small', sub)), photon(app.store.cost(n)), keys && h('kbd', n > 1 ? 'W' : 'Q')), app.store.cost(n));
   return h('div.draws', mk(1, '1회 뽑기', '소수 하나'), mk(MULTI, `${MULTI}연 뽑기`, '프리즘 이상 1개 보장'));
 }
 
@@ -196,6 +200,7 @@ export function photonView(app) {
   const el = h('div.wallet', icon('photon'), h('div.w-t', b, t), h('div.bar', i));
   let shown = app.store.photons();
   el.update = () => {
+    reprice(app);
     const n = app.store.photons();
     if (Math.abs(n - shown) > 20) { const from = shown; tween(600, (k) => { b.textContent = ko(Math.round(from + (n - from) * k)); }); } else b.textContent = ko(n);
     shown = n;

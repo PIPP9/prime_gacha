@@ -75,6 +75,26 @@ button:disabled { cursor: default; }
 .photon { display: inline-flex; align-items: center; gap: 4px; font-family: var(--num); font-weight: 600; }
 .photon .icon { width: 1em; height: 1em; color: var(--cyan); }
 .btn.main .photon .icon { color: #bff3ff; }
+/* 자원이 모자란 단추: 불이 꺼진 빗금 유리. 색만이 아니라 빗금, 자물쇠, 눌린 테두리, 글로도 구별됩니다. (js/ui/common/price.js) */
+.btn.short {
+  --k: calc(var(--c) + 2px); --d: calc(var(--c) * .7071 + 1px); --rim: rgba(74, 104, 142, .55); cursor: not-allowed; color: #40597a; text-shadow: none;
+  background:
+    linear-gradient(135deg, var(--rim) var(--d), transparent 0) 0 0 / var(--k) var(--k) no-repeat,
+    linear-gradient(315deg, var(--rim) var(--d), transparent 0) 100% 100% / var(--k) var(--k) no-repeat,
+    repeating-linear-gradient(112deg, rgba(64, 96, 138, .15) 0 1.5px, transparent 1.5px 9px),
+    linear-gradient(112deg, #dde7f1 0 46%, #cfdbe8 46.2% 100%);
+  box-shadow: inset 0 0 0 1px var(--rim), inset 0 7px 12px -5px rgba(38, 66, 104, .34);
+}
+.btn.short:not(:disabled):active { transform: none; }
+.btn.short::after { display: none; }
+.btn.short::before { content: ""; position: absolute; inset: auto 0 0 0; height: 3px; background: linear-gradient(90deg, #6f8fb6, #4d76ad); transform: scaleX(var(--part, 0)); transform-origin: 0 50%; }
+.btn.short .photon .icon { color: inherit; opacity: .6; }
+.btn.short kbd { opacity: .35; }
+.btn.short:not(.draw) { flex-direction: column; gap: 1px; line-height: 1.25; }
+.btn.short:not(.draw) > .photon, .btn.short .draw-l small { display: none; }
+.lack { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lack .icon { width: 1.15em; height: 1.15em; stroke-width: 2.2; }
+.lack b { font: inherit; }
 .photon.plus b::before { content: "+"; }
 .pill { --c: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px; font-size: 13.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .pill[aria-pressed=true], .pill.tag { background: var(--blue); color: #fff; box-shadow: none; }
