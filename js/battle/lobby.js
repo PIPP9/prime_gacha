@@ -34,8 +34,8 @@ class Lobby {
   get why() {
     const { app } = this;
     if (this.on) return '';
-    if (app.cloud.state !== 'in') return 'out';
-    return !app.store.server ? 'wait' : this.growth.on ? 'empty' : 'old';
+    if (app.store.server) return this.growth.on ? 'empty' : 'old';      // 손님 계정이든 Discord 계정이든 서버의 기록이면 똑같이 씁니다.
+    return app.cloud.state === 'in' ? 'wait' : 'out';
   }
   row(i) { return this.on ? [i, this.growth.level(i), this.growth.stack(i)] : [i, 1, 0]; }
   unit(i) { return unit(this.pool, ...this.row(i)); }

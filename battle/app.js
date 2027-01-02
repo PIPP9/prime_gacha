@@ -13,6 +13,7 @@ export const INTRO_SEC = 30;    // 배치 시간에 더하는 시작 연출의 �
 export const SHOW_SEC = 8;      // 턴 시간에 더하는 턴 연출의 길이
 const AWAY = 3;                 // 이만큼 잇달아 아무것도 내지 않으면 집니다.
 const BODY = 60000;
+const GUESTS = false;           // 손님 계정도 온라인 대전을 할 수 있는지
 
 class Refuse extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
 
@@ -65,7 +66,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
     const r = await f(`${url}/auth/v1/user`, { headers: { apikey: supabaseKey, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Refuse('로그인이 필요해요.', 401);
     const u = await r.json();
-    if (!u?.id || u.is_anonymous) throw new Refuse('로그인이 필요해요.', 401);
+    if (!u?.id || (u.is_anonymous && !GUESTS)) throw new Refuse('온라인 대전은 Discord로 로그인하면 할 수 있어요.', 401);
     if (known.size > 500) known.clear();
     known.set(token, { id: u.id, until: now() + 60000 });
     return u.id;
