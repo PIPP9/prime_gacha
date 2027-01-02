@@ -56,7 +56,7 @@ export class FlatGfx {
     x.fillStyle = bg; x.fillRect(0, 0, W, H);
 
     // 멀리서 가까운 순서로, 화면에 닿을 만한 칸만 그립니다.
-    const o = n / 2, lod = Math.max(1, Math.round(Math.min(n, cam.dist * 2.6) / 62));
+    const o = n / 2, lod = Math.max(1, Math.round(Math.min(n, cam.dist * 2.6) / 68));
     const R = cam.dist * 1.9 + 8;
     const [ex, , ez] = cam.eye;
     const a0 = Math.max(0, Math.floor(cam.x + o - R)), a1 = Math.min(n - 1, Math.ceil(cam.x + o + R)), b0 = Math.max(0, Math.floor(cam.z + o - R)), b1 = Math.min(n - 1, Math.ceil(cam.z + o + R));
