@@ -94,7 +94,7 @@ export function summaryView(app, r, { spotlight, open }) {
   const leave = app.layers.open(next, next);
   const plates = r.items.map((item) => {
     const s = pool.nums[item.i];
-    const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}`, onclick: () => { if (el.classList.contains('open')) { sound.tap(); open(item.i); } else fast = true; } },
+    const el = h(`button.plate.g${item.g}`, { type: 'button', 'aria-label': `${GRADES[item.g].name} ${s}`, onclick: () => { if (foot.classList.contains('on')) { sound.tap(); open(item.i); } else fast = true; } },
       h('span.pl-in', h('span.pl-back', icon('draw')),
         h('span.pl-face', emblem(item.g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('small', item.isNew ? '첫 만남' : `×${item.copies}`))));
     return el;

@@ -1,6 +1,6 @@
 // 뽑기 연출. 에라토스테네스의 체로 숫자판을 걸러, 남은 소수의 빛을 결정에 모으고 터뜨립니다.
 import { h, svg, ko } from './dom.js';
-import { clock, to, tween, wait, ease, play } from './anim.js';
+import { clock, to, tween, wait, ease, play, fade, aside } from './anim.js';
 import { icon } from './parts.js';
 import { GRADES } from '../../core/grades.js';
 import { CELLS, SIEVE_PRIMES, SIEVE_TIMES, SIEVE_END } from '../../stage/stage.js';
@@ -30,6 +30,7 @@ export class Director {
       if (result) {
         await this.#sieve(result.best);
         again = n === 1 ? await this.#single(result.items[0]) : await this.#multi(result);
+        await this.#clear();
       }
     } catch (e) {
       if (!app.store.server) throw e;
@@ -40,7 +41,7 @@ export class Director {
       clock.rate = 1;
       this.busy = false;
     }
-    if (again && app.store.can(again)) { this.#clear(); this.run(again); return; }
+    if (again && app.store.can(again)) { this.run(again); return; }
     await this.#home();
     if (again) app.layout.shortage(again);
   }
@@ -59,6 +60,7 @@ export class Director {
       app.layout.cinema(true);
       await this.#sieve(g);
       await this.#single(item);
+      await this.#clear();
     } finally {
       clock.rate = 1;
       this.busy = false;
@@ -84,7 +86,14 @@ export class Director {
     to(v, { scale: this.app.layout.poses.draw.scale }, 620, ease.back);
   }
 
-  #clear() { this.view?.remove(); this.view = null; }
+  /** 결과 화면을 먼저 다 거둔 뒤에 다음 화면으로 넘어갑니다. */
+  async #clear() {
+    const el = this.view;
+    this.view = null;
+    if (!el) return;
+    await fade(el, 200);
+    el.remove();
+  }
 
   /** 체 거르기 → 빛 모으기 → 등급만큼 결정이 깎여 나가기 */
   async #sieve(best) {
@@ -199,6 +208,7 @@ export class Director {
   #burst(g, pose) {
     const { app, v } = this;
     const G = GRADES[g];
+    const turn = (this.turn = {});
     Object.assign(v, { sides: G.sides, tint: [...G.tint], iri: G.iri });
     if (clock.reduced) { to(v, { ...pose, dim: 0, flash: 0, rays: 0.08, conv: 0, sieve: 0, lift: 0, gather: 0, hot: 0, charge: 0, tintAmt: 0.6, scale: pose.scale }, 300); return; }
     app.sound.burst(g);
@@ -211,7 +221,7 @@ export class Director {
     to(v, { rays: 0.10 + p * 0.2, star: 0 }, 1300, ease.out);
     const { scale, ...rest } = pose;
     to(v, { ...rest, tintAmt: 0.55 + g * 0.06 }, 1000, ease.out);
-    wait(480).then(() => to(v, { scale, charge: g >= 4 ? 0.16 : 0 }, 900, ease.back));
+    wait(480).then(() => this.turn === turn && to(v, { scale, charge: g >= 4 ? 0.16 : 0 }, 900, ease.back));
   }
 
   async #single(item) {
@@ -240,16 +250,24 @@ export class Director {
       // 성좌 이상은 결과판에서 잠시 벗어나 따로 크게 보여 줍니다.
       spotlight: async (item) => {
         if (clock.reduced) return;
-        const s = app.layout.reveal(item, { single: false });
-        this.#burst(item.g, app.layout.poses.reveal);
-        await wait(160);
-        app.sound.reveal(item.g);
-        app.root.append(s.el);
-        s.enter?.();
-        await s.result;
-        await play(s.el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], { duration: 220, fill: 'forwards' }).finished;
-        s.el.remove();
-        to(this.v, { ...app.layout.poses.summary }, 500);
+        this.turn = null;
+        to(this.v, { scale: 0.24, charge: 0.9, rays: 0.5 }, 240, ease.in);
+        await aside(view.el, async () => {
+          this.#burst(item.g, app.layout.poses.reveal);
+          await wait(160);
+          app.sound.reveal(item.g);
+          const s = app.layout.reveal(item, { single: false });
+          this.front = s.el;
+          app.root.append(s.el);
+          s.enter?.();
+          await s.result;
+          await fade(s.el);
+          s.el.remove();
+          this.front = null;
+          this.turn = null;
+          to(this.v, { ...app.layout.poses.summary, charge: 0 }, 620);
+        });
+        await wait(190);
       },
     });
     return this.#show(view);
@@ -257,11 +275,10 @@ export class Director {
 
   async #home() {
     const { app, v } = this;
-    const el = this.view;
-    this.view = null;
+    this.view?.remove();
+    this.view = this.front = null;
     app.layout.cinema(false);
     app.layout.update('enter');
-    if (el) play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished.then(() => el.remove());
     const { sides, ...tone } = this.#rest;
     to(v, tone, 900);
     if (v.sides !== sides) { await to(v, { scale: 0.02 }, 240, ease.in); v.sides = sides; }

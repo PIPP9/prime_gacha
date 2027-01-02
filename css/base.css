@@ -224,6 +224,7 @@ textarea { --c: 8px; width: 100%; border: 0; padding: 12px; font: 13px/1.4 var(-
 
 /* 결과 공개 */
 .reveal, .summary, .cine { position: absolute; inset: 0; z-index: 30; }
+.summary.aside { visibility: hidden; }
 .rv-grade { display: flex; align-items: center; gap: 10px; }
 .rv-grade > span { display: grid; line-height: 1.15; }
 .rv-grade small { font: 600 12px var(--num); letter-spacing: .1em; color: var(--ink2); }
@@ -349,8 +350,8 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .toast { --c: 10px; position: absolute; z-index: 60; left: 50%; transform: translate(-50%, 0); max-width: calc(100vw - 32px); padding: 13px 22px; background: rgba(12, 38, 84, .92); color: #fff; font-weight: 600; text-align: center; }
 .badge { font: 700 11px/18px var(--num); min-width: 18px; height: 18px; padding: 0 4px; text-align: center; color: #fff; background: #e0417f; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .wipe { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
-.wipe i { position: absolute; top: -5%; bottom: -5%; left: 0; width: 24%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55) 46%, rgba(165, 215, 255, .5) 54%, transparent); }
-.wipe i:nth-child(even) { width: 9%; background: linear-gradient(90deg, rgba(255, 255, 255, .9), rgba(120, 190, 255, .25)); }
+.wipe i { position: absolute; top: -5%; bottom: -5%; left: 0; will-change: transform; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55) 46%, rgba(165, 215, 255, .5) 54%, transparent); }
+.wipe i:nth-child(even) { background: linear-gradient(90deg, rgba(255, 255, 255, .9), rgba(120, 190, 255, .25)); }
 .modal { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(120, 165, 220, .34); }
 
 #boot { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: linear-gradient(150deg, #f6fbff 0 42%, #e3f0fd 42.2% 70%, #d1e5fb 70.2%); transition: opacity .6s, visibility .6s; }
