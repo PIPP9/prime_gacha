@@ -31,7 +31,9 @@ const layered = (x, y, scale, seed) => noise(x, y, scale, seed) * 0.68 + noise(x
 /** 한 칸 옮기는 데 드는 걸음: 한 단 오를 때마다 1, 두 단 내려갈 때마다 1이 더 듭니다. */
 export const climb = (from, to) => 1 + (to > from ? to - from : (from - to) >> 1);
 
-export function createField(k, seed) {
+export function createField(k, seed, players = 2) {
+  if (![2, 3, 4].includes(players)) throw new RangeError('대전 인원');
+  if (players === 3) return triangle(k, seed);
   const S = SIZES[k];
   const { n } = S;
   const N = n * n;
@@ -91,7 +93,61 @@ export function createField(k, seed) {
     const w = { kind, x: r.real() * n, y: n * (0.22 + r.real() * 0.28), r: n * (0.09 + r.real() * 0.07) + 1.5, vx: (r.real() - 0.5) * n * 0.05, vy: (r.real() - 0.5) * n * 0.03 };
     weather.push(w, { ...w, x: n - 1 - w.x, y: n - 1 - w.y, vx: -w.vx, vy: -w.vy });
   }
-  return { k, size: S, n, N, seed, num, str, h, hole, land, weather };
+  const F = { k, size: S, n, N, seed, num, str, h, hole, land, weather, players };
+  if (players === 4) {
+    const d = S.depth;
+    zones(F, [[0, 0], [n - d, n - d], [n - d, 0], [0, n - d]].map(([x, y]) =>
+      Array.from({ length: d * d }, (_, i) => (y + Math.floor(i / d)) * n + x + i % d)));
+  }
+  return F;
+}
+
+function zones(F, lists) {
+  F.zones = lists;
+  F.zoneOwner = new Int8Array(F.N).fill(-1);
+  lists.forEach((list, side) => { for (const i of list) F.zoneOwner[i] = side; });
+}
+
+// 정삼각형을 격자에 새기고 각 꼭짓점에서 가장 가까운 같은 수의 칸을 배정합니다.
+// 바깥은 영구 낭떠러지로 처리해 이동, 도약, 수복, 점령 모두 경계를 따릅니다.
+function triangle(k, seed) {
+  const size = SIZES[k], { n, depth: d } = size, N = n * n;
+  const mid = (n - 1) / 2, height = Math.round(mid * Math.sqrt(3));
+  const top = Math.floor(mid - height / 2), bottom = top + height;
+  const num = new Uint16Array(N).fill(1), str = new Uint8Array(N), h = new Int8Array(N);
+  const hole = new Uint8Array(N).fill(HOLE), land = new Uint8Array(N);
+  const F = { k, size, n, N, seed, num, str, h, hole, land, players: 3, weather: [], center: [mid, top + 2 * height / 3] };
+  const r = rng(seed ^ 0x2f136598);
+  for (let y = top; y <= bottom; y++) {
+    const w = Math.floor(mid * (y - top) / height);
+    for (let x = mid - w; x <= mid + w; x++) hole[y * n + x] = 0;
+  }
+  zones(F, [[mid, top], [0, bottom], [n - 1, bottom]].map(([a, b]) => {
+    const candidates = [];
+    for (let y = Math.max(top, b - 3 * d); y <= Math.min(bottom, b + 3 * d); y++) {
+      for (let x = Math.max(0, a - 3 * d); x <= Math.min(n - 1, a + 3 * d); x++) {
+        const i = y * n + x;
+        if (!hole[i]) candidates.push([i, (x - a) ** 2 + (y - b) ** 2]);
+      }
+    }
+    return candidates.sort((u, v) => u[1] - v[1]).slice(0, d * d).map(([i]) => i);
+  }));
+  for (let i = 0; i < N; i++) if (!hole[i]) {
+    const x = i % n, y = Math.floor(i / n);
+    if (F.zoneOwner[i] < 0) h[i] = layered(x, y, Math.max(6, n / 8), seed) > 0.55 ? 1 : 0;
+    num[i] = F.zoneOwner[i] < 0 && r.chance(0.007) ? LAND[r.int(LAND.length)] : draw(r);
+    str[i] = strength(num[i]);
+    land[i] = LANDMARKS[num[i]] ? 1 : 0;
+  }
+  const count = 1 + Math.floor(n / 100);
+  for (let j = 0; j < count; j++) {
+    const kind = r.chance(0.5) ? 'fog' : 'rain';
+    for (const [dx, dy] of [[0, -1], [Math.sqrt(3) / 2, 0.5], [-Math.sqrt(3) / 2, 0.5]]) {
+      const radius = n * (0.17 + j * 0.045);
+      F.weather.push({ kind, x: mid + dx * radius, y: F.center[1] + dy * radius, r: n * 0.09, vx: -dy * n * 0.007, vy: dx * n * 0.007 });
+    }
+  }
+  return F;
 }
 
 /** 그 턴에 구름이 있는 자리. 필드 밖으로 나가면 반대쪽에서 다시 들어옵니다. */

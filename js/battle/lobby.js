@@ -29,6 +29,7 @@ export class Lobby {
     this.growth = app.growth ??= new Growth(app.store);
     const p = json.get('pg.battle', {});
     this.k = SIZES[p.k] ? p.k : 0;
+    this.players = [2, 3, 4].includes(p.players) ? p.players : 2;
     this.level = p.level ?? 1;
     this.no = p.no < DECKS ? p.no : 0;
     this.look = -1;
@@ -41,7 +42,7 @@ export class Lobby {
     this.role = -1;
     this.skill = '';
   }
-  keep() { json.set('pg.battle', { k: this.k, level: this.level, no: this.no }); }
+  keep() { json.set('pg.battle', { k: this.k, players: this.players, level: this.level, no: this.no }); }
   get pool() { return this.app.pool; }
   get on() { return this.growth.on && this.growth.units.length > 0; }
   /** 왜 내 소수를 쓸 수 없는지 */
@@ -115,17 +116,18 @@ export class Lobby {
     const { app } = this;
     if (app.director.busy || this.opening) return;
     if (!this.signed) { app.login(); return; }
+    if (this.players > (this.judge.players || 2)) { app.toast('다인전 심판을 업데이트하고 있어요. 연습 대전은 할 수 있어요'); return; }
     if (+this.judge.rules > +RULES) { app.toast('새 버전이 나왔어요. 새로고침한 뒤 다시 시도해 주세요'); return; }
     if (!READS.includes(this.judge.rules)) { app.toast('온라인 대전을 업데이트하고 있어요. 연습 대전은 할 수 있어요'); return; }
     if (!this.on) { app.toast('소수를 뽑으면 온라인 대전을 할 수 있어요'); return; }
     if (this.short) { app.sound.deny(); app.toast(`${SIZES[this.k].name} 대전에는 소수 ${SIZES[this.k].deck}개가 필요해요. ${this.short}개를 더 획득하거나 연습 대전을 해 보세요`); return; }
     this.opening = true;
-    const { k, no } = this;
+    const { k, no, players } = this;
     try {
       const want = this.squad().map(([i]) => i), have = this.growth.deck(no);
       if (want.some((i) => !have.includes(i))) await this.growth.save(no, [...want, ...have.filter((i) => !want.includes(i))]);
       const { openBattle } = await import('./index.js');
-      await openBattle(app, { k, make: (gone, say) => OnlineMatch.find(app, { k, deck: no, rules: this.judge.rules }, gone, say), again: () => this.online() });
+      await openBattle(app, { k, players, make: (gone, say) => OnlineMatch.find(app, { k, players, deck: no, rules: this.judge.rules }, gone, say), again: () => this.online() });
     } catch (e) { console.error(e); app.toast((e.message || '대전을 시작하지 못했어요').replace(/\.$/, '')); } finally { this.opening = false; }
   }
 
@@ -140,10 +142,10 @@ export class Lobby {
     const { app } = this;
     if (app.director.busy || this.opening) return;
     this.opening = true;
-    const { k, level } = this, deck = this.squad(lead);
+    const { k, level, players } = this, deck = this.squad(lead);
     try {
       const { openBattle } = await import('./index.js');
-      await openBattle(app, { k, label: '연습 상대를 준비하고 있어요', make: async () => { await new Promise((r) => setTimeout(r, 700)); return new LocalMatch(this.pool, { k, deck, level }); }, again: () => this.practice(lead) });
+      await openBattle(app, { k, players, label: '연습 상대를 준비하고 있어요', make: async () => { await new Promise((r) => setTimeout(r, 700)); return new LocalMatch(this.pool, { k, deck, level, players }); }, again: () => this.practice(lead) });
     } catch (e) { console.error(e); app.toast('대전 화면을 불러오지 못했어요. 새로고침해 주세요'); } finally { this.opening = false; }
   }
 }
@@ -163,10 +165,15 @@ const seg = (items, now, pick) => h('div.seg', items.map(([t, v]) => h(`button${
 
 /** 필드 크기와 상대 고르기, 시작 단추 */
 const puzzles = (L) => { L.app.sound.tap(); L.show('퍼즐', puzzleList(L.app, { close: L.close, done: () => L.repaint?.() })); };
-const say = (L, brief) => { const S = SIZES[L.k]; return h('div.bt-say', h('p.set-note', brief ? `소수 ${S.deck}개 · 총 ${S.turns}턴` : `${S.n} × ${S.n}칸 필드에서 소수 ${S.deck}개씩, 총 ${S.turns}턴 동안 대전해요.`), brief && h('button.pill', { type: 'button', onclick: () => puzzles(L) }, '오늘의 퍼즐'), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전 방법', howto()); } }, '대전 방법')); };
+const say = (L, brief) => { const S = SIZES[L.k]; return h('div.bt-say', h('p.set-note', brief ? `소수 ${S.deck}개 · 총 ${S.turns}턴` : `${L.players}인전 · ${L.players === 3 ? `밑변 ${S.n}칸` : `${S.n} × ${S.n}칸`} · 소수 ${S.deck}개씩 · 총 ${S.turns}턴`), brief && h('button.pill', { type: 'button', onclick: () => puzzles(L) }, '오늘의 퍼즐'), h('button.pill', { type: 'button', onclick: () => { L.app.sound.tap(); L.show('대전 방법', howto()); } }, '대전 방법')); };
 function starter(L, paint, note = say(L)) {
   return h('div.bt-start.panel',
-    h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
+    h('div.bt-sizes.bt-players', ['맞대결', '삼각형', '네 모서리'].map((shape, i) => {
+      const v = i + 2;
+      return h(`button${L.players === v ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(L.players === v),
+        onclick: () => { L.players = v; L.keep(); L.app.sound.tap(); paint(); } }, h('b', `${v}인전`), h('small', shape));
+    })),
+    h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', L.players === 3 ? `△ ${s.n}` : `${s.n}²`)))),
     note,
     h('div.bt-go', h('div.bt-foe', h('small', '상대 난이도'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h(`button.btn${L.judge ? '' : '.main'}`, { type: 'button', onclick: () => L.practice() }, '연습 대전')),
     L.judge && lack(h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', L.signed && L.k < ONLINE && L.short ? null : h('small', L.k >= ONLINE ? '연습 대전만 가능한 크기예요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))), L.signed && L.k < ONLINE && L.short ? `소수 ${L.short}개 더 필요` : ''),

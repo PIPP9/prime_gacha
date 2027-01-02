@@ -171,3 +171,80 @@ it('자리를 비우면 세 턴 뒤에 지고, 그만두면 바로 진다', asyn
   await ask(a, { op: 'leave' });
   assert.equal((await q('select count(*)::int as n from public.battle_queue'))[0].n, 0);
 });
+
+it('3·4인전은 인원별로 매칭하고 기권자와 탈락자를 기다리지 않으며 전적을 한 번만 센다', async () => {
+  const users = await Promise.all(['봄봄', '여름', '가을', '겨울'].map((name) => person(name, [8191, 65537, 2, 97, 1009])));
+  const join = (i, players) => ask(users[i], { op: 'find', players, size: 0, deck: 0, rules: RULES });
+  for (const n of [1, 5, '3']) assert.equal((await join(0, n)).status, 400);
+  assert.equal((await join(3, 4)).waiting, 1);
+  assert.equal((await join(0, 3)).waiting, 1);
+  assert.equal((await join(1, 3)).waiting, 2);
+  const peek = async (s, m = null) => (await q('select game.peek($1, $2) as p', [users[s].id, m]))[0].p;
+  assert.equal((await peek(3)).waiting, 1);
+  const { match: m } = await join(2, 3);
+  assert.equal((await peek(1)).match, m);
+  assert.equal(await peek(3, m), null);
+  assert.equal((await ask(users[3], { op: 'open', match: m })).status, 400);
+  const open = (i, match) => ask(users[i], { op: 'open', match });
+  const send = (s, match, turn, orders) => ask(users[s], { op: 'send', match, ver: 1 + turn, phase: turn ? 'play' : 'place', turn, orders });
+  const give = (i, match) => ask(users[i], { op: 'give', match, ver: 1 });
+  const pull = (i, match, ver) => ask(users[i], { op: 'pull', match, ver });
+  const views = [];
+  for (let i = 0; i < 3; i++) {
+    const d = await open(i, m);
+    assert.equal(d.intro.side, i);
+    assert.equal(d.intro.players, 3);
+    assert.equal(d.intro.foes, 10);
+    assert.equal(d.names.length, 3);
+    const v = new View(pool, d.intro);
+    views.push(v);
+    const result = await send(i, m, 0, deploy(v));
+    assert.equal(result.turn, i === 2 ? 1 : 0);
+  }
+  for (let i = 0; i < 3; i++) {
+    const r = (await pull(i, m, 1)).report;
+    views[i].apply(r);
+    assert.ok(views[i].team.every((u) => views[i].zone(u.at)));
+    assert.deepEqual(r.score.slice(1), [-1]);
+    assert.ok(views[i].enemies.every((u) => views[i].vis[u.at]));
+  }
+  await send(2, m, 1, plan(views[2]));
+  await give(2, m);
+  await send(1, m, 1, plan(views[1]));
+  assert.deepEqual((await peek(0, m)).done, [false, true, true]);
+  const next = await send(0, m, 1, plan(views[0]));
+  assert.equal(next.turn, 2);
+  assert.deepEqual(next.report.out, [2]);
+  assert.equal((await open(1, m)).report.full, true);
+  assert.deepEqual((await peek(1, m)).done, [false, false, true]);
+  assert.equal((await join(2, 4)).waiting, 2);
+  await send(1, m, 2, []);
+  assert.equal((await send(0, m, 2, [])).turn, 3);
+  await give(1, m);
+  await give(1, m);
+  assert.equal((await pull(0, m, 3)).report.result.win, 1);
+  assert.equal((await pull(2, m, 1)).report.result.win, 0);
+  assert.equal((await join(0, 4)).waiting, 3);
+  const { match: f } = await join(1, 4);
+  assert.ok(f && f !== m);
+  assert.equal((await open(1, f)).intro.side, 3);
+  await give(3, f);
+  await send(2, f, 0, {});
+  await send(0, f, 0, {});
+  assert.deepEqual((await send(1, f, 0, {})).report.out, [0]);
+  for (let t = 1; t <= 3; t++) {
+    await send(1, f, t, []);
+    await send(0, f, t, []);
+    await q("update public.battles set until = now() - interval '5 seconds' where id = $1", [f]);
+    const result = await pull(0, f, t + 1);
+    if (t === 3) assert.deepEqual(result.report.out, [0, 1]);
+  }
+  assert.deepEqual((await peek(1, f)).done, [true, true, false, false]);
+  const final = await give(0, f);
+  assert.equal(final.phase, 'over');
+  assert.equal((await pull(1, f, 1)).report.result.winner, 3);
+  for (const [i, win, lose] of [[0, 1, 1], [1, 1, 1], [2, 0, 2], [3, 0, 1]]) {
+    const [stats] = await q('select win, lose, draw from public.battle_scores where user_id = $1', [users[i].id]);
+    assert.deepEqual(stats, { win, lose, draw: 0 });
+  }
+});

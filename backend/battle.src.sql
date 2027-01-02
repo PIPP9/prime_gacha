@@ -26,6 +26,16 @@ create index if not exists battles_open on public.battles (until) where phase <>
 create table if not exists public.battle_queue (
   user_id uuid primary key references public.players (user_id) on delete cascade, size smallint not null, deck jsonb not null, rules text not null, at timestamptz not null default now(), seen timestamptz not null default now()
 );
+-- 기존 2인전의 참가자와 진행 상태는 그대로 둡니다.
+alter table public.battles
+  add column if not exists c uuid references public.players (user_id) on delete set null,
+  add column if not exists d uuid references public.players (user_id) on delete set null,
+  add column if not exists done_c boolean not null default false,
+  add column if not exists done_d boolean not null default false;
+create index if not exists battles_c on public.battles (c, at) where c is not null;
+create index if not exists battles_d on public.battles (d, at) where d is not null;
+alter table public.battle_queue add column if not exists players smallint not null default 2 check (players between 2 and 4);
+
 alter table public.units enable row level security;
 alter table public.decks enable row level security;
 alter table public.battle_scores enable row level security;
@@ -168,48 +178,82 @@ declare
   x    public.battles;
   q    public.battle_queue;
   deck jsonb;
+  amount integer := coalesce((p ->> 'players')::integer, 2);
+  roster uuid[] := '{}';
+  packs jsonb := '[]';
+  gone jsonb := coalesce(p -> 'state' -> 'out', '[]');
 begin
-  if p_op in ('join', 'load', 'submit', 'leave') then perform game.knock(me, 1); end if;
+  if p_op in ('join', 'load', 'submit', 'withdraw', 'leave') then perform game.knock(me, 1); end if;
   if p_op = 'join' then
     perform game.member(me);   -- 온라인은 Discord로 로그인한 사람만
     perform game.allow(game.lock_player(me));
     perform pg_advisory_xact_lock(20270103);
     perform game.battle_sweep();
-    select * into x from public.battles where phase <> 'over' and me in (a, b) order by at desc limit 1;
+    select * into x from public.battles where phase <> 'over' and me in (a, b, c, d)
+      and not coalesce((state -> 'out') @> jsonb_build_array(array_position(array[a,b,c,d], me) - 1), false)
+      and coalesce(orders ->> (case me when a then 'a' when b then 'b' when c then 'c' else 'd' end), '') <> 'give'
+      order by at desc limit 1;
     if found then return jsonb_build_object('match', x.id); end if;
     deck := game.battle_deck(me, (p ->> 'deck')::integer, (p ->> 'count')::integer);
     if jsonb_array_length(deck) < (p ->> 'count')::integer then raise exception '출전할 소수가 %개 부족해요. 덱을 채워 주세요.', (p ->> 'count')::integer - jsonb_array_length(deck) using errcode = 'P0001'; end if;
-    select * into q from public.battle_queue where size = (p ->> 'size')::integer and rules = p ->> 'rules' and user_id <> me order by at limit 1 for update skip locked;
-    if not found then
-      insert into public.battle_queue (user_id, size, deck, rules) values (me, (p ->> 'size')::integer, deck, p ->> 'rules')
-        on conflict (user_id) do update set size = excluded.size, deck = excluded.deck, rules = excluded.rules, seen = now();
-      return jsonb_build_object('waiting', (select count(*) from public.battle_queue where size = (p ->> 'size')::integer and rules = p ->> 'rules'));
+    if amount not between 2 and 4 then raise exception '잘못된 대전 인원이에요.' using errcode = '22023'; end if;
+    for q in select * from public.battle_queue where size = (p ->> 'size')::integer and rules = p ->> 'rules'
+        and players = amount and user_id <> me order by at, user_id limit (amount - 1) for update skip locked loop
+      roster := array_append(roster, q.user_id);
+      packs := packs || jsonb_build_array(q.deck);
+    end loop;
+    if cardinality(roster) < amount - 1 then
+      insert into public.battle_queue (user_id, size, deck, rules, players) values (me, (p ->> 'size')::integer, deck, p ->> 'rules', amount)
+        on conflict (user_id) do update set size = excluded.size, deck = excluded.deck, rules = excluded.rules, players = excluded.players, seen = now();
+      return jsonb_build_object('waiting', cardinality(roster) + 1);
     end if;
-    delete from public.battle_queue where user_id in (me, q.user_id);
-    insert into public.battles (size, seed, rules, a, b, decks, until) values (q.size, (p ->> 'seed')::integer, q.rules, q.user_id, me, jsonb_build_array(q.deck, deck), now() + (p ->> 'wait')::integer * interval '1 second') returning * into x;
+    roster := array_append(roster, me);
+    delete from public.battle_queue where user_id = any(roster);
+    insert into public.battles (size, seed, rules, a, b, c, d, decks, until)
+      values ((p ->> 'size')::integer, (p ->> 'seed')::integer, p ->> 'rules', roster[1], roster[2], roster[3], roster[4],
+        packs || jsonb_build_array(deck), now() + (p ->> 'wait')::integer * interval '1 second') returning * into x;
     return jsonb_build_object('match', x.id);
   elsif p_op = 'leave' then
     delete from public.battle_queue where user_id = me;
     return '{}';
   elsif p_op = 'load' then
-    select * into x from public.battles where id = (p ->> 'match')::uuid and me in (a, b);
+    select * into x from public.battles where id = (p ->> 'match')::uuid and me in (a, b, c, d);
     if not found then raise exception '대전을 찾지 못했어요.' using errcode = 'P0002'; end if;
     -- 달라진 것도, 풀 것도 없으면 큰 상태는 싣지 않습니다.
-    return to_jsonb(x) - 'log' - case when (p ->> 'ver')::integer = x.ver and not (x.done_a and x.done_b) and x.until + interval '2 seconds' > now() then 'state' else '' end || jsonb_build_object('side', case when x.a = me then 0 else 1 end, 'late', x.until + interval '2 seconds' <= now(), 'left', greatest(0, extract(epoch from x.until - now())),
-      'names', jsonb_build_array((select name from public.profiles where user_id = x.a), (select name from public.profiles where user_id = x.b)));
-  elsif p_op = 'submit' then
-    -- 한 사람의 행동을 받아 둡니다. 이미 냈거나 지난 턴이면 그대로 둡니다.
-    update public.battles set orders = orders || jsonb_build_object(case when a = me then 'a' else 'b' end, p -> 'orders'), done_a = done_a or a = me, done_b = done_b or b = me
-      where id = (p ->> 'match')::uuid and me in (a, b) and phase = p ->> 'phase' and turn = (p ->> 'turn')::integer and until + interval '2 seconds' > now() and not case when a = me then done_a else done_b end;
+    amount := jsonb_array_length(x.decks);
+    roster := (array[x.a,x.b,x.c,x.d])[1:amount];
+    return to_jsonb(x) - 'log' - case when (p ->> 'ver')::integer = x.ver
+        and not (x.done_a and x.done_b and (amount < 3 or x.done_c) and (amount < 4 or x.done_d))
+        and x.until + interval '2 seconds' > now() then 'state' else '' end
+      || jsonb_build_object('side', array_position(roster, me) - 1, 'late', x.until + interval '2 seconds' <= now(),
+        'left', greatest(0, extract(epoch from x.until - now())),
+        'names', (select jsonb_agg(pr.name order by r.i) from unnest(roster) with ordinality r (id,i) left join public.profiles pr on pr.user_id = r.id));
+  elsif p_op in ('submit', 'withdraw') then
+    -- 기권은 이미 낸 행동도 취소합니다. 탈락한 쪽은 다시 행동하지 않습니다.
+    update public.battles set orders = orders || jsonb_build_object(case me when a then 'a' when b then 'b' when c then 'c' else 'd' end,
+        case when p_op = 'withdraw' then '"give"'::jsonb else p -> 'orders' end),
+      done_a = done_a or a is not distinct from me, done_b = done_b or b is not distinct from me,
+      done_c = done_c or c is not distinct from me, done_d = done_d or d is not distinct from me
+      where id = (p ->> 'match')::uuid and me in (a, b, c, d) and phase <> 'over'
+        and ((p_op = 'withdraw' and jsonb_array_length(decks) > 2 and not coalesce((state -> 'out') @> jsonb_build_array(array_position(array[a,b,c,d], me) - 1), false))
+          or (p_op = 'submit' and phase = p ->> 'phase' and turn = (p ->> 'turn')::integer and until + interval '2 seconds' > now()
+            and not case me when a then done_a when b then done_b when c then done_c else done_d end));
     return jsonb_build_object('taken', found);
   elsif p_op = 'save' then
     -- 판정 결과를 적습니다. 그사이 다른 요청이 먼저 적었으면(ver가 다르면) 아무것도 하지 않습니다.
-    update public.battles set phase = p ->> 'phase', turn = (p ->> 'turn')::integer, until = now() + (p ->> 'wait')::numeric * interval '1 second', ver = ver + 1, done_a = false, done_b = false, orders = '{}',
+    update public.battles set phase = p ->> 'phase', turn = (p ->> 'turn')::integer, until = now() + (p ->> 'wait')::numeric * interval '1 second', ver = ver + 1, orders = '{}',
+        done_a = gone @> '[0]', done_b = gone @> '[1]', done_c = gone @> '[2]', done_d = gone @> '[3]',
         state = p -> 'state', log = log || jsonb_build_array(p -> 'log'), result = p -> 'result', ended = case when p ->> 'phase' = 'over' then now() end
-      where id = (p ->> 'match')::uuid and ver = (p ->> 'ver')::integer and phase <> 'over' returning * into x;
+      where id = (p ->> 'match')::uuid and ver = (p ->> 'ver')::integer and phase <> 'over'
+        and (jsonb_array_length(decks) = 2 or orders = p -> 'expected') returning * into x;
     if not found then return '{"saved": false}'; end if;
     if x.phase = 'over' then
-      insert into public.battle_scores as s (user_id, win, lose, draw) select u, (w = k)::integer, (w = 1 - k)::integer, (w < 0)::integer from (values (x.a, 0), (x.b, 1)) v (u, k), (select coalesce((x.result ->> 'win')::integer, -1) as w) r where u is not null
+      insert into public.battle_scores as s (user_id, win, lose, draw)
+        select u, (w = k)::integer, (w <> k and not tied)::integer, tied::integer from (
+          select u, k, w, w < 0 and coalesce((x.result -> 'tied') @> jsonb_build_array(k), true) as tied
+          from (values (x.a, 0), (x.b, 1), (x.c, 2), (x.d, 3)) v (u, k),
+            (select coalesce((x.result ->> 'win')::integer, -1) as w) r where u is not null
+        ) ranks order by u
         on conflict (user_id) do update set win = s.win + excluded.win, lose = s.lose + excluded.lose, draw = s.draw + excluded.draw;
     end if;
     return '{"saved": true}';
@@ -230,10 +274,13 @@ begin
   if v < 0 then raise exception '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.' using errcode = 'PT429'; end if;
   if p_match is null then
     update public.battle_queue set seen = now() where user_id = p_user;
-    select jsonb_build_object('match', id) into r from public.battles where phase <> 'over' and p_user in (a, b) order by at desc limit 1;
-    return coalesce(r, jsonb_build_object('waiting', (select count(*) from public.battle_queue o join public.battle_queue m on m.user_id = p_user and o.size = m.size and o.rules = m.rules where o.seen > now() - interval '25 seconds'), 'queued', exists (select 1 from public.battle_queue where user_id = p_user)));
+    select jsonb_build_object('match', id) into r from public.battles where phase <> 'over' and p_user in (a, b, c, d)
+      and not coalesce((state -> 'out') @> jsonb_build_array(array_position(array[a,b,c,d], p_user) - 1), false)
+      and coalesce(orders ->> (case p_user when a then 'a' when b then 'b' when c then 'c' else 'd' end), '') <> 'give'
+      order by at desc limit 1;
+    return coalesce(r, jsonb_build_object('waiting', (select count(*) from public.battle_queue o join public.battle_queue m on m.user_id = p_user and o.size = m.size and o.rules = m.rules and o.players = m.players where o.seen > now() - interval '25 seconds'), 'queued', exists (select 1 from public.battle_queue where user_id = p_user)));
   end if;
-  select jsonb_build_object('ver', ver, 'phase', phase, 'turn', turn, 'left', greatest(0, extract(epoch from until - now())), 'done', jsonb_build_array(done_a, done_b)) into r from public.battles where id = p_match and p_user in (a, b);
+  select jsonb_build_object('ver', ver, 'phase', phase, 'turn', turn, 'left', greatest(0, extract(epoch from until - now())), 'done', to_jsonb((array[done_a,done_b,done_c,done_d])[1:jsonb_array_length(decks)])) into r from public.battles where id = p_match and p_user in (a, b, c, d);
   return r;
 end $$;
 

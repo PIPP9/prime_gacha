@@ -2,7 +2,7 @@
 //   find 상대 찾기 · leave 그만 찾기 · open 대전 열기(이어 하기) · send 배치나 행동 내기 · pull 결과 받기 · give 그만두기
 // 누구인지는 로그인 토큰으로만 알아내고, 소수의 능력치는 데이터베이스의 덱에서 직접 계산합니다.
 import { Pool } from '../js/core/pool.js';
-import { createMatch, place, resolve, resign, RULES } from '../js/battle/rules/match.js';
+import { createMatch, place, resolve, resign, withdraw, eliminated, RULES } from '../js/battle/rules/match.js';
 import { intro, report } from '../js/battle/rules/view.js';
 import { SIZES, PLACE_SEC } from '../js/battle/rules/field.js';
 import { freeze, thaw } from './state.js';
@@ -77,32 +77,47 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
   const decks = (x) => x.decks.map((d) => d.map(([n, lv, st]) => [pool.index.get(n), lv, st]).filter(([i]) => i !== undefined));
   const revive = (x) => (x.state ? thaw(pool, x, decks(x)) : createMatch({ pool, k: x.size, seed: x.seed, decks: decks(x) }));
 
-  /** 둘 다 냈거나 시간이 지났으면 한 걸음 나아갑니다. 동시에 여러 번 불려도 데이터베이스가 한 번만 받아 줍니다. */
+  // 행동은 접수된 순서와 관계없이 한 번만 풉니다. 기권은 턴 중에도 접수합니다.
   async function advance(user, x) {
-    if (x.phase === 'over' || !((x.done_a && x.done_b) || x.late)) return x;
+    if (x.phase === 'over') return x;
+    const given = x.decks.map((_, s) => x.orders?.['abcd'[s]]);
+    const multi = given.length > 2;
+    const ready = given.every((_, s) => x[`done_${'abcd'[s]}`]);
+    const exits = given.flatMap((o, s) => o === 'give' ? [s] : []);
+    const complete = x.phase === 'place' || !!x.state?.last;
+    const decided = complete && exits.length && given.length - (x.state?.out?.length || 0) - exits.length <= 1;
+    if (!ready && !x.late && !decided) return x;
     await loadPool();
     const M = revive(x);
     const size = SIZES[x.size];
-    const given = [x.orders?.a, x.orders?.b];
-    const idle = (x.state?.idle || [0, 0]).map((n, s) => (given[s] === undefined || given[s] === null ? n + 1 : 0));
-    let last;
-    if (x.phase === 'place') {
-      place(M, given.map((o) => o || {}));
-      last = [0, 1].map((s) => report(M, s));
-    } else {
-      const ev = resolve(M, given.map((o) => o || []));
-      // 자리를 비운 사람이 상대를 붙잡아 두지 못하게 합니다.
-      if (!M.result && idle.some((n) => n >= AWAY)) { if (idle[0] >= AWAY && idle[1] >= AWAY) { M.phase = 'over'; M.result = { win: -1, why: 'gone', score: [0, 0], left: [0, 0], hp: [0, 0] }; } else { resign(M, idle[0] >= AWAY ? 0 : 1); M.result.why = 'gone'; } }
-      last = [0, 1].map((s) => report(M, s, ev));
+    const idle = given.map((o, s) => o == null && !x.state?.out?.includes(s) ? (x.state?.idle?.[s] || 0) + 1 : 0);
+    const away = idle.flatMap((n, s) => n >= AWAY ? [s] : []);
+    let ev = null;
+    if (x.phase === 'place') place(M, given.map((o) => o && o !== 'give' ? o : {}));
+    if (multi && (exits.length || away.length)) withdraw(M, [...exits, ...away], away.length ? 'gone' : 'resign');
+    if (!M.result && x.phase !== 'place') {
+      ev = resolve(M, given.map((o) => Array.isArray(o) ? o : []));
+      if (!multi && !M.result && away.length) {
+        if (away.length === 2) {
+          M.phase = 'over';
+          M.result = { win: -1, why: 'gone', score: [0, 0], left: [0, 0], hp: [0, 0] };
+        } else { resign(M, away[0]); M.result.why = 'gone'; }
+      }
     }
-    await save(x, M, { idle, last, log: { t: x.turn, a: given[0] ?? null, b: given[1] ?? null }, wait: M.result ? 0 : size.sec + (x.phase === 'place' ? 2 : SHOW_SEC) });
+    const last = given.map((_, s) => report(M, s, ev));
+    const log = { t: x.turn, ...Object.fromEntries(given.map((o, s) => ['abcd'[s], o ?? null])) };
+    await save(x, M, { idle, last, log, wait: M.result ? 0 : size.sec + (x.phase === 'place' ? 2 : SHOW_SEC) });
     return load(user, x.id);
   }
-  const save = (x, M, { idle, last, log, wait }) => db('save', { match: x.id, ver: x.ver, phase: M.result ? 'over' : 'play', turn: M.turn, wait, state: { ...(M.result ? {} : freeze(M)), idle, last }, log, result: M.result });
+  const save = (x, M, { idle, last, log, wait }) => db('save', {
+    match: x.id, ver: x.ver, phase: M.result ? 'over' : 'play', turn: M.turn, wait,
+    ...(x.decks.length > 2 ? { expected: x.orders } : {}),
+    state: { ...(M.result ? {} : freeze(M)), idle, last, out: eliminated(M) }, log, result: M.result,
+  });
 
   /** 그 사람이 받아도 되는 것만 골라 담습니다. */
   function tell(x, ver) {
-    const out = { match: x.id, ver: x.ver, phase: x.phase, turn: x.turn, left: Number(x.left), done: !!(x.side ? x.done_b : x.done_a) };
+    const out = { match: x.id, ver: x.ver, phase: x.phase, turn: x.turn, left: Number(x.left), done: !!x[`done_${'abcd'[x.side]}`] };
     if (x.ver === ver || x.phase === 'place' || !x.state?.last) return out;
     const d = x.state.last[x.side];
     // 한 턴을 넘게 놓쳤으면, 일어난 일 대신 지금 아는 모습을 통째로 줍니다.
@@ -114,9 +129,9 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
 
   const ops = {
     async find(user, p) {
-      if (!int(p.size, 0, ONLINE - 1) || !int(p.deck, 0, 2)) throw new Refuse('선택할 수 없는 대전이에요.');
+      if (!int(p.players ?? 2, 2, 4) || !int(p.size, 0, ONLINE - 1) || !int(p.deck, 0, 2)) throw new Refuse('선택할 수 없는 대전이에요.');
       if (p.rules !== RULES) throw new Refuse('새 버전이 나왔어요. 새로고침한 뒤 다시 시도해 주세요.', 409);
-      return db('join', { user, size: p.size, deck: p.deck, count: SIZES[p.size].deck, rules: RULES, seed: dice(), wait: PLACE_SEC + INTRO_SEC });
+      return db('join', { user, players: p.players ?? 2, size: p.size, deck: p.deck, count: SIZES[p.size].deck, rules: RULES, seed: dice(), wait: PLACE_SEC + INTRO_SEC });
     },
     async leave(user) { return db('leave', { user }); },
     async open(user, p) {
@@ -124,7 +139,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
       await loadPool();
       x = await advance(user, x);
       const M = createMatch({ pool, k: x.size, seed: x.seed, decks: decks(x) });
-      return { ...tell(x, -1), intro: intro(M, x.side), name: x.names?.[1 - x.side] || '이름 없음' };
+      return { ...tell(x, -1), intro: intro(M, x.side), ...(x.decks.length > 2 ? { names: x.names } : {}), name: x.names?.[1 - x.side] || '이름 없음' };
     },
     async send(user, p) {
       const x = await load(user, p.match, p.ver);
@@ -138,6 +153,10 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
       for (let k = 0; k < 3; k++) {
         const x = await load(user, p.match);
         if (x.phase === 'over') return tell(x, p.ver);
+        if (x.decks.length > 2) {
+          await db('withdraw', { user, match: x.id });
+          return tell(await advance(user, await load(user, x.id)), p.ver);
+        }
         await loadPool();
         const M = revive(x);
         if (x.phase === 'place') place(M, [{}, {}]);
@@ -154,7 +173,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
     const head = { ...cors(req), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
     const say = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: head });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
-    if (req.method === 'GET') return say({ ok: true, rules: RULES });
+    if (req.method === 'GET') return say({ ok: true, rules: RULES, players: 4 });
     try {
       if (req.method !== 'POST') throw new Refuse('지원하지 않는 요청 방식이에요.', 405);
       const text = await req.text();

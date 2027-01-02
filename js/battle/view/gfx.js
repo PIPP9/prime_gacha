@@ -11,7 +11,10 @@ import { STEP } from './camera.js';
 import { layers } from '../cover.js';
 
 const CHUNK = 16;
-export const TEAM = [[0.10, 0.46, 1], [0.92, 0.20, 0.62]];      // 나, 상대
+export const TEAM = [[0.10, 0.46, 1], [0.92, 0.20, 0.62], [0.02, 0.68, 0.48], [0.98, 0.53, 0.05]];
+// 내 진영은 항상 파랑이고 나머지는 참가 순서대로 정합니다.
+export const slot = (view, side) => side === view.side ? 0 : side < view.side ? side + 1 : side;
+export const flipped = (view) => view.side === 0 || (view.F.players === 4 && view.side === 2);
 const DUST = 600;
 const TAG_W = 256, TAG_H = 64;
 

@@ -109,3 +109,8 @@
 }
 @media (max-width: 619px) { [data-turn=wide] .b-board small { display: none; } [data-turn=wide] .b-board .mid small { display: block; } [data-turn=wide] .b-tell { font-size: 12.5px; } }
 [data-turn=wide] .o-why { margin: 0; padding: 16px 22px 6px 42px; align-content: center; display: grid; font-size: 14px; }
+
+.b-mobile .b-foot:has(> :nth-child(3)) { grid-template-columns: 1fr 1.12fr 1.4fr; }
+.b-mobile .b-foot:has(> :nth-child(3)) .btn { flex-direction: column; gap: 1px; padding: 2px; font-size: 14px; line-height: 1.2; }
+[data-turn=wide] .b-mobile .b-foot:has(> :nth-child(3)) .btn { font-size: 12.5px; white-space: normal; word-break: keep-all; }
+[data-turn=wide] .b-mobile .b-foot:has(> :nth-child(3)) .btn small { font-size: 10px; }

@@ -1,19 +1,30 @@
 // 한쪽이 보는 대전. 화면과 자동 상대는 이것만 보고, 서버는 이것만 보냅니다. 숨겨진 것은 처음부터 들어 있지 않습니다.
 import { unit, bond, GROW_2 } from './unit.js';
 import { createField } from './field.js';
-import { score, near, inZone, need, stepCost, canLeap, keyTest, might, moves, span, other, RULES } from './match.js';
+import { eliminated, score, near, inZone, need, stepCost, canLeap, keyTest, might, moves, span, other, RULES } from './match.js';
 import { look } from './sight.js';
 import { SKILLS } from './skills.js';
 
 const spec = (u) => [u.id, u.side, u.i, u.lv, u.st];
 
 /** 처음 한 번 보내는 것: 내 덱과 필드의 씨앗. 상대 덱은 만나기 전까지 수만 알려 줍니다. */
-export const intro = (M, side) => ({ v: RULES, k: M.F.k, seed: M.F.seed, side, mine: M.units.filter((u) => u.side === side).map(spec), foes: M.units.filter((u) => u.side !== side).length });
+export function intro(M, side) {
+  const { k, seed, players } = M.F;
+  const mine = M.units.filter((u) => u.side === side).map(spec);
+  const d = { v: RULES, k, seed, side, mine, foes: M.units.length - mine.length };
+  if (players > 2) {
+    d.players = players;
+    d.counts = M.known.map((_, s) => M.units.filter((u) => u.side === s).length);
+  }
+  return d;
+}
 
 /** 지금 보이는 상태. cells가 있으면 달라진 칸만, 없으면 아는 칸 전부입니다. */
 export function report(M, side, ev = null) {
   const K = M.known[side];
   const { F } = M;
+  const out = F.players > 2 ? eliminated(M) : [];
+  const draw = M.result?.win < 0 && (!M.result.tied || M.result.tied.includes(side));
   let cells = ev?.diff[side];
   if (!cells) { cells = []; for (let i = 0; i < F.N; i++) if (K.own[i]) cells.push(i, K.own[i], K.res[i], K.dur[i]); }
   const mine = (i) => K.own[i] > 0 && M.units[K.own[i] - 1].side === side;
@@ -21,12 +32,13 @@ export function report(M, side, ev = null) {
     turn: M.turn, phase: M.phase, full: !ev, cells,
     units: M.units.filter((u) => u.side === side || K.met.has(u.id)).map((u) => {
       const seen = u.side === side || (u.alive && K.vis[u.at]);
-      return { s: spec(u), alive: u.alive || (u.side !== side && !seen && !ev?.dead.includes(u.id) && !M.result), at: seen ? u.at : -1, hp: seen ? u.hp : -1, ...(u.side === side ? { sum: u.sum, cool: u.cool } : seen ? { up: might(u) - u.power } : {}) };
+      return { s: spec(u), alive: u.alive || (u.side !== side && !seen && !(ev?.dead.includes(u.id) && ev.seen[side][u.at]) && !out.includes(u.side) && !M.result), at: seen ? u.at : -1, hp: seen ? u.hp : -1, ...(u.side === side ? { sum: u.sum, cool: u.cool } : seen ? { up: might(u) - u.power } : {}) };
     }),
     seals: [...M.seals].filter(([i]) => K.vis[i] || mine(i)), soft: [...M.soft].filter(([i]) => K.vis[i]),
     veils: M.veils.map((v) => [v.x, v.y, v.r, v.side, v.until]),
-    score: M.result ? [M.result.score[side], M.result.score[other(side)]] : [score(M, side), -1],
-    result: M.result && { ...M.result, win: M.result.win < 0 ? -1 : M.result.win === side ? 1 : 0 },
+    ...(F.players > 2 ? { out } : {}),
+    score: M.result ? [M.result.score[side], ...M.result.score.filter((_, s) => s !== side)] : [score(M, side), -1],
+    result: M.result && { ...M.result, ...(F.players > 2 ? { winner: M.result.win } : {}), win: draw ? -1 : M.result.win === side ? 1 : 0 },
     events: ev && hide(M, side, ev),
   };
 }
@@ -48,10 +60,12 @@ function hide(M, side, ev) {
 
 /** 받은 것으로 화면의 상태를 이어 갑니다. */
 export class View {
-  constructor(pool, d) {
+  constructor(pool, d, field = null) {
     this.pool = pool;
     this.grow = d.v ? undefined : GROW_2;      // 옛 심판은 판을 적어 보내지 않습니다.
-    this.F = createField(d.k, d.seed);
+    this.F = field || createField(d.k, d.seed, d.players);
+    this.owners = d.counts?.flatMap((count, s) => Array(count).fill(s));
+    this.out = [];
     this.side = d.side;
     this.foes = d.foes;
     const { N } = this.F;
@@ -67,6 +81,7 @@ export class View {
   /** 이번에 처음 만난 상대를 미리 알아 둡니다. */
   meet(d) { for (const x of d.units) this.#unit(x.s); }
   apply(d) {
+    this.out = d.out || [];
     if (d.full) { this.own.fill(0); this.res.fill(0); this.dur.fill(0); }
     for (let p = 0; p < d.cells.length; p += 4) { const i = d.cells[p]; this.own[i] = d.cells[p + 1]; this.res[i] = d.cells[p + 2]; this.dur[i] = d.cells[p + 3]; }
     for (const x of d.units) {
@@ -84,7 +99,7 @@ export class View {
 
   get team() { return this.units.filter((u) => u && u.side === this.side && u.alive && u.at >= 0); }
   get enemies() { return this.units.filter((u) => u && u.side !== this.side && u.alive && u.at >= 0); }
-  sideAt(i) { const o = this.own[i]; return o > 0 ? (this.units[o - 1]?.side ?? other(this.side)) : -1; }
+  sideAt(i) { const o = this.own[i]; return o > 0 ? (this.units[o - 1]?.side ?? this.owners?.[o - 1] ?? other(this.side)) : -1; }
   mine(i) { return this.own[i] > 0 && this.units[this.own[i] - 1]?.side === this.side; }
   gone(i) { return this.own[i] === -1; }
   zone(i) { return inZone(this.F, this.side, i); }

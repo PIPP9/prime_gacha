@@ -1,20 +1,20 @@
 // 한 턴에 일어난 일을 차례로 보여 줍니다. 계산은 이미 끝나 있고, 여기서는 보이는 순서만 정합니다.
 import { tween, wait, ease, clock } from '../../ui/common/anim.js';
 import { lerp } from '../../stage/math.js';
-import { TEAM } from './gfx.js';
+import { TEAM, slot } from './gfx.js';
 import { SKILLS } from '../words.js';
 
 const HUE = { seal: [1, 1, 1], sieve: [0.05, 0.75, 0.7], veil: [0.45, 0.4, 0.95], mend: [0.4, 0.9, 1], cast: [0.1, 0.7, 1], burst: [1, 0.35, 0.6] };
 
 /** d: 서버나 로컬 대전이 준 보고. 다 보여 준 뒤에 상태를 옮깁니다. */
-export async function playTurn(board, d, { sound, float = () => {}, note = () => {}, gaze = async () => {}, hurt = () => {} } = {}) {
+export async function playTurn(board, d, { fast = false, sound, float = () => {}, note = () => {}, gaze = async () => {}, hurt = () => {} } = {}) {
   const { view: V, F, cam } = board;
   const ev = d.events;
   V.meet(d);
-  const quick = clock.reduced;
+  const quick = clock.reduced || fast;
   const left_ = { hp: new Map(), dur: new Map() };      // 한 턴에 여러 번 맞을 때 남은 값
   const mine = (id) => V.units[id].side === V.side;
-  const col = (id) => TEAM[mine(id) ? 0 : 1];
+  const col = (id) => TEAM[slot(V, V.units[id].side)];
   const spot = (i) => cam.spot(i);
   const fig = (id) => board.fig(id);
   const far = (i) => { const p = spot(i); return Math.hypot(p[0] - cam.x, p[2] - cam.z) > cam.dist * 1.4 + 6; };

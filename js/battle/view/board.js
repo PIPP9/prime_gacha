@@ -8,6 +8,10 @@ import { MARK } from '../mark.js';
 import { covers } from '../cover.js';
 import { look } from '../../ui/common/look.js';
 
+import { slot, flipped } from './gfx.js';
+
+// 상태 텍스처의 비트 0, 1, 6을 영역 색에 사용합니다.
+const ownership = (v, s) => s < 0 ? 0 : [1, 2, 3, 64][slot(v, s)];
 const QUARTER = Math.PI / 2;
 
 export class Board {
@@ -34,7 +38,13 @@ export class Board {
   /** 내 진영 뒤에서 상대 쪽을 봅니다. */
   /** 평소에 보는 거리. cell은 그때 칸 하나가 화면에서 차지할 폭입니다. */
   reach() { return this.cell ? Camera.lens(...this.size) / this.cell : Math.min(26, Math.max(17, this.F.n * 0.5)); }
-  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: this.mid?.[0] || 0, z: this.mid ? this.mid[1] : s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1) - (this.cell ? 1.5 : 0)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: this.pitch || 0.92, dist: this.reach(), fx: this.shift || 0, fy: this.lift || 0 }); }
+  home() { const { n, size } = this.F; const s = flipped(this.view) ? -1 : 1; Object.assign(this.cam, { x: this.mid?.[0] || 0, z: this.mid ? this.mid[1] : s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1) - (this.cell ? 1.5 : 0)), y: 0, yaw: s > 0 ? 0 : Math.PI, pitch: this.pitch || 0.92, dist: this.reach(), fx: this.shift || 0, fy: this.lift || 0 });
+    const cells = this.F.zones?.[this.view.side];
+    if (cells) {
+      this.cam.x = cells.reduce((sum, i) => sum + i % n, 0) / cells.length - (n - 1) / 2;
+      this.cam.z = cells.reduce((sum, i) => sum + Math.floor(i / n), 0) / cells.length - (n - 1) / 2;
+    }
+  }
 
   #tags() {
     const list = this.view.units.filter(Boolean);
@@ -48,7 +58,7 @@ export class Board {
     if (this.figs.has(id)) return this.figs.get(id);
     const u = this.view.units[id];
     const G = GRADES[u.grade];
-    const f = { id, sides: G.sides, grade: u.grade, look: look(u.lv, u.st), team: u.side === this.view.side ? 0 : 1, at: [0, 0, 0], alpha: 0, show: 0, scale: 1, hp: 1, want: 1, guard: 0, cover: 0, hot: 0, crack: 0, lean: 0, tag: -1 };
+    const f = { id, sides: G.sides, grade: u.grade, look: look(u.lv, u.st), team: slot(this.view, u.side), at: [0, 0, 0], alpha: 0, show: 0, scale: 1, hp: 1, want: 1, guard: 0, cover: 0, hot: 0, crack: 0, lean: 0, tag: -1 };
     this.figs.set(id, f);
     return f;
   }
@@ -59,7 +69,7 @@ export class Board {
     const S = gfx.state;
     for (let i = 0; i < F.N; i++) {
       const o = V.own[i];
-      const s = o > 0 ? (V.mine(i) ? 1 : 2) : 0;
+      const s = o > 0 ? ownership(V, V.sideAt(i)) : 0;
       S[i * 4] = s | (F.land[i] ? 16 : 0) | (o === -1 ? 32 : 0);
       S[i * 4 + 1] = Math.min(255, V.worth(i));
       S[i * 4 + 2] = o > 0 ? Math.round((V.dur[i] / (10 + V.res[i])) * 255) : 255;
@@ -83,8 +93,8 @@ export class Board {
   }
 
   /** 칸 하나의 주인만 먼저 바꿉니다 (연출 도중) */
-  own(i, side) { const S = this.gfx.state; S[i * 4] = (S[i * 4] & ~3) | (side < 0 ? 0 : side === this.view.side ? 1 : 2); this.gfx.upload('state', Math.floor(i / this.F.n), Math.floor(i / this.F.n)); }
-  crumble(i) { const S = this.gfx.state; S[i * 4] = (S[i * 4] & ~3) | 32; this.gfx.upload('state', Math.floor(i / this.F.n), Math.floor(i / this.F.n)); this.fall.set(i, 0); this.hot.set(i, 1); }
+  own(i, side) { const S = this.gfx.state; S[i * 4] = (S[i * 4] & ~67) | ownership(this.view, side); this.gfx.upload('state', Math.floor(i / this.F.n), Math.floor(i / this.F.n)); }
+  crumble(i) { const S = this.gfx.state; S[i * 4] = (S[i * 4] & ~67) | 32; this.gfx.upload('state', Math.floor(i / this.F.n), Math.floor(i / this.F.n)); this.fall.set(i, 0); this.hot.set(i, 1); }
   spray(...a) { this.gfx.spray(...a); }
   pulse(i, v = 1) { this.hot.set(i, v); }
 

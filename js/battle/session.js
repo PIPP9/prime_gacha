@@ -2,7 +2,7 @@
 //   intro 처음 한 번 받는 것, ready(배치) → 첫 보고, send(행동) → 턴의 보고, give() 그만두기
 import { createMatch, place, resolve, resign } from './rules/match.js';
 import { View, intro, report } from './rules/view.js';
-import { deploy, plan } from './rules/ai.js';
+import { deploy, planAsync } from './rules/ai.js';
 import { SIZES } from './rules/field.js';
 import { rng } from './rules/num.js';
 
@@ -41,21 +41,39 @@ export function rival(pool, deck, count, seed) {
 
 export class LocalMatch {
   /** deck: [[소수의 번호, 레벨, 겹침], ...] */
-  constructor(pool, { k = 0, deck, level = 1, seed = (Math.random() * 2 ** 31) >>> 0 }) {
+  constructor(pool, { k = 0, deck, level = 1, players = 2, seed = (Math.random() * 2 ** 31) >>> 0 }) {
     const size = SIZES[k];
     const mine = deck.slice(0, size.deck);
     this.level = level;
     this.seed = seed;
-    this.M = createMatch({ pool, k, seed, decks: [rival(pool, mine, size.deck, seed), mine] });
-    this.bot = new View(pool, intro(this.M, 1 - ME));
-    this.foe = { name: '연습 상대' };
-    this.sec = 0;                 // 연습에는 시간 제한이 없습니다.
+    const decks = Array.from({ length: players }, (_, s) => s === ME ? mine : rival(pool, mine, size.deck, seed + 997 * s));
+    this.M = createMatch({ pool, k, seed, decks });
+    this.bots = decks.map((_, side) => side === ME ? null : this.view(side));
+    this.bot = this.bots[0];
+    this.names = decks.map((_, s) => s === ME ? '나' : `상대 ${s < ME ? s + 1 : s}`);
+    this.foe = { name: players === 2 ? '연습 상대' : `연습 상대 ${players - 1}명` };
+    this.sec = 0;
     this.practice = true;
   }
   get intro() { return intro(this.M, ME); }
-  #tell(ev) { this.bot.apply(report(this.M, 1 - ME, ev)); return structuredClone(report(this.M, ME, ev)); }
-  async ready(spots) { place(this.M, { [ME]: spots, [1 - ME]: deploy(this.bot, this.seed) }); return this.#tell(); }
-  async send(orders) { return this.#tell(resolve(this.M, { [ME]: orders, [1 - ME]: plan(this.bot, this.level) })); }
+  // 필드만 공유합니다. 시야와 알려진 영역은 각 진영의 보고에서 별도로 갱신합니다.
+  view(side = ME) { return new View(this.M.pool, intro(this.M, side), this.M.F); }
+  #tell(ev) {
+    this.bots.forEach((bot, s) => bot?.apply(report(this.M, s, ev)));
+    return structuredClone(report(this.M, ME, ev));
+  }
+  async ready(spots) {
+    place(this.M, this.bots.map((bot) => bot ? deploy(bot, this.seed) : spots));
+    return this.#tell();
+  }
+  async send(orders) {
+    const all = [];
+    for (const bot of this.bots) {
+      if (this.closed) return null;
+      all.push(bot ? (bot.team.length ? await planAsync(bot, this.level, [], () => !this.closed) : []) : orders);
+    }
+    return this.closed ? null : this.#tell(resolve(this.M, all));
+  }
   async give() { resign(this.M, ME); return this.#tell(); }
-  close() {}
+  close() { this.closed = true; }
 }

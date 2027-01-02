@@ -5,7 +5,7 @@ import { clock, wait, play, tween, to, ease } from '../ui/common/anim.js';
 import { Shutter } from '../ui/common/shutter.js';
 import { View } from './rules/view.js';
 import { SIZES } from './rules/field.js';
-import { deploy, plan } from './rules/ai.js';
+import { deploy, planAsync } from './rules/ai.js';
 import { SKILLS } from './words.js';
 import { Arena } from './arena.js';
 import { Orders } from './orders.js';
@@ -20,11 +20,11 @@ const style = (f) => new Promise((ok) => { if (document.querySelector(`link[data
 const pane = (...kids) => h('div.pane', h('div.hold', kids));
 
 /** make(찾는 동안 그만두었는지 묻는 함수) → 상대. 못 찾으면 null */
-export async function openBattle(app, { k = 0, make, label = '상대를 찾고 있어요', again, flat, size, next, done }) {
+export async function openBattle(app, { k = 0, players = 2, make, label = '상대를 찾고 있어요', again, flat, size, next, done }) {
   const kind = document.documentElement.dataset.layout;
   const [mod] = await Promise.all([kind === 'mobile' ? import('./ui/mobile.js') : import('./ui/pc.js'), style('css/battle.css'), style(`css/battle-${kind}.css`)]);
   const b = new Battle(app, mod.default, { k, again, flat, size, next, ended: done });
-  return b.start(make, label);
+  return b.start(make, label, players);
 }
 
 const ZOOM = 1.32;                 // 소수를 골랐을 때 얼마나 더 크게 볼지
@@ -33,6 +33,8 @@ const match_ = (b) => !!b.match.resume && !b.match.resume.result;
 class Battle {
   constructor(app, Layout, { k, again, flat, size = SIZES[k], next: onward, ended }) {
     Object.assign(this, { app, Layout, size, k, again, flat, onward, ended, phase: 'find', sel: -1, mode: '', focus: -1 });
+    this.running = false;
+    this.revision = 0;
     this.name = app.store.server ? app.cloud.user?.name || '나' : '나';
     this.stage = h('div.b-stage');
     this.host = h('div.b-host');
@@ -42,7 +44,7 @@ class Battle {
     this.size_ = () => { const { arena } = this; if (!arena) return; arena.resize(); const k = arena.refit(this.#frame(arena.size)); if (this.wide) { this.wide.dist *= k; this.wide.fy = arena.board.lift || 0; } };
   }
 
-  async start(make, label) {
+  async start(make, label, players) {
     const { app } = this;
     app.root.append(this.root);
     this.leave = app.layers.open(() => this.#back());
@@ -51,7 +53,7 @@ class Battle {
     this.shutter.go(pane(), () => {}, true);
     app.layout.cinema(true);          // 사이트의 화면을 먼저 비워, 막이 빈 무대 위를 지나가게 합니다.
     let gone = false;
-    const look = matching(this.size, label, () => { gone = true; this.quit(); });
+    const look = matching(this.size, label, () => { gone = true; this.quit(); }, players);
     this.shutter.go(pane(look.el), () => {});
     app.sound.start();
     const swept = this.#swept();
@@ -65,6 +67,7 @@ class Battle {
     this.view = this.match.view?.() || new View(app.pool, this.match.intro);
     this.orders = new Orders(this.view, !!this.match.puzzle);
     await new Promise((r) => setTimeout(r, 60));
+    if (this.closed) { if (app.field === this) app.field = null; return; }
     this.#field();
     if (match_(this)) { await this.#rejoin(); return; }
     look.found(this.match.foe.name);
@@ -143,6 +146,7 @@ class Battle {
     this.sel = V.units.find((u) => u?.side === V.side).id;
     this.#zone();
     this.ui.update();
+    if (this.match.sent) { this.ready(); return; }
     this.#clock(this.match.sec, () => this.ready());
   }
   #zone() {
@@ -159,7 +163,7 @@ class Battle {
     if (here) { this.sel = here.id; app.sound.tap(); this.#zone(); this.ui.update(); return; }
     const u = V.units[this.sel];
     if (!u) return;
-    if (!V.zone(i)) { app.sound.deny(); this.tell('파랗게 빛나는 칸에만 배치할 수 있어요.'); return; }
+    if (!V.zone(i)) { app.sound.deny(); this.ui.update(); this.tell('파랗게 빛나는 칸에만 배치할 수 있어요.'); return; }
     u.at = i;
     const f = this.arena.board.fig(u.id);
     f.alpha = 0.2; f.hot = 1;
@@ -171,6 +175,7 @@ class Battle {
     this.ui.update();
   }
   scatter() {
+    if (this.phase === 'plan' || this.phase === 'place') this.interrupt();
     const { view: V } = this;
     const all = deploy(V, (Math.random() * 1e6) | 0);
     for (const u of V.units) if (u && u.side === V.side) { u.at = all[u.id] ?? -1; if (u.at >= 0) { this.arena.board.fig(u.id).hot = 1; this.arena.board.pulse(u.at, 0.8); } }
@@ -181,6 +186,7 @@ class Battle {
     if (this.phase !== 'place') return;
     const { view: V } = this;
     const spots = Object.fromEntries(V.units.filter((u) => u && u.side === V.side && u.at >= 0).map((u) => [u.id, u.at]));
+    this.revision++; this.thinking = false; clearTimeout(this.timer);
     this.phase = 'wait';
     this.#clock(0);
     this.arena.board.mark([]);
@@ -205,8 +211,14 @@ class Battle {
     this.mode = '';
     this.phase = 'plan';
     this.sel = this.focus = -1;            // 처음에는 아무도 고르지 않고 넓게 봅니다.
+    if (this.match.sent || V.out?.includes(V.side)) {
+      this.interrupt();
+      this.done();       // 재접속 전에 제출했거나 탈락한 참가자는 이미 완료 처리됩니다. 남은 턴의 결과만 기다립니다.
+      return;
+    }
     this.draw();
     this.#clock(this.match.sec, () => this.done());
+    this.#schedule();
     // 첫 턴에는, 그리고 내 소수가 하나도 안 보이면 가장 많이 모인 곳을 봅니다.
     if (this.match.puzzle) return;
     if (V.team.length && (V.turn <= 1 || !V.team.some((u) => this.arena.sees(u.at)))) this.arena.gather(V.team.map((u) => u.at));
@@ -250,6 +262,7 @@ class Battle {
     this.ui.update();
   }
   select(id, go) {
+    if (this.phase === 'plan' || this.phase === 'place') this.interrupt();
     const u = this.view.units[id];
     if (!u?.alive || (this.phase !== 'plan' && this.phase !== 'place')) return;
     this.sel = id; this.mode = '';
@@ -264,7 +277,8 @@ class Battle {
   next(d = 1) { const list = this.view.units.filter((u) => u && u.side === this.view.side && u.alive); const k = list.findIndex((u) => u.id === this.sel); if (list.length) this.select(list[(k + d + list.length) % list.length].id, true); }
 
   tap(i) {
-    if (i < 0) return;
+    if (this.phase === 'plan' || this.phase === 'place') this.interrupt();
+    if (i < 0) { this.ui?.update(); return; }
     if (this.phase === 'place') { this.#put(i); return; }
     this.focus = i;
     if (this.phase !== 'plan') { this.ui?.update(); return; }
@@ -289,15 +303,63 @@ class Battle {
   }
   hover(i) { if (this.phase === 'plan' && i !== this.spot) { this.spot = i; this.ui?.hover?.(i); } }
   peek(i) { this.focus = i; this.app.sound.tap(); this.arena.board.pulse(i, 0.5); this.ui?.update(); }
-  skill(id) { this.mode = this.mode === id ? '' : id; if (this.mode) this.tell(SKILLS[id].desc); else if (this.unit) this.orders.uncast(this.unit); this.app.sound.tap(); this.draw(); }
-  hold() { if (this.unit) { const on = this.orders.hold(this.unit); this.app.sound.tap(); if (on) this.tell('이번 턴에는 공격하지 않아요. 따로 정하지 않으면 사거리 안의 적을 자동으로 공격해요.'); this.draw(); } }
-  undo() { if (this.unit) { this.orders.drop(this.unit); this.mode = ''; this.app.sound.tap(); this.draw(); } }
-  auto() { if (this.phase !== 'plan' || this.match.puzzle) return; this.orders.fill(plan(this.view, 2)); this.mode = ''; this.app.sound.coin(); this.draw(); }
+  skill(id) { this.interrupt(); this.mode = this.mode === id ? '' : id; if (this.mode) this.tell(SKILLS[id].desc); else if (this.unit) this.orders.uncast(this.unit); this.app.sound.tap(); this.draw(); }
+  hold() { this.interrupt(); if (this.unit) { const on = this.orders.hold(this.unit); this.app.sound.tap(); if (on) this.tell('이번 턴에는 공격하지 않아요. 따로 정하지 않으면 사거리 안의 적을 자동으로 공격해요.'); this.draw(); } }
+  undo() { this.interrupt(); if (this.unit) { this.orders.drop(this.unit); this.mode = ''; this.app.sound.tap(); this.draw(); } }
+  // ‘나머지 자동’은 이번 턴의 빈 명령만 채웁니다. 연속 모드는 매 턴에 한 번만 제출합니다.
+  interrupt() {
+    this.revision++;
+    this.running = this.thinking = false;
+    clearTimeout(this.timer);
+  }
+  toggleAuto() {
+    if (this.closed || !this.ui || this.match.puzzle || this.view.out?.includes(this.view.side) || this.phase === 'over') return;
+    const on = !this.running;
+    this.interrupt();
+    this.running = on;
+    this.app.sound.tap();
+    this.ui.update();
+    this.#schedule();
+  }
+  #schedule() {
+    if (!this.running || !['place', 'plan'].includes(this.phase)) return;
+    clearTimeout(this.timer);
+    const rev = this.revision;
+    this.timer = setTimeout(() => {
+      if (this.closed || this.asking || !this.running || rev !== this.revision) return;
+      if (this.phase === 'place') {
+        const V = this.view, spots = deploy(V, V.F.seed, true);
+        for (const u of V.units) if (u?.side === V.side && u.at < 0) u.at = spots[u.id];
+        this.ready();
+      } else if (this.phase === 'plan') this.auto(true);
+    }, 850);
+  }
+  async auto(continuous = false) {
+    if (this.phase !== 'plan' || this.match.puzzle || this.thinking || this.closed) return;
+    if (!continuous) this.interrupt();
+    const rev = ++this.revision, turn = this.view.turn;
+    const live = () => !this.closed && this.phase === 'plan' && this.view.turn === turn && rev === this.revision;
+    this.thinking = true;
+    this.ui.update();
+    try {
+      const list = await planAsync(this.view, 2, this.orders.send(), live);
+      if (!live()) return;
+      this.thinking = false;
+      this.orders.fill(list);
+      this.mode = '';
+      if (continuous) { this.done(); return; }
+      this.app.sound.coin(); this.draw();
+    } catch (e) {
+      if (!live()) return;
+      this.interrupt(); this.ui.update(); this.tell('자동 전투를 멈췄어요. 직접 행동을 정할 수 있어요'); console.error(e);
+    }
+  }
   tell(t) { this.ui?.tell(t.replace(/\.$/, '')); }       // 잠깐 떴다 사라지는 알림에는 마침표를 찍지 않습니다.
 
   async done() {
     if (this.phase !== 'plan') return;
     const { arena, view: V } = this;
+    this.revision++; this.thinking = false; clearTimeout(this.timer);
     this.phase = 'wait';
     this.#clock(0);
     const list = this.orders.send();
@@ -309,8 +371,8 @@ class Battle {
     this.phase = 'show';
     this.ui.update();
     if (!d.events) { V.meet(d); V.apply(d); arena.board.sync(); this.#turn(); return; }      // 한 턴을 넘게 놓쳤으면 지금 모습만 받습니다.
-    const gaze = async (i) => { if (!this.match.puzzle && !arena.sees(i)) await arena.look(i, { ms: 380 }); };
-    await playTurn(arena.board, d, { sound: this.app.sound, gaze, hurt: (id, hp, cover, by) => hurt(this.root, V.units[id], hp, cover, by), float: (at, t, mine, strong) => arena.float(at, t, `${t[0] === '+' ? '' : '.hit'}${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
+    const gaze = async (i) => { if (!this.running && !this.match.puzzle && !arena.sees(i)) await arena.look(i, { ms: 380 }); };
+    await playTurn(arena.board, d, { fast: this.running, sound: this.app.sound, gaze, hurt: (id, hp, cover, by) => hurt(this.root, V.units[id], hp, cover, by), float: (at, t, mine, strong) => arena.float(at, t, `${t[0] === '+' ? '' : '.hit'}${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
     if (this.closed) return;
     this.#turn();
   }
@@ -328,6 +390,7 @@ class Battle {
 
   async #over() {
     const { app, view: V } = this;
+    this.interrupt();
     this.phase = 'over';
     if (this.match.puzzle) this.focus = -1;
     this.arena.board.mark([]); this.arena.board.choose(-1);
@@ -367,7 +430,8 @@ class Battle {
   }
   menu() {
     if (this.asking || this.closed) return;
-    if (this.match.puzzle) { this.quit(); return; }
+    if (this.match.puzzle || this.view?.out?.includes(this.view.side)) { this.quit(); return; }
+    this.interrupt(); this.ui?.update();
     const end = () => { this.asking = null; };
     this.asking = ask(this.root, { title: this.match.practice ? '연습 대전을 끝낼까요?' : '기권하고 나갈까요?', text: this.match.practice ? '연습 대전은 전적에 기록되지 않아요.' : '기권하면 이 대전은 패배로 기록돼요.', yes: this.match.practice ? '끝내기' : '기권하기', onyes: () => { end(); this.#give(); }, onno: end });
   }
@@ -375,6 +439,7 @@ class Battle {
 
   async quit() {
     if (this.closed) return;
+    this.interrupt();
     this.closed = true;
     this.leave();
     clock.rate = 1;
@@ -428,7 +493,8 @@ class Battle {
     else if (k === 'tab') { e.preventDefault(); this.next(e.shiftKey ? -1 : 1); }
     else if (/^[1-9]$/.test(k)) { const u = this.view.units.filter((x) => x && x.side === this.view.side)[+k - 1]; if (u) this.select(u.id, true); }
     else if (k === 'r' || k === 'ㄱ') this.undo();
+    else if (!e.repeat && (k === 't' || k === 'ㅅ')) this.toggleAuto();
     else if (k === 'f' || k === 'ㄹ') this.phase === 'place' ? this.scatter() : this.auto();
-    else if (k === 'enter' || k === ' ') { e.preventDefault(); if (this.phase === 'place') this.ready(); else this.done(); }
+    else if (k === 'enter' || k === ' ') { e.preventDefault(); if (this.running || this.thinking) return; if (this.phase === 'place') this.ready(); else this.done(); }
   }
 }

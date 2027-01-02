@@ -79,8 +79,8 @@ void main(){
   vec3 L=normalize(vec3(-.52,.78,.36));
   float far=length(uEye-vW);
   float r=h21(vec2(c)+3.);
-  bool mine=(fl&1u)!=0u,foe=(fl&2u)!=0u,seal=(fl&4u)!=0u,soft=(fl&8u)!=0u,land=(fl&16u)!=0u;
-  vec3 team=mine?uMine:uFoe;
+  bool mine=(fl&67u)==1u,foe=(fl&67u)>1u,seal=(fl&4u)!=0u,soft=(fl&8u)!=0u,land=(fl&16u)!=0u;
+  vec3 team=mine?uMine:(fl&64u)!=0u?vec3(.98,.53,.05):(fl&3u)==3u?vec3(.02,.68,.48):uFoe;
   float own=(mine||foe)?1.:0.;
   float seen=mix(1.,g.r,uSeen);
   // 바탕: 높을수록 희고 낮을수록 푸릅니다.
@@ -104,8 +104,8 @@ void main(){
     if(own>0.){
       col=mix(col,team*(.55+.45*col),.44*mix(.6,1.,seen));
       // 영역의 가장자리만 밝은 띠로 두릅니다.
-      uint m=mine?1u:2u; float b=1.;
-      #define SAME(D) (inside(c+D)&&(texelFetch(uState,c+D,0).r&3u)==m)
+      uint m=fl&67u; float b=1.;
+      #define SAME(D) (inside(c+D)&&(texelFetch(uState,c+D,0).r&67u)==m)
       if(!SAME(ivec2(-1,0)))b=min(b,uv.x); if(!SAME(ivec2(1,0)))b=min(b,1.-uv.x); if(!SAME(ivec2(0,-1)))b=min(b,uv.y); if(!SAME(ivec2(0,1)))b=min(b,1.-uv.y);
       float line=1.-smoothstep(.075,.075+w*1.5,b);
       float halo=(1.-smoothstep(0.,.5,b))*.35;

@@ -93,7 +93,7 @@ export class Orders {
   uncast(u) { const o = this.of(u); if (o) { o.skill = ''; o.at = -1; this.#tidy(u); } }
   hold(u) { const o = this.#make(u); o.hold = !o.hold; if (o.hold) { o.hit = -1; o.skill = ''; o.at = -1; } this.#tidy(u); return !!o.hold; }
   /** 아직 정하지 않은 유닛을 자동으로 채웁니다. */
-  fill(list) { for (const o of list) if (!this.all.has(o.u)) this.all.set(o.u, { u: o.u, path: o.path || [], leap: o.leap ?? -1, hit: -1, skill: o.skill || '', at: o.at ?? -1 }); }
+  fill(list) { for (const o of list) if (!this.all.has(o.u)) this.all.set(o.u, { u: o.u, path: o.path || [], leap: o.leap ?? -1, hit: o.hit ?? -1, skill: o.skill || '', at: o.at ?? -1 }); }
 
   disc(c, r) { const { n } = this.V.F; const out = [], x = c % n, y = Math.floor(c / n); for (let b = Math.max(0, y - r); b <= Math.min(n - 1, y + r); b++) for (let a = Math.max(0, x - r); a <= Math.min(n - 1, x + r); a++) if ((a - x) ** 2 + (b - y) ** 2 <= r * r + 0.5) out.push(b * n + a); return out; }
 

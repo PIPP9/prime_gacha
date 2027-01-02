@@ -1,7 +1,7 @@
 // PC 대전 화면: 왼쪽에 유닛 목록, 오른쪽에 고른 유닛과 칸의 정보를 늘 펼쳐 두고, 키보드로도 둘 수 있게 합니다.
 import { h } from '../../ui/common/dom.js';
 import { play } from '../../ui/common/anim.js';
-import { board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon } from './parts.js';
+import { battleFoot, board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon } from './parts.js';
 
 export default class PcBattle {
   static frame() { return { lift: 0.06 }; }
@@ -40,19 +40,14 @@ export default class PcBattle {
     this.unit.hidden = !u;
     if (u) this.unit.replaceChildren(unitHead(u), statRow(V.F, u, planning ? b.cover(u) : undefined), leaps(V.F, u).length ? h('p.b-leap', leaps(V.F, u).join(' · ')) : '', placing ? '' : unitActs(b, u));
     this.hover(b.focus);
-    if (placing) {
-      const left = list.filter((x) => x.at < 0).length;
-      this.foot.replaceChildren(h('button.btn', { type: 'button', onclick: () => b.scatter() }, '무작위 배치', h('kbd', 'F')), h('button.btn.main', { type: 'button', onclick: () => b.ready() }, '준비 완료', h('small', left ? `${left}개 무작위 배치` : '배치 완료'), h('kbd', 'Enter')));
-    } else if (b.phase !== 'over') {
-      const n = b.orders.all.size, all = V.team.length;
-      this.foot.replaceChildren(...(b.match.puzzle ? [] : [h('button.btn', { type: 'button', disabled: !planning || n >= all, onclick: () => b.auto() }, '나머지 자동', h('kbd', 'F'))]), h('button.btn.main', { type: 'button', disabled: !planning, onclick: () => b.done() }, planning ? '행동 완료' : b.phase === 'wait' ? '상대 대기 중' : '턴 진행 중', planning && h('small', `${n} / ${all}`), planning && h('kbd', 'Enter')));
-    } else if (!this.ended) this.foot.replaceChildren();
+    if (b.phase !== 'over') battleFoot(this.foot, b, list, true);
+    else if (!this.ended) this.foot.replaceChildren();
     if (!this.said) this.guide();
   }
   hover(i) { const { b } = this; const x = b.phase !== 'place' ? cellInfo(b, i) || cellInfo(b, b.focus) : null; this.cell.hidden = !x; if (x) this.cell.replaceChildren(x); }
   guide() {
     const { b } = this;
-    const t = b.match.goal && b.phase !== 'over' ? b.match.goal : b.phase === 'place' ? '파랗게 빛나는 칸을 눌러 소수를 배치하세요.' : b.phase === 'plan' && !b.mode && b.view.turn <= 3 ? !b.unit ? '행동할 소수를 고르세요. 빈 곳을 누르면 원래 시점으로 돌아가요.' : '밝은 칸을 누르면 이동하고, 적을 누르면 공격 대상으로 정해요. 공격은 이동보다 먼저 진행돼요.' : '';
+    const t = b.running ? '자동 전투 중이에요. 직접 조작하면 멈춰요.' : b.match.goal && b.phase !== 'over' ? b.match.goal : b.phase === 'place' ? '파랗게 빛나는 칸을 눌러 소수를 배치하세요.' : b.phase === 'plan' && !b.mode && b.view.turn <= 3 ? !b.unit ? '행동할 소수를 고르세요. 빈 곳을 누르면 원래 시점으로 돌아가요.' : '밝은 칸을 누르면 이동하고, 적을 누르면 공격 대상으로 정해요. 공격은 이동보다 먼저 진행돼요.' : '';
     this.line.textContent = t;
     this.line.hidden = !t;
   }

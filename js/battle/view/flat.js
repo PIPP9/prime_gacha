@@ -78,9 +78,9 @@ export class FlatGfx {
       if (c[0] < -size || c[0] > W + size || c[1] < -size * 1.5 || c[1] > H + size * 9) continue;
       const P = [pj([X, y, Z]), pj([X + L, y, Z]), pj([X + L, y, Z + L]), pj([X, y, Z + L])];
       if (P.includes(null)) continue;
-      const S = state[i * 4], own = S & 3, seen = lerp(1, glow[i * 4] / 255, v.seen);
+      const S = state[i * 4], own = S & 67, seen = lerp(1, glow[i * 4] / 255, v.seen);
       const r = h21(cx + 3, cy), hh = (state[i * 4 + 3] ? state[i * 4 + 3] - 128 : 0) * v.rise;
-      const team = own === 1 ? TEAM[0] : TEAM[1];
+      const team = TEAM[own === 64 ? 3 : own ? own - 1 : 0];
       let col = mix([0.60, 0.76, 0.955], [0.95, 0.985, 1], clamp(0.6 + hh * 0.075 + (r - 0.5) * 0.07));
       if (own) col = mix(col, team, 0.42 * lerp(0.55, 1, seen));
       const nt = clamp((v.numT - h21(cx + 9, cy) * 0.8) / 0.2);

@@ -2,7 +2,7 @@
 import { h } from '../../ui/common/dom.js';
 import { wide } from '../../ui/mobile/turn.js';
 import { play } from '../../ui/common/anim.js';
-import { board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon } from './parts.js';
+import { battleFoot, board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon } from './parts.js';
 
 export default class MobileBattle {
   /** 판에 가리지 않은 곳의 가운데로 필드를 옮겨 봅니다. lean은 소수를 골라 정보판이 올라왔을 때의 높이, box는 가리지 않은 곳의 왼쪽, 위, 오른쪽, 아래(화면에 대한 비율) */
@@ -53,19 +53,14 @@ export default class MobileBattle {
     const info = !placing && b.focus >= 0 && (planning || b.phase === 'over') ? cellInfo(b, b.focus) : null;
     this.cell.hidden = !info;
     if (info) this.cell.replaceChildren(info);
-    if (placing) {
-      const left = list.filter((x) => x.at < 0).length;
-      this.foot.replaceChildren(h('button.btn', { type: 'button', onclick: () => b.scatter() }, '무작위 배치'), h('button.btn.main', { type: 'button', onclick: () => b.ready() }, '준비 완료', h('small', left ? `${left}개 무작위 배치` : '배치 완료')));
-    } else if (b.phase !== 'over') {
-      const n = b.orders.all.size, all = V.team.length;
-      this.foot.replaceChildren(...(b.match.puzzle ? [] : [h('button.btn', { type: 'button', disabled: !planning || n >= all, onclick: () => b.auto() }, '나머지 자동')]), h('button.btn.main', { type: 'button', disabled: !planning, onclick: () => b.done() }, planning ? '행동 완료' : b.phase === 'wait' ? '상대 대기 중' : '턴 진행 중', planning && h('small', `${n} / ${all}`)));
-    } else if (!this.ended) this.foot.replaceChildren();
+    if (b.phase !== 'over') battleFoot(this.foot, b, list, false);
+    else if (!this.ended) this.foot.replaceChildren();
     if (!this.said) this.guide();
   }
   /** 지금 할 일을 한 줄로 */
   guide() {
     const { b } = this;
-    const t = b.match.goal && b.phase !== 'over' ? b.match.goal : b.phase === 'place' ? '파란 칸을 눌러 소수를 배치하세요.' : b.phase === 'plan' ? (b.mode ? '' : !b.unit ? '소수를 누르면 확대되고, 빈 곳을 누르면 원래 시점으로 돌아가요.' : b.view.turn <= 3 ? '밝은 칸을 눌러 이동하세요. 공격은 이동보다 먼저 진행돼요.' : '') : '';
+    const t = b.running ? '자동 전투 중이에요. 직접 조작하면 멈춰요.' : b.match.goal && b.phase !== 'over' ? b.match.goal : b.phase === 'place' ? '파란 칸을 눌러 소수를 배치하세요.' : b.phase === 'plan' ? (b.mode ? '' : !b.unit ? '소수를 누르면 확대되고, 빈 곳을 누르면 원래 시점으로 돌아가요.' : b.view.turn <= 3 ? '밝은 칸을 눌러 이동하세요. 공격은 이동보다 먼저 진행돼요.' : '') : '';
     this.line.textContent = t;
     this.line.hidden = !t;
   }

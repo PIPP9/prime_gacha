@@ -13,11 +13,11 @@ const GONE = -1;                 // 파괴된 칸
 const LEAD = 3, LEAD_TURNS = 5;
 export const other = (s) => 1 - s;
 
-/** decks: 두 사람의 [[소수의 번호, 레벨, 겹침], ...] */
+/** decks: 참가자별 [[소수의 번호, 레벨, 겹침], ...] */
 export function createMatch({ pool, k, seed, decks }) {
-  const F = createField(k, seed);
+  const F = createField(k, seed, decks.length);
   const M = {
-    pool, F, turn: 0, phase: 'place', lead: [0, 0], result: null,
+    pool, F, turn: 0, phase: 'place', lead: decks.map(() => 0), result: null,
     units: [], own: new Int16Array(F.N), res: new Uint8Array(F.N), dur: new Uint8Array(F.N),
     seals: new Map(), soft: new Map(), veils: [],
   };
@@ -25,7 +25,7 @@ export function createMatch({ pool, k, seed, decks }) {
     const b = unit(pool, i, lv, st);
     M.units.push({ ...b, id: M.units.length, side, full: b.hp, at: -1, alive: true, sum: 0, cells: new Set(), cool: 0, bits: bond(pool, i).bits });
   }));
-  M.known = [0, 1].map(() => ({ own: new Int16Array(F.N), res: new Uint8Array(F.N), dur: new Uint8Array(F.N), vis: new Uint8Array(F.N), met: new Set() }));
+  M.known = decks.map(() => ({ own: new Int16Array(F.N), res: new Uint8Array(F.N), dur: new Uint8Array(F.N), vis: new Uint8Array(F.N), met: new Set() }));
   return M;
 }
 
@@ -41,7 +41,7 @@ const dist2 = (n, a, b) => { const dx = (a % n) - (b % n), dy = Math.floor(a / n
 export const span = (F, v) => Math.round(v * F.size.sight);
 
 /** 배치할 수 있는 칸인지. 0번 사람은 위쪽, 1번 사람은 아래쪽입니다. */
-export const inZone = (F, side, i) => { const y = Math.floor(i / F.n); return i >= 0 && i < F.N && (side ? y >= F.n - F.size.depth : y < F.size.depth) && !F.hole[i]; };
+export const inZone = (F, side, i) => { if (F.zoneOwner) return F.zoneOwner[i] === side; const y = Math.floor(i / F.n); return i >= 0 && i < F.N && (side ? y >= F.n - F.size.depth : y < F.size.depth) && !F.hole[i]; };
 
 /** 배치를 마칩니다. spots[side]는 { 유닛 id: 칸 }. 비었거나 잘못된 것은 무작위로 놓습니다. */
 export function place(M, spots) {
@@ -50,9 +50,9 @@ export function place(M, spots) {
   const r = rng(F.seed ^ 0x2545f491);
   const good = (u, i) => Number.isInteger(i) && inZone(F, u.side, i) && !used.has(i);
   for (const u of M.units) { const i = spots[u.side]?.[u.id]; if (good(u, i)) { u.at = i; used.add(i); } }
-  for (const u of M.units) while (u.at < 0) { const i = (u.side ? (F.n - F.size.depth) * F.n : 0) + r.int(F.n * F.size.depth); if (good(u, i)) { u.at = i; used.add(i); } }
+  for (const u of M.units) while (u.at < 0) { const i = F.zones ? F.zones[u.side][r.int(F.zones[u.side].length)] : (u.side ? (F.n - F.size.depth) * F.n : 0) + r.int(F.n * F.size.depth); if (good(u, i)) { u.at = i; used.add(i); } }
   M.phase = 'play'; M.turn = 1;
-  for (const s of [0, 1]) see(M, s);
+  for (const s of M.known.keys()) see(M, s);
 }
 
 const sideOf = (M, i) => { const o = M.own[i]; return o > 0 ? M.units[o - 1].side : -1; };
@@ -117,7 +117,7 @@ export function check(M, side, orders) {
       }
     }
     const skill = typeof o.skill === 'string' && u.skills.includes(o.skill) && SKILLS[o.skill].kind === 'active' ? SKILLS[o.skill] : null;
-    if (skill && !u.cool && Number.isInteger(o.at) && o.at >= 0 && o.at < F.N && dist2(F.n, u.at, o.at) <= span(F, skill.reach) ** 2 && K.vis[o.at]) { c.skill = o.skill; c.at = o.at; }
+    if (skill && !u.cool && Number.isInteger(o.at) && o.at >= 0 && o.at < F.N && (F.players !== 3 || !F.hole[o.at]) && dist2(F.n, u.at, o.at) <= span(F, skill.reach) ** 2 && K.vis[o.at]) { c.skill = o.skill; c.at = o.at; }
     const t = M.units[o.hit];
     if (!c.skill && Number.isInteger(o.hit) && t && t.side !== side && t.alive && K.vis[t.at]) c.hit = t.id;
     out.set(u.id, c);
@@ -144,13 +144,14 @@ export const need = (str, res, soft, owned) => (soft ? str >> 1 : str) + (owned 
 const wants = (M, i) => need(M.F.str[i], M.res[i], M.soft.has(i), M.own[i] > 0);
 const open = (M, u, i) => !M.F.hole[i] && M.own[i] !== GONE && sideOf(M, i) !== u.side && !(sealed(M, i));
 
-/** orders: [0번 사람의 행동, 1번 사람의 행동]. 대전을 한 턴 나아가게 하고, 일어난 일을 돌려줍니다. */
+/** orders: 참가자별 행동. 대전을 한 턴 나아가게 하고, 일어난 일을 돌려줍니다. */
 export function resolve(M, orders) {
   const { F } = M;
   const { n } = F;
+  if (M.known.length > 2) M.contenders = [...M.known.keys()].filter((s) => team(M, s).length);
   const before = M.known.map((K) => K.vis.slice());
   const was = M.known.map((K) => ({ own: K.own.slice(), res: K.res.slice(), dur: K.dur.slice() }));
-  const acts = new Map([...check(M, 0, orders[0]), ...check(M, 1, orders[1])]);
+  const acts = new Map(M.known.flatMap((_, s) => [...check(M, s, orders[s])]));
   const ev = { turn: M.turn, prep: [], ticks: [], cast: [], hits: [], dead: [], start: M.units.map((u) => u.at) };
   const act = (u) => acts.get(u.id);
   const live = () => M.units.filter((u) => u.alive);
@@ -171,7 +172,7 @@ export function resolve(M, orders) {
   }
 
   // 2. 공격. 턴이 시작된 자리에서 모두 동시에 합니다. 여기서 쓰러진 유닛은 움직이지 못합니다.
-  const eyes = [0, 1].map((s) => look(F, M.turn, team(M, s), (i) => sideOf(M, i) === s && !sealed(M, i), M.veils.filter((v) => v.side !== s)));
+  const eyes = M.known.map((_, s) => look(F, M.turn, team(M, s), (i) => sideOf(M, i) === s && !sealed(M, i), M.veils.filter((v) => v.side !== s)));
   const blows = [];
   for (const u of live()) {
     const o = act(u);
@@ -255,11 +256,11 @@ export function resolve(M, orders) {
   for (const [i, t] of [...M.soft]) if (t <= M.turn) M.soft.delete(i);
   M.veils = M.veils.filter((v) => v.until > M.turn);
   M.turn++;
-  for (const s of [0, 1]) see(M, s);
+  for (const s of M.known.keys()) see(M, s);
   judge(M);
   ev.seen = before.map((b, s) => { const v = M.known[s].vis; const o = b; for (let i = 0; i < o.length; i++) o[i] |= v[i] | eyes[s][i]; return o; });
   // 보이는 칸을 스쳐 지나갔거나 거기서 무언가를 한 상대는 누구인지 알게 됩니다.
-  for (const s of [0, 1]) {
+  for (const s of M.known.keys()) {
     const meet = (id, ...l) => { if (M.units[id].side !== s && l.some((i) => i >= 0 && ev.seen[s][i])) M.known[s].met.add(id); };
     for (const t of ev.ticks) { for (const [id, a, b] of t.moves) meet(id, a, b); for (const [i, id] of t.caps) meet(id, i); for (const id of t.stops) meet(id, M.units[id].at); }
     for (const p of [...ev.prep, ...ev.cast]) meet(p.u, p.at);
@@ -304,20 +305,48 @@ function wound(M, v, dmg, e) {
 /** 영역 점수: 한 칸에 1, 명소는 5 */
 export const score = (M, side) => { let t = 0; for (let i = 0; i < M.F.N; i++) if (sideOf(M, i) === side) t += M.F.land[i] ? 5 : 1; return t; };
 
+export const eliminated = (M) => [...M.known.keys()].filter((s) => !team(M, s).length);
+
+function standings(M) {
+  const teams = M.known.map((_, s) => team(M, s));
+  return { score: teams.map((_, s) => score(M, s)), left: teams.map((l) => l.length),
+    hp: teams.map((l) => l.reduce((t, u) => t + u.hp, 0)) };
+}
+
 function judge(M) {
-  const left = [team(M, 0), team(M, 1)];
-  const S = [score(M, 0), score(M, 1)];
-  const end = (win, why) => { M.phase = 'over'; M.result = { win, why, score: S, left: left.map((l) => l.length), hp: sum() }; };
-  const sum = () => left.map((l) => l.reduce((t, u) => t + u.hp, 0));
-  if (!left[0].length || !left[1].length) return end(left[0].length ? 0 : left[1].length ? 1 : -1, 'wipe');
-  for (const s of [0, 1]) M.lead[s] = S[s] >= S[other(s)] * LEAD && S[s] > 20 ? M.lead[s] + 1 : 0;
-  const ahead = M.turn > M.F.size.turns / 2 ? M.lead.findIndex((t) => t >= LEAD_TURNS) : -1;
-  if (ahead >= 0) return end(ahead, 'lead');
+  const stats = standings(M), { score: S, hp, left } = stats;
+  const remaining = [...left.keys()].filter((s) => left[s]);
+  const end = (win, why, tied) => {
+    M.phase = 'over';
+    M.result = { win, why, ...stats, ...(win < 0 && tied && left.length > 2 ? { tied } : {}) };
+  };
+  if (remaining.length <= 1) return end(remaining[0] ?? -1, 'wipe', M.contenders);
+  for (const s of remaining) {
+    const ahead = S[s] > 20 && remaining.every((t) => t === s || S[s] >= LEAD * S[t]);
+    M.lead[s] = ahead ? M.lead[s] + 1 : 0;
+    if (M.turn > M.F.size.turns / 2 && M.lead[s] >= LEAD_TURNS) return end(s, 'lead');
+  }
   if (M.turn > M.F.size.turns) {
-    const hp = sum();
-    return end(S[0] !== S[1] ? (S[0] > S[1] ? 0 : 1) : hp[0] !== hp[1] ? (hp[0] > hp[1] ? 0 : 1) : -1, 'time');
+    const [first] = remaining.sort((a, b) => S[b] - S[a] || hp[b] - hp[a]);
+    const tied = remaining.filter((s) => S[s] === S[first] && hp[s] === hp[first]);
+    return end(tied.length === 1 ? first : -1, 'time', tied);
   }
 }
-/** 그만두기 */
-export function resign(M, side) { M.phase = 'over'; M.result = { win: other(side), why: 'resign', score: [score(M, 0), score(M, 1)], left: [team(M, 0).length, team(M, 1).length], hp: [0, 1].map((s) => team(M, s).reduce((t, u) => t + u.hp, 0)) }; }
+
+/** 기권과 시간 초과는 해당 진영만 탈락시킵니다. 이번 턴의 나머지 행동은 한 번만 풉니다. */
+export function withdraw(M, sides, why = 'resign') {
+  const playing = [...M.known.keys()].filter((s) => team(M, s).length);
+  for (const u of M.units) if (sides.includes(u.side)) { u.alive = false; u.hp = 0; }
+  const left = playing.filter((s) => !sides.includes(s));
+  if (left.length <= 1) {
+    M.phase = 'over';
+    M.result = { win: left[0] ?? -1, why, ...standings(M), ...(!left.length ? { tied: playing } : {}) };
+  }
+}
+
+export function resign(M, side) {
+  if (M.known.length > 2) return withdraw(M, [side]);
+  M.phase = 'over';
+  M.result = { win: other(side), why: 'resign', ...standings(M) };
+}
 export { SIZES, SKILLS };
