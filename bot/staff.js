@@ -20,6 +20,7 @@ export function because(why) {
   const [what, a, b] = String(why).split(':');
   if (what === 'draw') return `${a}회 뽑기${Number(b) ? ` (${ko(b)} 돌려받음)` : ''}`;
   if (what === 'claim') return `업적 ${ACHIEVEMENTS.find((x) => x.id === a)?.name || safe(a)}`;
+  if (what === 'enhance') return `소수 ${ko(b)} 강화`;
   return { start: '첫 시작', open: '장부를 쓰기 시작함', daily: '출석', grant: '운영자가 바꿈', gift: '모두에게 선물', '?': '**까닭 없음**' }[what] || safe(why);
 }
 const ledgerLine = (x) => `${when(x.at)} ${because(x.why)}  ${sign(x.amount)} → ${ko(x.after)}`;

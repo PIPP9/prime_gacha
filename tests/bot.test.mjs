@@ -191,7 +191,7 @@ test('꾸밈 문자가 든 이름과 아주 긴 수', () => {
   assert.equal(num('1031'), '1,031');
   assert.equal(fit(['가', '나'], 100), '가\n나');
   assert.ok(fit(Array.from({ length: 99 }, () => '가'.repeat(30)), 1000).length <= 1000);
-  assert.deepEqual(['draw:11:340', 'claim:tiny', 'daily:20270102', 'grant:1', '?', '*새 까닭*'].map(because), ['11회 뽑기 (340 돌려받음)', '업적 한 자리의 네 왕', '출석', '운영자가 바꿈', '**까닭 없음**', '\\*새 까닭\\*']);
+  assert.deepEqual(['draw:11:340', 'claim:tiny', 'enhance:3:1031', 'daily:20270102', 'grant:1', '?', '*새 까닭*'].map(because), ['11회 뽑기 (340 돌려받음)', '업적 한 자리의 네 왕', '소수 1,031 강화', '출석', '운영자가 바꿈', '**까닭 없음**', '\\*새 까닭\\*']);
   assert.ok(num('9'.repeat(200)).length < 40);
   assert.deepEqual(wanted({ best: -1, own: 0 }), []);
   assert.deepEqual(wanted({ best: 4, own: 997 }), ['g4', 'c997']);
