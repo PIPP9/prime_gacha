@@ -304,7 +304,7 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 .log-a, .log-b { display: contents; }
 .stat { padding: 12px 15px; display: grid; }
 .stat small { color: var(--ink2); font-size: 12.5px; }
-.stat b { font: 700 20px/1.25 var(--num); }
+.stat b { font: 700 20px/1.25 var(--num); white-space: nowrap; }
 .dist { padding: 16px; display: grid; gap: 10px; }
 .dist-row { display: grid; grid-template-columns: 84px 1fr 56px 52px; gap: 10px; align-items: center; font-size: 13.5px; }
 .dist-row span { display: flex; gap: 6px; align-items: center; }
@@ -314,7 +314,7 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 .dist-row .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
 .history { display: grid; gap: 4px; }
 .hist { display: grid; grid-template-columns: auto 1fr auto 74px; gap: 10px; align-items: center; min-height: 44px; padding: 0 13px; background: rgba(250, 253, 255, .66); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
-.hist b { font: 600 16px var(--num); }
+.hist b { font: 600 16px var(--num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hist em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--gi); }
 .hist small { text-align: right; font-size: 12px; color: var(--ink2); }
 .daily { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }

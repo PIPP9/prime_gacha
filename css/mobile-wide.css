@@ -63,6 +63,9 @@
 [data-turn=wide] .logs { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px 14px; align-items: start; }
 [data-turn=wide] .logs > .trial-note { grid-column: 1 / -1; }
 [data-turn=wide] .log-a, [data-turn=wide] .log-b { display: grid; gap: 10px; }
+/* 작은 휴대폰에서는 두 단이 너무 좁아 수가 줄바꿈되므로, 한 단으로 잇고 통계를 네 칸으로 폅니다. */
+[data-turn=wide] .s-log { container: log / inline-size; }
+@container log (max-width: 520px) { [data-turn=wide] .logs { grid-template-columns: minmax(0, 1fr); } [data-turn=wide] .stats { grid-template-columns: auto auto auto auto; gap: 6px; } [data-turn=wide] .stat { padding: 9px 12px; } [data-turn=wide] .stat small { white-space: nowrap; } [data-turn=wide] .stat b { font-size: 17px; } }
 [data-turn=wide] .daily { flex-direction: row; align-items: center; padding: 12px 18px; }
 [data-turn=wide] .daily .btn { min-width: 150px; }
 [data-turn=wide] .daily-b { margin-top: 8px; }
