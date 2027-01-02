@@ -27,6 +27,9 @@ export const tween = (ms, fn, e = ease.out) => new Promise((done) => {
 });
 export const wait = (ms) => tween(ms, () => {});
 
+/** 낮은 화면(lo)과 높은 화면(hi) 사이를 잇습니다. 결과판 위의 결정이 낮은 화면에서 제목이나 판에 닿지 않게 합니다. */
+export const between = (size, [s0, a], [s1, b]) => a + (b - a) * Math.min(1, Math.max(0, (size - s0) / (s1 - s0)));
+
 /** 객체의 숫자(또는 숫자 배열) 값을 목표까지 부드럽게 옮깁니다. 같은 값을 둘이 옮기려 하면 나중에 부른 쪽이 이어받습니다. */
 const owner = new WeakMap();
 export function to(obj, target, ms, e = ease.inOut) {

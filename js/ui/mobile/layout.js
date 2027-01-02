@@ -1,6 +1,6 @@
 // 모바일 전용 레이아웃: 세로 화면, 엄지가 닿는 아래쪽 조작, 시트로 여는 상세 정보
 import { h, ko } from '../common/dom.js';
-import { play, stagger, to, clock } from '../common/anim.js';
+import { play, stagger, to, clock, between } from '../common/anim.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
@@ -19,7 +19,7 @@ export class MobileLayout {
       sieve: { pitch: 0.70, dist: 9.6, height: 0.1, fx: 0, fy: 0.02, y: 0.75, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.42, dist: 8.2, fy: 0.08, y: 0.2 },
       reveal: { yaw: 0, pitch: 0.22, dist: 8.8, height: 0, fx: 0, fy: 0.46, scale: 0.62, y: 0, ring: 0.9, floorA: 0.3 },
-      summary: { yaw: 0, pitch: 0.5, dist: 10, height: 0, fx: 0, fy: 0.7, scale: 0.4, y: 0, ring: 0.5, floorA: 0.3 },
+      get summary() { return { yaw: 0, pitch: 0.5, dist: 10, height: 0, fx: 0, fy: between(innerHeight, [700, 0.82], [980, 0.7]), scale: between(innerHeight, [700, 0.27], [980, 0.4]), y: 0, ring: 0.5, floorA: 0.3 }; },
     };
     this.width = () => innerWidth - 44;
   }

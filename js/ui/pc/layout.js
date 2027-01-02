@@ -1,6 +1,6 @@
 // PC 전용 레이아웃: 왼쪽 메뉴, 가운데 무대, 오른쪽 정보판. 마우스와 키보드로 다룹니다.
 import { h, ko } from '../common/dom.js';
-import { play, stagger, to } from '../common/anim.js';
+import { play, stagger, to, between } from '../common/anim.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
@@ -19,7 +19,7 @@ export class PcLayout {
       sieve: { pitch: 0.60, dist: 8.3, height: 0.1, fx: 0, fy: 0.04, y: 0.7, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.36, dist: 7.2, fy: 0.06, y: 0.15 },
       reveal: { yaw: 0, pitch: 0.24, dist: 7.6, height: 0, fx: -0.36, fy: 0.42, scale: 0.66, y: 0, ring: 1, floorA: 0.36 },
-      summary: { yaw: 0, pitch: 0.42, dist: 9, height: 0, fx: 0, fy: 0.72, scale: 0.42, y: 0, ring: 0.6, floorA: 0.36 },
+      get summary() { return { yaw: 0, pitch: 0.42, dist: 9, height: 0, fx: 0, fy: between(innerHeight, [740, 0.82], [980, 0.72]), scale: between(innerHeight, [740, 0.24], [980, 0.42]), y: 0, ring: 0.6, floorA: 0.36 }; },
     };
   }
 
