@@ -68,7 +68,7 @@ export class Lobby {
     if (this.busy) return undefined;
     this.busy = true;
     if (at) at.disabled = true;
-    try { return await job(); } catch (e) { this.app.toast(e.message); this.app.sound.deny(); return undefined; } finally { this.busy = false; if (at) at.disabled = false; }
+    try { return await job(); } catch (e) { this.app.toast(e.message.replace(/\.$/, '')); this.app.sound.deny(); return undefined; } finally { this.busy = false; if (at) at.disabled = false; }
   }
   async toggle(i, at) {
     const l = [...this.growth.deck(this.no)];
@@ -107,7 +107,7 @@ export class Lobby {
       if (want.some((i) => !have.includes(i))) await this.growth.save(no, [...want, ...have.filter((i) => !want.includes(i))]);
       const { openBattle } = await import('./index.js');
       await openBattle(app, { k, make: (gone, say) => OnlineMatch.find(app, { k, deck: no, rules: this.judge.rules }, gone, say), again: () => this.online() });
-    } catch (e) { console.error(e); app.toast(e.message || '대전을 시작하지 못했어요'); } finally { this.opening = false; }
+    } catch (e) { console.error(e); app.toast((e.message || '대전을 시작하지 못했어요').replace(/\.$/, '')); } finally { this.opening = false; }
   }
 
   /** 가장 최근에 뽑은 소수들. 한 번에 뽑은 것끼리, 귀한 쪽부터 */
