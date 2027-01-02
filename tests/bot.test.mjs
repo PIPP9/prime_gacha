@@ -13,7 +13,7 @@ import { BOT_PERMS, perm, verify } from '../bot/discord.js';
 import { ROLES, AREAS } from '../bot/guild.js';
 import { pick, todayPost } from '../bot/feed.js';
 import { wanted } from '../bot/roles.js';
-import { inputs } from '../bot/staff.js';
+import { inputs, fit, because } from '../bot/staff.js';
 import { num, safe } from '../bot/text.js';
 import { reason } from '../bot/connect.js';
 import { DiscordError } from '../bot/discord.js';
@@ -108,13 +108,13 @@ function checkCommands(list) {
 }
 
 // ── 데이터베이스와 봇 ──
-let db, dbDown = false, refuse = null;
+let db, dbDown = false, refuse = null, older = null;
 const q = async (s, p) => (await db.query(s, p)).rows;
 async function rpc(body, headers) {
   if (headers.apikey !== 'sb_secret_시험') return [401, { message: 'Invalid API key' }];
   if (dbDown) return [404, { message: 'Could not find the function', code: 'PGRST202' }];
   const no = refuse?.(body.p_op, body.p); if (no) return [400, no];
-  try { return [200, await db.transaction(async (t) => { await t.exec('set local role service_role'); return (await t.query('select public.bot_api($1, $2) r', [body.p_op, body.p])).rows[0].r; })]; } catch (e) { return [400, { message: e.message, code: e.code, details: e.detail }]; }
+  try { const r = await db.transaction(async (t) => { await t.exec('set local role service_role'); return (await t.query('select public.bot_api($1, $2) r', [body.p_op, body.p])).rows[0].r; }); return [200, older ? older(body.p_op, r) : r]; } catch (e) { return [400, { message: e.message, code: e.code, details: e.detail }]; }
 }
 const res = (status, x) => new Response(status === 204 ? null : JSON.stringify(x), { status });
 async function net(url, { method = 'GET', headers = {}, body } = {}) {
@@ -189,6 +189,9 @@ test('꾸밈 문자가 든 이름과 아주 긴 수', () => {
   assert.equal(reason(new DiscordError(`응답 401 ${'M'.repeat(24)}.${'a'.repeat(40)}`, 401)), '응답 401 …');
   assert.equal(reason(new TypeError('비밀이 섞였을 수 있는 글')), 'TypeError');
   assert.equal(num('1031'), '1,031');
+  assert.equal(fit(['가', '나'], 100), '가\n나');
+  assert.ok(fit(Array.from({ length: 99 }, () => '가'.repeat(30)), 1000).length <= 1000);
+  assert.deepEqual(['draw:11:340', 'claim:tiny', 'daily:20270102', 'grant:1', '?', '*새 까닭*'].map(because), ['11회 뽑기 (340 돌려받음)', '업적 한 자리의 네 왕', '출석', '운영자가 바꿈', '**까닭 없음**', '\\*새 까닭\\*']);
   assert.ok(num('9'.repeat(200)).length < 40);
   assert.deepEqual(wanted({ best: -1, own: 0 }), []);
   assert.deepEqual(wanted({ best: 4, own: 997 }), ['g4', 'c997']);
@@ -421,6 +424,36 @@ it('광자를 주고 거두면 누가 왜 했는지 남고, 같은 요청은 한
   assert.match((await press('501', ops('기록'))).text, /-8,500/);
 });
 
+it('봇으로 한 일은 모두 장부에 까닭이 남고, 몰래 고친 계정만 점검에 나온다', async () => {
+  // 앞의 시험들이 데이터베이스를 직접 고쳤으니 장부를 새로 시작합니다.
+  const clean = async () => { await q(`delete from public.draws`); await q(`delete from public.collection`); await q(`update public.players set pulls = 0, tally = '{0,0,0,0,0,0}', photon = 5900, at = now()`); await q('delete from game.ledger'); await q(`insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players`); };
+  await clean();
+  for (const x of [cmd('뽑기', { 횟수: 11 }), cmd('뽑기'), { custom_id: 'claim' }, cmd('출석')]) await press('500', x);
+  await press('501', ops('광자', { 사람: '500', 양: 700, 이유: '시험' }));
+  await press('501', ops('광자', { 사람: '500', 양: -300, 이유: '시험' }));
+  const ask = await press('501', ops('선물', { 양: 100, 이유: '시험' }));
+  await press('501', { custom_id: ask.last.components[0].components[0].custom_id }, { message: { embeds: ask.last.embeds } });
+  await press('501', ops('제한', { 사람: '500', 이유: '시험' })); await press('501', ops('제한해제', { 사람: '500', 이유: '시험' }));
+  assert.match((await press('501', ops('점검'))).text, /맞지 않는 계정이 없어요/);
+  const book = (await press('501', ops('장부', { 사람: '500' }))).text;
+  for (const t of ['11회 뽑기', '운영자가 바꿈', '모두에게 선물', '이상 없음', '-300']) assert.ok(book.includes(t), t);
+  assert.match((await press('501', ops('유저', { 사람: '500' }))).text, /이상 없음.*최근 광자/);
+
+  await q(`update public.players set photon = 65000000000000 where user_id = (select user_id from public.profiles where discord_id = '502')`);
+  const found = (await press('501', ops('점검'))).text;
+  assert.match(found, /살펴볼 계정 1개.*<@502>.*까닭 없이 바뀐 광자/);
+  assert.match((await press('501', ops('유저', { 사람: '502' }))).text, /⚠/);
+  assert.match((await press('500', ops('점검'))).text, /운영자만/);
+
+  // 데이터베이스가 아직 예전 판일 때
+  refuse = (op) => ['ledger', 'suspects'].includes(op) && { message: `모르는 일이에요: ${op}`, code: '22023' };
+  older = (op, r) => { if (op === 'find') { delete r.check; delete r.ledger; } return r; };
+  for (const x of [ops('점검'), ops('장부', { 사람: '500' })]) assert.match((await press('501', x)).text, /1번 SQL/);
+  assert.doesNotMatch((await press('501', ops('유저', { 사람: '500' }))).text, /기록 점검|최근 광자/);
+  refuse = older = null;
+  await clean();
+});
+
 it('모두에게 주는 선물은 한 번 더 묻고, 두 번 눌러도 한 번만 준다', async () => {
   await q(`update public.players set photon = 100, at = now() - interval '1000 seconds'`);
   const ask = await press('501', ops('선물', { 양: 2000, 이유: '점검 보상' }));
@@ -430,7 +463,7 @@ it('모두에게 주는 선물은 한 번 더 묻고, 두 번 눌러도 한 번�
   assert.match((await press('501', { custom_id: b }, { message })).text, /4명에게/);
   await press('501', { custom_id: b }, { message });
   for (const x of await q('select photon::int p from public.players')) assert.ok(x.p >= 3100 && x.p < 3110, x.p);   // 그동안 차오른 1,000도 그대로
-  assert.equal((await q(`select reason from game.audit where op = 'gift'`))[0].reason, '점검 보상');
+  assert.deepEqual((await q(`select reason from game.audit where op = 'gift'`)).filter((x) => x.reason !== '시험'), [{ reason: '점검 보상' }]);
   assert.match((await press('501', { custom_id: 'staff:no' })).text, /그만뒀어요/);
 });
 
