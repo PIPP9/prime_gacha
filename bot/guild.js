@@ -14,30 +14,38 @@ export const ROLES = [
 ];
 
 // was: 예전에 붙였던 주제. 그대로 남아 있으면 /설치를 다시 부를 때 새 글로 바꿉니다.
-// read: 누구나 읽고 봇과 운영자만 씀 / open: 누구나 씀 / staff: 운영자만 보임
+// bot: 누구나 읽고 봇만 씀 / read: 누구나 읽고 봇과 운영자만 씀 / open: 누구나 씀 / staff: 운영자만 보임 / log: 운영자만 보고 봇만 씀
 export const AREAS = [
   { key: 'a_info', name: '안내', kind: 'read', channels: [
-    { key: 'guide', name: '처음-오셨다면', topic: '처음 오셨다면 여기부터 읽어 주세요.' },
+    { key: 'guide', name: '처음-오셨다면', kind: 'bot', topic: '처음 오셨다면 여기부터 읽어 주세요.' },
     { key: 'notice', name: '공지', topic: '소수 가챠의 새 소식을 알려 드려요.', was: '소수 가챠의 소식을 알려 드려요.' }] },
   { key: 'a_play', name: '소수 가챠', kind: 'open', channels: [
     { key: 'play', name: '뽑기', topic: '/뽑기, /출석, /기록, /도감, /소수 명령어를 여기서 써 보세요.', was: '/뽑기, /출석, /기록, /도감, /소수를 여기에서 써 보세요.' },
-    { key: 'rare', name: '빛난-순간', kind: 'read', topic: '누군가 성좌 이상을 뽑으면 여기에 소개돼요.', was: '성좌 이상을 만난 순간이 올라와요.' },
-    { key: 'today', name: '오늘의-소수', kind: 'read', topic: '매일 아침 9시에 소수 하나를 소개해요.', was: '날마다 아침 9시에 소수 하나를 소개해요.' }] },
+    { key: 'rare', name: '빛난-순간', kind: 'bot', topic: '누군가 특이점 이상을 획득하면 여기에 올라와요.', was: '성좌 이상을 만난 순간이 올라와요.' },
+    { key: 'today', name: '오늘의-소수', kind: 'bot', topic: '매일 아침 9시에 소수 하나를 소개해요.', was: '날마다 아침 9시에 소수 하나를 소개해요.' }] },
   { key: 'a_talk', name: '이야기', kind: 'open', channels: [
     { key: 'chat', name: '자유-이야기', topic: '자유롭게 이야기하는 곳이에요.', was: '편하게 이야기해요.' },
     { key: 'idea', name: '건의와-제보', topic: '바라는 점이나 버그를 알려 주세요.', was: '바라는 점이나 고장 난 곳을 알려 주세요.', slow: 30 }] },
   { key: 'a_staff', name: '운영', kind: 'staff', channels: [
     { key: 'desk', name: '운영-회의', topic: '운영자만 볼 수 있어요. /운영 명령어는 여기서 써 주세요.', was: '운영자만 보여요. /운영 명령을 여기에서 쓰면 좋아요.' },
-    { key: 'log', name: '운영-기록', topic: '운영자가 한 일과 자동으로 차단된 메시지가 남아요.', was: '운영자가 한 일과 자동으로 막은 글이 남아요.' }] },
+    { key: 'log', name: '운영-기록', kind: 'log', topic: '운영자가 한 일과 자동으로 차단된 메시지가 남아요.', was: '운영자가 한 일과 자동으로 막은 글이 남아요.' }] },
 ];
 
-const WRITE = perm('send', 'threads', 'secretThreads');
-const overwrites = (kind, guild, me, staff) => {
-  const o = (id, type, allow = 0n, deny = 0n) => ({ id, type, allow: String(allow), deny: String(deny) });
-  if (kind === 'read') return [o(guild, 0, 0n, WRITE), o(staff, 0, perm('send')), o(me, 1, perm('view', 'send', 'embed'))];
-  if (kind === 'staff') return [o(guild, 0, 0n, perm('view')), o(staff, 0, perm('view')), o(me, 1, perm('view', 'send', 'embed'))];
-  return [];
+const WRITE = perm('send', 'threads', 'secretThreads', 'threadSend');
+const HARM = perm('everyone', 'channels', 'messages', 'roles');     // 모든 유저에게 따로 허용되면 안 되는 것
+const ME = { allow: perm('view', 'send', 'embed') };
+/** 채널의 종류마다 바라는 권한. allow 허용, deny 막음, clear 따로 정하지 않음. 여기 없는 권한은 /운영 서버점검도 건드리지 않습니다. */
+export const SPEC = {
+  bot: { everyone: { deny: WRITE, clear: HARM }, staff: { clear: WRITE }, me: ME },
+  read: { everyone: { deny: WRITE, clear: HARM }, staff: { allow: perm('send') }, me: ME },
+  open: { everyone: { clear: HARM } },
+  staff: { everyone: { deny: perm('view') }, staff: { allow: perm('view') }, me: ME },
+  log: { everyone: { deny: perm('view') }, staff: { allow: perm('view'), deny: WRITE | perm('messages') }, me: ME },   // 운영 기록은 운영자도 쓰거나 지울 수 없습니다.
 };
+const overwrites = (kind, guild, me, staff) => Object.entries({ everyone: [guild, 0], staff: [staff, 0], me: [me, 1] }).flatMap(([k, [id, type]]) => {
+  const { allow = 0n, deny = 0n } = SPEC[kind][k] || {};
+  return allow | deny ? [{ id, type, allow: String(allow), deny: String(deny) }] : [];
+});
 
 const guide = (bot) => ({
   embeds: [{
@@ -45,7 +53,7 @@ const guide = (bot) => ({
     fields: [
       { name: '시작하는 방법', value: '1. 사이트에서 Discord로 로그인해요.\n2. 아래의 **내 역할 받기** 버튼을 눌러요.' },
       { name: '쓸 수 있는 명령어', value: `${bot.channels?.play ? `<#${bot.channels.play}> 채널에서 써 보세요.\n` : ''}**/뽑기** **/출석** **/기록** **/도감** **/소수** **/업적** **/대표**` },
-      { name: '기록을 공개하고 싶지 않다면', value: '성좌 이상을 뽑으면 서버에 소개돼요. 아래의 **설정** 버튼에서 언제든 끌 수 있어요.' },
+      { name: '기록을 공개하고 싶지 않다면', value: '특이점 이상을 획득하면 서버에 소개돼요. 아래의 **설정** 버튼에서 언제든 끌 수 있어요.' },
     ],
   }],
   components: [row(link(SITE, '사이트 열기'), button('roles', '내 역할 받기', 1), button('prefs', '설정'))],
@@ -116,7 +124,7 @@ export async function setup({ i, user, bot, ctx, options }, edit) {
       if (!g.icon) { const r = await discord.fetch(`${SITE}assets/icon-512.png`, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const u = new Uint8Array(await r.arrayBuffer()); let s = ''; for (const b of u) s += String.fromCharCode(b); await discord.call('PATCH', G, { icon: `data:image/png;base64,${btoa(s)}` }, why); } }
     } catch (e) { console.error('서버 그림:', e.message); }
     await ctx.boot(true);
-    return say(`**${made.length ? '설치가 끝났어요' : '이미 모두 설치돼 있어요'}**\n새로 만든 항목 ${made.length}개, 원래 있던 항목 ${kept.length}개${skipped.length ? `\n실패한 항목: ${skipped.join(', ')}` : ''}\n\n${invite ? '사이트 설정에 이 서버로 들어오는 버튼이 표시돼요.' : '사이트에 이 서버로 들어오는 버튼을 표시하지 않아요.'}\n운영자 명령어는 <#${bot.channels.desk}> 채널에서 써 주세요. 먼저 **/운영 현황**을 확인해 보세요.`);
+    return say(`**${made.length ? '설치가 끝났어요' : '이미 모두 설치돼 있어요'}**\n새로 만든 항목 ${made.length}개, 원래 있던 항목 ${kept.length}개${skipped.length ? `\n실패한 항목: ${skipped.join(', ')}` : ''}\n\n${invite ? '사이트 설정에 이 서버로 들어오는 버튼이 표시돼요.' : '사이트에 이 서버로 들어오는 버튼을 표시하지 않아요.'}\n운영자 명령어는 <#${bot.channels.desk}> 채널에서 써 주세요. **/운영 서버점검**에서 권한을 확인하고, **/운영 현황**에서 상태를 볼 수 있어요.`);
   } catch (e) {
     console.error('설치:', e.message);
     throw fail(`설치가 중간에 멈췄어요. (${made.length}개 완료)\n/설치를 다시 쓰면 남은 것부터 이어서 만들어요.\n원인: ${e.message}`);

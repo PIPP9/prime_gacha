@@ -169,6 +169,9 @@ export class Cloud extends EventTarget {
   /** 로그인하지 않아도 볼 수 있는 공지와 서버 주소 */
   info() { return this.#api('/rest/v1/rpc/site_info', { body: {}, auth: false }); }
 
+  /** 디스코드 봇에게 전할 소식이 생겼다고 알립니다. 안 되어도 1분마다 도는 예약 작업이 전합니다. */
+  wake() { this.fetch(`${this.url}/functions/v1/bot`, { method: 'POST', mode: 'no-cors', keepalive: true, body: 'wake' }).catch(() => {}); }
+
   async signOut() {
     try { await this.#api('/auth/v1/logout?scope=local'); } catch { /* 이미 끊긴 로그인 */ }
     this.#drop();

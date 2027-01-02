@@ -37,6 +37,7 @@ export class Director {
       if (result) {
         await this.#sieve(result.best);
         again = n === 1 ? await this.#single(result.items[0]) : await this.#multi(result);
+        app.news?.drawn(result.best);
         await this.#clear();
       }
     } catch (e) {

@@ -13,7 +13,7 @@ export const num = (s, max = 15) => (s.length <= max ? comma(s) : `${s.slice(0, 
 /** 이름 속의 꾸밈 문자가 모양을 바꾸지 못하게 합니다. */
 export const safe = (s) => String(s).replace(/([\\*_~`|>#[\]()<@:-])/g, '\\$1').replace(/\s+/g, ' ').slice(0, 120);
 export const when = (ms, style = 'R') => `<t:${Math.floor(ms / 1000)}:${style}>`;
-export const mark = (bot, g) => (bot.emojis?.[GRADES[g].id] ? `<:pg_${GRADES[g].id}:${bot.emojis[GRADES[g].id]}>` : MARK[g]);
+export const mark = (bot, g) => (bot.emojis?.[GRADES[g].id] ? `<:pg_${GRADES[g].id}:${bot.emojis[GRADES[g].id]}>` : MARK[g] || '✹');
 export const grade = (bot, g) => `${mark(bot, g)} ${GRADES[g].name}`;
 export const art = (g) => `${SITE}assets/bot/${GRADES[g].id}.png`;
 export const bar = (v, max, len = 12) => { const k = Math.round(Math.min(1, v / max) * len); return '▰'.repeat(k) + '▱'.repeat(len - k); };

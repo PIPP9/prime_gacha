@@ -45,7 +45,7 @@ select '준비가 끝났어요' as "결과",
 2. 편집 칸에 미리 적혀 있는 내용을 **모두 지우고** 아래 한 줄만 붙여 넣습니다.
 
 ```ts
-import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/a18aab97c844a5e6d55556aa7c58b505b419583c/bot/main.js';
+import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/a1e3744543f02b42add0a2fc9dcf1a26bce35036/bot/main.js';
 ```
 
 3. 함수 이름을 `bot`으로 바꾸고 **Deploy function**을 누릅니다. 30초쯤 걸립니다.
@@ -72,6 +72,8 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/a18aab97c844a5e6d555
 | **Deploy function**을 눌렀는데 오류가 나옴 | 오류 내용을 그대로 알려 주세요. 다른 방법을 준비하겠습니다. |
 | `/설치`가 안 보임 | Discord 앱을 껐다가 켜 보세요. 그래도 안 보이면 봇의 주소를 한 번 더 열어 주세요. |
 | `봇 주인만 쓸 수 있어요` | 애플리케이션을 만든 Discord 계정으로 써야 합니다. |
+| `/운영 현황`에 `봇을 깨우지 못했어요 (401)`이 나옴 | JWT 스위치가 켜져 있습니다. 3번의 4단계처럼 끄고 저장해 주세요. |
+| 특이점을 획득했는데 알림이 없음 | 사이트에 Discord로 로그인하지 않았거나, 이 서버에 없거나, `/설정`에서 기록 공개를 끈 유저는 알리지 않습니다. `/운영 현황`의 자동 소식에서 마지막 결과를 볼 수 있습니다. |
 | `/운영 현황`에 자동 소식이 꺼짐으로 나옴 | 1번의 SQL을 다시 실행해 주세요. |
 
 ## 명령어
@@ -86,6 +88,7 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/a18aab97c844a5e6d555
 |---|---|
 | `/운영 현황` | 유저 수(게스트 포함), 뽑기 횟수, 저장 공간, 자동 소식 상태 |
 | `/운영 유저` | 유저 한 명의 기록과 점검 결과, 그 유저에게 한 운영 기록 |
+| `/운영 서버점검` | 채널과 역할의 권한이 권장 설정과 다른 곳을 보여 줍니다. 봇 주인이 버튼을 누르면 모두, 또는 고른 것만 맞춥니다. 누르기 전에는 아무것도 바뀌지 않습니다. |
 | `/운영 점검` | 데이터가 이상한 계정을 찾습니다. 자동으로 제한하지는 않습니다. |
 | `/운영 내역` | 유저의 광자가 언제 왜 늘고 줄었는지 봅니다. |
 | `/운영 광자` `/운영 선물` | 한 명에게 지급하거나 회수하기, 모든 유저에게 지급하기 |
@@ -99,7 +102,7 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/a18aab97c844a5e6d555
 
 ## 봇을 새로 고칠 때
 
-봇의 코드가 바뀌면 3번의 한 줄도 바뀝니다. Edge Functions에서 `bot`을 열고 그 줄을 새 줄로 바꾼 뒤 **Deploy updates**를 누릅니다. 그다음 [봇의 주소](https://fkrihnlvmctquzxpvyxo.supabase.co/functions/v1/bot)를 한 번 열어야 새 명령어가 등록됩니다. `401`이 나오면 JWT 스위치를 다시 꺼 주세요. 환영 글과 채널 설명까지 바꾸려면 서버에서 `/설치`를 한 번 더 써 주세요. 이미 있는 채널과 역할은 그대로 둡니다.
+봇의 코드가 바뀌면 3번의 한 줄도 바뀝니다. Edge Functions에서 `bot`을 열고 그 줄을 새 줄로 바꾼 뒤 **Deploy updates**를 누릅니다. 그다음 [봇의 주소](https://fkrihnlvmctquzxpvyxo.supabase.co/functions/v1/bot)를 한 번 열어야 새 명령어가 등록됩니다. `401`이 나오면 JWT 스위치를 다시 꺼 주세요. 환영 글과 채널 설명까지 바꾸려면 서버에서 `/설치`를 한 번 더 쓰고, 권한은 `/운영 서버점검`에서 확인해 주세요. 이미 있는 채널과 역할은 그대로 둡니다.
 
 ## 참고한 공식 문서
 - https://supabase.com/docs/guides/functions/quickstart-dashboard
