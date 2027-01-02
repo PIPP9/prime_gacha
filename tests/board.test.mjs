@@ -27,7 +27,7 @@ function stage({ press, back }) {
   const poses = Object.fromEntries(['draw', 'sieve', 'gather', 'reveal', 'summary'].map((k) => [k, { scale: 1, yaw: 0 }]));
   const seen = () => root.kids.filter((x) => (x === board ? !x.cls.has('aside') : x.big));
   const app = {
-    root, sound: quiet, tab: 'draw', pool: { grade: [0, 4, 1, 5, 4] }, toast() {},
+    root, place: { take: async () => true }, sound: quiet, tab: 'draw', pool: { grade: [0, 4, 1, 5, 4] }, toast() {},
     stage: { focus: [0, 0], v: { scale: 1, yaw: 0, tint: [1, 1, 1] } },
     layers: { open: (b) => { layers.push(b); return () => layers.splice(layers.indexOf(b), 1); } },
     store: { face: -1, can: () => true, server: null, draw: () => ({ items, best: 5 }) },

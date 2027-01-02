@@ -91,7 +91,7 @@ export class Cloud extends EventTarget {
 
   // ── 게스트 ──
 
-  /** 서버가 게스트를 받는지. 데이터베이스와 로그인 설정이 모두 준비되어야 합니다. 한 번 확인하면 다음부터는 바로 시작합니다. */
+  /** 서버가 게스트를 받는지. 데이터베이스와 로그인 설정이 모두 준비되어야 합니다. 한 번 확인하면 다음부터는 바로 시작합니다. 답을 받지 못해 알 수 없으면 null입니다. */
   async open() {
     if (this.state !== 'out' || !this.guests) return false;
     if (json.get(OPEN)) return true;
@@ -100,7 +100,7 @@ export class Cloud extends EventTarget {
       if (a?.guest !== true || b?.external?.anonymous_users !== true) return false;
       json.set(OPEN, 1);
       return true;
-    } catch { return false; }
+    } catch (e) { return e.status >= 400 && e.status < 500 && e.status !== 429 ? false : null; }
   }
 
   /** 게스트를 만듭니다. 그사이 다른 탭이 만들었으면 그 게스트를 씁니다. */

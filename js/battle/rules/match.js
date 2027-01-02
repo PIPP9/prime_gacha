@@ -7,7 +7,7 @@ import { SKILLS } from './skills.js';
 import { look } from './sight.js';
 
 /** 규칙의 판. 결과가 달라지게 고치면 올립니다. 판이 다른 화면과 서버는 대전을 시작하지 않습니다. */
-export const RULES = '3';
+export const RULES = '4';
 const WALL = 10;                 // 영역의 내구도 = 10 + 저항
 const GONE = -1;                 // 파괴된 칸
 const LEAD = 3, LEAD_TURNS = 5;
@@ -307,16 +307,17 @@ export const score = (M, side) => { let t = 0; for (let i = 0; i < M.F.N; i++) i
 function judge(M) {
   const left = [team(M, 0), team(M, 1)];
   const S = [score(M, 0), score(M, 1)];
-  const end = (win, why) => { M.phase = 'over'; M.result = { win, why, score: S, left: left.map((l) => l.length) }; };
+  const end = (win, why) => { M.phase = 'over'; M.result = { win, why, score: S, left: left.map((l) => l.length), hp: sum() }; };
+  const sum = () => left.map((l) => l.reduce((t, u) => t + u.hp, 0));
   if (!left[0].length || !left[1].length) return end(left[0].length ? 0 : left[1].length ? 1 : -1, 'wipe');
   for (const s of [0, 1]) M.lead[s] = S[s] >= S[other(s)] * LEAD && S[s] > 20 ? M.lead[s] + 1 : 0;
   const ahead = M.turn > M.F.size.turns / 2 ? M.lead.findIndex((t) => t >= LEAD_TURNS) : -1;
   if (ahead >= 0) return end(ahead, 'lead');
   if (M.turn > M.F.size.turns) {
-    const hp = left.map((l) => l.reduce((t, u) => t + u.hp, 0));
+    const hp = sum();
     return end(S[0] !== S[1] ? (S[0] > S[1] ? 0 : 1) : hp[0] !== hp[1] ? (hp[0] > hp[1] ? 0 : 1) : -1, 'time');
   }
 }
 /** 그만두기 */
-export function resign(M, side) { M.phase = 'over'; M.result = { win: other(side), why: 'resign', score: [score(M, 0), score(M, 1)], left: [team(M, 0).length, team(M, 1).length] }; }
+export function resign(M, side) { M.phase = 'over'; M.result = { win: other(side), why: 'resign', score: [score(M, 0), score(M, 1)], left: [team(M, 0).length, team(M, 1).length], hp: [0, 1].map((s) => team(M, s).reduce((t, u) => t + u.hp, 0)) }; }
 export { SIZES, SKILLS };

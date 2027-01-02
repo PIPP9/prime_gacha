@@ -11,11 +11,11 @@ const named = (s, t) => all(s).find((x) => x.textContent.trim().startsWith(t));
 /** 서버 없이 화면만 볼 수 있는 견본 계정. 이 창 안에서만 삽니다. */
 async function mine() {
   const now = Date.now();
-  const list = ['3', '5', '7', '11', '13', '17', '19', '23', '29', '31', '97', '101', '127', '257', '641', '997', '1009', '3571', '8191', '65537'];
+  const list = ['3', '5', '7', '11', '13', '17', '19', '23', '29', '31', '97', '101', '127', '257', '641', '997', '1009', '3571', '8191', '65537'].slice(-(+q.get('few') || 99));
   const S = {
     v: 1, rev: 1, now, at: now, photon: q.has('rich') ? 90000 : 120, pulls: 40, pity: {}, own: Object.fromEntries(list.map((n, i) => [n, [1 + (i % 3), now]])),
-    log: [], tally: [0, 0, 0, 0, 0, 0], done: {}, daily: { day: '', streak: 0, total: 0 }, face: '', units: { 8191: [3, 1, 1] },
-    decks: [['8191', '65537', '1009', '3571', '97', '127'], [], []], battle: { win: 3, lose: 1, draw: 0 },
+    log: [], tally: [0, 0, 0, 0, 0, 0], done: {}, daily: { day: '', streak: 0, total: 0 }, face: '', units: { 8191: [6, 1, 1], 65537: [+q.get('lv') || 11, 5, 0], 1009: [8, 0, 0], 3571: [10, 3, 0], 97: [3, 0, 0], 127: [1, 2, 0] },
+    decks: [['8191', '65537', '1009', '3571', '97', '127'].filter((n) => list.includes(n)), [], []], battle: { win: 3, lose: 1, draw: 0 },
   };
   app.cloud.state = 'in';
   await app.store.link(async (name) => { if (name !== 'game_state') throw new Error('견본 계정은 저장하지 않아요'); return structuredClone(S); });

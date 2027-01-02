@@ -74,7 +74,7 @@ it('온라인 대전은 게스트가 들어갈 수 없다', async () => {
   const a = await user(); await call(a, 'game_state');
   const n = (await call(a, 'game_draw', [1, randomUUID()])).items[0].n;
   await call(a, 'game_deck', [0, [n]]); await call(a, 'game_enhance', [n, 1]);      // 덱과 강화는 게스트도 합니다.
-  const go = (id) => q(`select public.battle_api('join', $1) r`, [{ user: id, size: 31, deck: 0, count: 7, rules: 'x', seed: 1, wait: 30 }]);
+  const go = (id) => q(`select public.battle_api('join', $1) r`, [{ user: id, size: 31, deck: 0, count: 1, rules: 'x', seed: 1, wait: 30 }]);
   await assert.rejects(go(a), /온라인 대전을 하려면/);
   await join(a, '530'); await call(a, 'game_state');
   assert.equal((await go(a))[0].r.waiting, 1);

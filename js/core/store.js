@@ -14,7 +14,7 @@ export const fresh = (now = Date.now()) => ({
   own: {},                 // { "7": [획득한 횟수, 처음 획득한 시각] }
   pity: { 4: 0, 5: 0, 6: 0 }, // 그 등급 이상이 마지막으로 나온 뒤 뽑은 횟수
   pulls: 0, tally: GRADES.map(() => 0),
-  log: [],                 // [[수, 시각, 새로 만났는지]]
+  log: [],                 // [[수, 시각, 새로 얻었는지]]
   daily: { day: '', streak: 0, total: 0 },
   done: {},                // { 업적 id: 달성 시각 }
   face: '',                // 첫 화면에 보이는 대표 소수
@@ -71,9 +71,10 @@ export class Store extends EventTarget {
 
   replace(data) { this.s = data; this.changed('replace'); }
 
-  /** 계정으로 바꿉니다. call(이름, 값들)은 서버의 함수를 부릅니다. 기기의 기록은 그대로 두었다가 로그아웃하면 다시 씁니다. */
-  async link(call) {
+  /** 계정으로 바꿉니다. call(이름, 값들)은 서버의 함수를 부릅니다. 기다리는 사이 still()이 거짓이 되면 바꾸지 않습니다. 기기의 기록은 그대로 두었다가 로그아웃하면 다시 씁니다. */
+  async link(call, still = () => true) {
     const d = await call('game_state');
+    if (!still()) return;
     const s = this.#account(d);
     this.device ??= this.s;
     this.server = call;
@@ -88,6 +89,8 @@ export class Store extends EventTarget {
     this.s = { ...fresh(), rev: 1, at: Infinity, units: {}, decks: Array.from({ length: 3 }, () => []), battle: { win: 0, lose: 0, draw: 0 } };
     this.#tell('replace');
   }
+  /** 이 기기의 체험 데이터에 뽑거나 받은 것이 있는지 */
+  get tried() { const d = this.server ? this.device : this.s; return d.pulls > 0 || d.daily.total > 0; }
   unlink() {
     if (!this.server) return;
     this.server = null; this.skew = 0; this.open = null; this.s = this.device; this.device = null;

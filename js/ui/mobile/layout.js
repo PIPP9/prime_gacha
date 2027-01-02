@@ -167,7 +167,8 @@ export class MobileLayout {
     this.app.toast(`광자가 ${ko(need)}개 부족해요. 약 ${Math.ceil(need / 60)}분 후에 충전돼요.`);
   }
 
-  pop(title, body) { this.sheet(title, body); }
+  /** done은 창이 어떻게 닫히든 한 번 불립니다. */
+  pop(title, body, done) { this.sheet(title, body); this.done = done; }
 
   /** 세웠을 때는 아래에서, 눕혔을 때는 오른쪽에서 나오는 시트. 바깥을 누르거나, 세웠을 때는 손잡이를 끌어내려 닫습니다. */
   sheet(title, body) {
@@ -197,6 +198,7 @@ export class MobileLayout {
     this.open = null;
     this.leave();
     this.body = null;
+    const { done } = this; this.done = null; done?.();
     if (!quiet) this.app.sound.tap();
     const card = el.firstElementChild;
     card.animate([{ transform: getComputedStyle(card).transform }, { transform: wide() ? 'translateX(100%)' : 'translateY(100%)' }], { duration: clock.reduced ? 1 : 260, easing: 'ease-in', fill: 'forwards' });

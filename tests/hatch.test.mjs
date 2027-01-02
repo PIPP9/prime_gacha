@@ -14,7 +14,7 @@ const guest = async (s) => { const c = await open(s); assert.equal(await c.open(
 const expire = (c) => { c.session.expires_at = 0; json.set('pg.session', c.session); };
 
 test('서버와 로그인 설정이 모두 준비되어야 게스트를 연다', async () => {
-  for (const [k, v] of [['guest', false], ['anonymous', false], ['down', true]]) { clear(); const s = new GoTrue(); s[k] = v; const c = await open(s); assert.equal(await c.open(), false, k); assert.equal(c.state, 'out'); }
+  for (const [k, v] of [['guest', false], ['anonymous', false], ['down', true]]) { clear(); const s = new GoTrue(); s[k] = v; const c = await open(s); assert.equal(await c.open(), k === 'down' ? null : false, k); assert.equal(c.state, 'out'); }
   clear();
   const s = new GoTrue();
   assert.equal(await new Cloud({ ...cfg, guests: false }, { fetch: s.fetch, nav: nav() }).open(), false);

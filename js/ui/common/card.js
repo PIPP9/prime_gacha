@@ -3,6 +3,7 @@ import { h, ko } from './dom.js';
 import { GRADES } from '../../core/grades.js';
 import { comma } from '../../core/pool.js';
 import { FlatStage } from '../../stage/flat.js';
+import { levels, paint } from './look.js';
 
 const [W, H] = [1080, 1350];
 const SITE = 'pipp9.github.io/prime_gacha';
@@ -39,6 +40,9 @@ export function drawCard(app, i, canvas = document.createElement('canvas')) {
   stage.resize(W, H, 1);
   stage.render(0);
   const x = canvas.getContext('2d');
+  // 강화와 겹침으로 더해진 꾸밈
+  const [lv, st] = levels(app, i);
+  for (const part of ['back', 'top']) paint(x, { cx: (stage.focus[0] + 1) * W / 2, cy: (1 - stage.focus[1]) * H / 2, r: 172, sides: G.sides, color: G.color, lv, st, t: 0.5, part });
 
   // 아래쪽 글이 잘 읽히도록 비스듬한 유리판을 얹습니다.
   x.fillStyle = 'rgba(250,253,255,.9)';

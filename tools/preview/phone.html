@@ -10,7 +10,8 @@ button{font:inherit;padding:2px 8px;border:0}
 <!-- 모바일 레이아웃을 실제 휴대폰 크기의 창 여러 개로 봅니다. 예: phone.html?f=844x390:draw,568x320:codex
      크기마다 화면을 하나씩 적습니다. 창 안은 진짜 그 크기이므로 방향과 배치가 실제와 같이 정해집니다.
      돌리기: 새로 고치지 않고 가로세로를 바꿉니다. 주소창: 높이를 56 줄입니다. 자판: 높이를 절반쯤 줄입니다. 구멍: 왼쪽이나 오른쪽에 카메라 구멍 여백을 줍니다.
-     크기:탭:구멍:new로 적으면 저장된 기록이 없는 첫 방문을 봅니다(기기의 기록은 그대로 둡니다). -->
+     크기:탭:구멍:new로 적으면 저장된 기록이 없는 첫 방문을 봅니다(기기의 기록은 그대로 둡니다).
+     크기:탭:구멍:slow로 적으면 서버의 답이 12초 늦은 것처럼 봅니다. -->
 <main></main>
 <script>
 const main = document.querySelector('main');
@@ -20,7 +21,8 @@ list.forEach((s, k) => {
   let [w, h] = size.split('x').map(Number);
   let bar = false, keys = false, side = hole;
   const frame = document.createElement('iframe'), box = document.createElement('div'), dot = document.createElement('b'), cap = document.createElement('figcaption'), fig = document.createElement('figure');
-  if (fresh) frame.sandbox = 'allow-scripts';
+  if (fresh === 'new') frame.sandbox = 'allow-scripts';
+  if (fresh === 'slow') { const t = setInterval(() => { const g = frame.contentWindow; if (!g?.location.href.startsWith('http')) return; clearInterval(t); const f = g.fetch.bind(g); g.fetch = async (u, o) => { if (String(u).includes('supabase.co')) await new Promise((r) => setTimeout(r, 12000)); return f(u, o); }; }, 1); }
   box.className = 'box'; box.append(frame, dot); fig.append(cap, box); main.append(fig);
   const label = document.createElement('span');
   const fit = () => {
