@@ -18,6 +18,7 @@ function server() {
       else if (b.refresh_token !== 'R1') return res({ msg: 'bad refresh' }, 400);
       return res({ access_token: 'A', refresh_token: 'R1', expires_in: 3600, user: { id: 'u', user_metadata: { full_name: 'a', custom_claims: { global_name: '에이' }, avatar_url: 'https://cdn.discordapp.com/x.png' } } });
     }
+    if (u.pathname === '/rest/v1/rpc/site_info') { assert.equal(o.headers.Authorization, undefined); return res({ invite: '', notices: [] }); }
     assert.equal(o.headers.Authorization, 'Bearer A');
     if (u.pathname === '/auth/v1/logout') return res(null, 204);
     if (s.down > 0) { s.down--; if (s.down % 2) return res({ message: '쉬는 중' }, 503); throw new TypeError('끊김'); }
@@ -64,4 +65,15 @@ test('로그인 화면에서 그냥 돌아오면 까닭을 구별해 알려 준�
   c = await back('?error=access_denied&error_description=The+user+denied'); assert.equal(c.back, true); assert.match(c.error, /취소/);
   c = await back('?error=server_error&error_description=Unable+to+exchange+external+code'); assert.match(c.error, /못했어요.*Unable to exchange external code/);
   c = await back('?code=CODE'); assert.match(c.error, /시작한 브라우저/);
+});
+
+test('로그인하지 않아도 공지를 읽고, 디스코드가 아닌 초대 주소는 버린다', async () => {
+  reset(); const c = new Cloud(cfg, { fetch: server().fetch, nav: nav() });
+  assert.deepEqual(await c.info(), { invite: '', notices: [] });
+  const { tidy } = await import('../js/ui/common/news.js');
+  assert.equal(tidy({ invite: 'https://discord.gg/abc-12' }).invite, 'https://discord.gg/abc-12');
+  for (const invite of ['javascript:alert(1)', 'https://discord.gg.evil.com/a', 'https://evil.com/discord.gg/a', 'https://discord.gg/a b', null]) assert.equal(tidy({ invite }).invite, '');
+  const n = { id: 1, title: '가', body: '나', at: 1 };
+  assert.deepEqual(tidy({ notices: [n, { id: '2' }, null] }).notices, [n]);
+  assert.deepEqual(tidy(null), { notices: [], invite: '' });
 });

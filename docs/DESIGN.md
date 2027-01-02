@@ -61,7 +61,20 @@
 
 저장 데이터는 소수를 번호가 아니라 수 자체로 적으므로, 나중에 소수나 특징이 늘어도 기록이 유지됩니다.
 
-## 5. 사실 확인
+## 5. Discord 서버와 봇 (`bot/`)
+
+연결하는 방법은 [DISCORD_BOT.md](DISCORD_BOT.md)에 있습니다.
+
+- **실행:** Discord가 명령을 보내면 Supabase Edge Function이 답합니다. 늘 켜 두는 컴퓨터가 없고 추가 비용도 없습니다. 대신 일반 채팅을 읽거나 새로 들어온 사람에게 바로 반응하지 못합니다.
+- **기록:** 봇은 데이터베이스의 `bot_api` 하나만 부르고, 그 안에서 사이트와 같은 `game.draw`, `game.daily`, `game.claim`을 씁니다. 봇이 따로 계산하는 규칙은 없습니다.
+- **자동 소식:** 사이트나 봇에서 뽑은 결과 가운데 알릴 것을 `game.outbox`에 적어 두고, 1분마다 도는 예약 작업(`game.tick`)이 할 일이 있을 때만 봇을 깨웁니다. 성좌 이상 소개, 역할 바꾸기, 아침 9시의 오늘의 소수가 이 길로 나갑니다.
+- **소개 범위:** 서버에 들어와 있는 사람만 소개합니다. `/설정`에서 끄면 소개하지 않고, 다른 사람이 기록을 볼 수도 없습니다. 이야기 특징은 사이트처럼 이름을 가립니다.
+- **역할:** 가장 높은 등급 하나와, 서로 다른 소수 211·997·4,999개 가운데 넘은 것 하나.
+- **운영자 확인:** 부를 때마다 봇의 주인이거나 `/설치`가 만든 운영자 역할이 있는지 봅니다. 이름이 같은 다른 역할은 소용없습니다. 한 일은 `game.audit`에 남고, 지우는 명령은 없습니다.
+- **두 번 처리하지 않기:** 뽑기와 운영 명령에는 Discord가 준 번호를 열쇠로 붙입니다. 같은 요청이 다시 오면 처음 결과를 돌려줍니다.
+- **비밀 값:** 봇 토큰은 Supabase의 Secrets에만 있습니다. 서명을 확인하는 공개 키와 봇 주인의 번호는 연결할 때 Discord에서 받아 적습니다.
+
+## 6. 사실 확인
 
 - 특징 27가지의 목록을 공개된 소수 목록([List of prime numbers](https://www.wikiwand.com/en/List_of_prime_numbers))과 자동으로 대조합니다. (`tests/data.test.mjs`)
 - "하나뿐"이라고 소개한 성질과 이야기 속 곱셈은 테스트가 직접 계산합니다.
@@ -73,7 +86,7 @@
 - 2025년 올해의 단어 67: [NPR](https://npr.org/2025/10/31/nx-s1-5593052/67-dictionary-word-of-the-year-2025), 첫 로켓 착륙: [Space.com](https://www.space.com/31420-spacex-rocket-landing-success.html), 에디슨 공개 시연: [The Henry Ford](https://www.thehenryford.org/collections/explore/artifact/393413)
 - 확인하지 못한 것은 넣지 않았습니다 (예: 113 간첩신고 번호).
 
-## 6. 관리 방법
+## 7. 관리 방법
 
 ```sh
 node tools/build-data.mjs --table   # 등급 데이터를 다시 만들고 분포를 봅니다
@@ -82,6 +95,7 @@ node tools/build-backend.mjs        # 규칙이나 데이터를 고친 뒤 서�
 npm install --no-save @electric-sql/pglite   # 서버 검사를 돌릴 때 한 번 (없으면 건너뜁니다)
 node --test tests/*.test.mjs        # 검사
 node tools/stamp.mjs                # 올리기 전에 파일 버전을 적습니다
+node tools/build-bot-art.mjs        # Discord용 등급 그림을 다시 만듭니다 (@resvg/resvg-js가 필요해요)
 ```
 
 `tools/preview/`에는 브라우저 없이 무대를 그려 보는 도구가 있습니다.

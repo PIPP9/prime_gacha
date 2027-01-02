@@ -3,7 +3,7 @@
 -- 이 파일은 backend/schema.src.sql과 게임 규칙으로 만들어집니다. 고칠 때는 node tools/build-backend.mjs를 쓰세요.
 --
 -- 로그인한 사람의 뽑기, 광자, 출석, 업적은 모두 여기에서 계산합니다. 브라우저는 결과를 받아 보여 주기만 하므로
--- 기록을 손으로 고칠 수 없고, 나중에 만들 디스코드 봇도 이 기록을 그대로 믿고 쓸 수 있습니다.
+-- 기록을 손으로 고칠 수 없고, 디스코드 봇(bot/)도 같은 함수를 불러 같은 기록을 씁니다.
 
 -- 아래의 begin과 맨 끝의 commit은 setup.sql이 실행할 곳을 찾는 표시이기도 하니 그대로 둡니다.
 begin;
@@ -54,6 +54,10 @@ create table if not exists public.players (
   updated_at  timestamptz not null default now()
 );
 
+-- quiet: 디스코드 서버에 내 소식과 기록을 보이지 않기. blocked: 운영자가 이용을 제한한 까닭(비어 있으면 제한 없음).
+alter table public.players add column if not exists quiet boolean not null default false;
+alter table public.players add column if not exists blocked text not null default '';
+
 -- 모은 소수. 소수는 번호가 아니라 수 자체로 적습니다.
 create table if not exists public.collection (
   user_id  uuid not null references public.players (user_id) on delete cascade,
@@ -91,6 +95,20 @@ create table if not exists game.grades (g smallint primary key, min_score intege
 create table if not exists game.features (k smallint primary key, id text not null unique, w integer not null);
 create table if not exists game.primes (n text primary key, ord integer not null unique, score integer not null, grade smallint not null, spot integer not null, tags smallint[] not null, unique (grade, spot));
 create table if not exists game.achievements (id text primary key, goal integer not null, reward integer not null);
+
+-- 최근 뽑기의 열쇠와 결과. 사이트와 디스코드에서 번갈아 뽑아도, 끊겼던 요청이 다시 오면 처음 결과를 돌려줍니다.
+create table if not exists game.draw_keys (user_id uuid not null references public.players (user_id) on delete cascade, key uuid not null, result jsonb not null, at timestamptz not null, primary key (user_id, key));
+
+-- 디스코드 봇의 상태. 줄은 하나뿐이고, 봇 토큰 같은 비밀 값은 적지 않습니다. key는 예약 작업이 봇을 부를 때 쓰는 암호입니다.
+create table if not exists game.bot (id boolean primary key default true check (id), key uuid not null default gen_random_uuid(), data jsonb not null default '{}');
+insert into game.bot default values on conflict (id) do nothing;
+-- 봇이 디스코드에 전할 일. 전하고 나면 지웁니다.
+create table if not exists game.outbox (id bigint generated always as identity primary key, kind text not null, user_id uuid references public.players (user_id) on delete cascade, data jsonb not null default '{}', at timestamptz not null default now(), taken timestamptz, tries integer not null default 0, error text not null default '');
+-- 운영자가 한 일. 지우거나 고치는 함수는 없습니다.
+create table if not exists game.audit (id bigint generated always as identity primary key, at timestamptz not null default now(), actor text not null, actor_name text not null, op text not null, target uuid references public.players (user_id) on delete set null, target_name text not null default '', amount bigint not null default 0, reason text not null default '', key text not null unique, result jsonb not null);
+create index if not exists audit_target on game.audit (target, id);
+-- 공지. site가 켜진 것은 until까지 사이트에도 보입니다.
+create table if not exists game.notices (id bigint generated always as identity primary key, title text not null, body text not null, site boolean not null, at timestamptz not null default now(), until timestamptz not null);
 
 create or replace function game.load(p_limit integer, p_big text, p_features text, p_grades text, p_achievements text)
 returns integer language plpgsql set search_path = '' as $$
@@ -676,6 +694,12 @@ begin
   return game.settle(p);
 end $$;
 
+-- 운영자가 이용을 제한한 사람은 기록을 볼 수만 있습니다.
+create or replace function game.allow(p public.players) returns void language plpgsql stable set search_path = '' as $$
+begin
+  if p.blocked <> '' then raise exception '이용이 제한된 계정이에요. (%)', p.blocked using errcode = '42501', detail = 'blocked'; end if;
+end $$;
+
 create or replace function game.head(p public.players) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('rev', p.rev, 'now', game.ms(clock_timestamp()), 'photon', p.photon, 'at', game.ms(p.at))
 $$;
@@ -709,14 +733,22 @@ declare
   pick   text;
   i      integer;
   t      timestamptz;
+  best   integer;
+  had    integer;
+  got    integer;
 begin
   if cost is null then raise exception '1회나 11연만 뽑을 수 있어요.' using errcode = '22023'; end if;
   p := game.lock_player(p_user);
   -- 연결이 끊겨 같은 요청이 다시 오면, 또 뽑지 않고 처음 결과를 돌려줍니다.
   if p.last_key is not null and p.last_key = p_key then return p.last_result; end if;
+  select k.result into items from game.draw_keys k where k.user_id = p_user and k.key = p_key;
+  if found then return items; end if;
+  items := '[]';
+  perform game.allow(p);
   if p.photon < cost then raise exception '광자가 모자라요.' using errcode = 'P0001', detail = 'photon'; end if;
   p.photon := p.photon - cost;
   t := clock_timestamp();
+  select coalesce(max(o), 0) into best from unnest(p.tally) with ordinality x (v, o) where v > 0;
 
   for i in 1..p_count loop
     lo := case when p.pity5 + 1 >= 211 then 5 when p.pity4 + 1 >= 61 then 4 when p_count = 11 and i = p_count and not hit then 2 else 0 end;
@@ -745,6 +777,18 @@ begin
   p.last_key := p_key;
   p.last_result := game.head(p) || jsonb_build_object('pity', jsonb_build_object('4', p.pity4, '5', p.pity5), 'pulls', p.pulls, 'refund', back, 'items', items, 'time', game.ms(t));
   update public.players set photon = p.photon, at = p.at, pity4 = p.pity4, pity5 = p.pity5, pulls = p.pulls, tally = p.tally, rev = p.rev, last_key = p.last_key, last_result = p.last_result, updated_at = t where user_id = p_user;
+  insert into game.draw_keys values (p_user, p_key, p.last_result, t);
+  delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
+
+  -- 디스코드 서버가 이어져 있으면 소개할 결과와 바뀐 역할을 전할 일로 적어 둡니다.
+  if exists (select 1 from game.bot where data ? 'guild_id') then
+    insert into game.outbox (kind, user_id, data) select 'rare', p_user, jsonb_build_object('n', x -> 'n', 'g', x -> 'g', 'new', x -> 'isNew') from jsonb_array_elements(items) x where (x ->> 'g')::integer >= 4 and not p.quiet;
+    select count(*) into got from public.collection where user_id = p_user;
+    had := got - (select count(*) from jsonb_array_elements(items) x where (x ->> 'isNew')::boolean);
+    if (select max(o) from unnest(p.tally) with ordinality x (v, o) where v > 0) > best or exists (select 1 from unnest(array[211,997,4999]) x (v) where had < v and got >= v) then
+      insert into game.outbox (kind, user_id) values ('role', p_user);
+    end if;
+  end if;
   return p.last_result;
 end $$;
 
@@ -762,6 +806,7 @@ declare
   n     integer := 0;
 begin
   if p.day <> today then
+    perform game.allow(p);
     n := 3000 * case when game.is_prime(today::integer) then 2 else 1 end;
     p.streak := case when p.day = to_char(t - interval '1 day', 'YYYYMMDD') then p.streak + 1 else 1 end;
     p.day := today; p.days := p.days + 1; p.photon := p.photon + n; p.rev := p.rev + 1;
@@ -794,6 +839,7 @@ declare
 begin
   select * into a from game.achievements where id = p_id;
   if found and not p.done ? p_id and coalesce(game.progress(p_user, p_id), 0) >= a.goal then
+    perform game.allow(p);
     n := a.reward;
     p.done := p.done || jsonb_build_object(p_id, game.ms(clock_timestamp())); p.photon := p.photon + n; p.rev := p.rev + 1;
     update public.players set photon = p.photon, at = p.at, done = p.done, rev = p.rev, updated_at = now() where user_id = p_user;
@@ -836,16 +882,264 @@ begin
     'log', (select coalesce(jsonb_agg(jsonb_build_array(n, game.ms(at), is_new::integer) order by id), '[]') from public.draws where user_id = p_user));
 end $$;
 
--- ───────────── 4. 브라우저가 부르는 함수 ─────────────
+-- ───────────── 4. 디스코드 봇 ─────────────
 
--- 로그인한 본인의 것만 다룹니다. 봇은 나중에 game 안의 함수를 사람을 지정해 부르면 됩니다.
+-- 봇(Supabase Edge Function)은 아래의 bot_api 하나만 부릅니다. 서버의 비밀 키를 가진 쪽만 부를 수 있습니다.
+-- 누가 보낸 명령인지와 운영자인지는 봇이 디스코드의 서명과 역할로 확인합니다.
+
+create or replace function game.who(p_discord text) returns uuid language plpgsql stable set search_path = '' as $$
+declare
+  r uuid;
+begin
+  select user_id into r from public.profiles join public.players using (user_id) where discord_id = p_discord;
+  if r is null then raise exception '아직 사이트에서 로그인하지 않은 사람이에요.' using errcode = 'P0001', detail = 'account'; end if;
+  return r;
+end $$;
+
+-- 한 사람의 요약
+create or replace function game.card(p_user uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  p public.players;
+begin
+  select * into p from public.players where user_id = p_user;
+  p := game.settle(p);
+  return (select jsonb_build_object('discord', x.discord_id, 'name', x.name) from public.profiles x where x.user_id = p_user) || jsonb_build_object(
+    'photon', p.photon, 'pity4', p.pity4, 'pity5', p.pity5, 'pulls', p.pulls, 'day', p.day, 'streak', p.streak, 'days', p.days,
+    'quiet', p.quiet, 'blocked', p.blocked, 'created', game.ms(p.created_at), 'updated', game.ms(p.updated_at),
+    'best', (select coalesce(max(o), 0) - 1 from unnest(p.tally) with ordinality x (v, o) where v > 0), 'face', p.face,
+    'own', (select count(*) from public.collection where user_id = p_user), 'total', (select count(*) from game.primes),
+    'grades', (select jsonb_agg(c order by g) from (select g.g, count(k.n) as c from game.grades g left join (game.primes x join public.collection k on k.n = x.n and k.user_id = p_user) on x.grade = g.g group by g.g) y));
+end $$;
+
+-- 운영자가 한 일을 적습니다. 같은 열쇠로 다시 오면 아무것도 하지 않도록, 부르는 쪽이 먼저 game.again을 확인합니다.
+create or replace function game.again(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(20270102);   -- 운영자의 일은 한 번에 하나씩 합니다.
+  if coalesce(p ->> 'actor', '') = '' or coalesce(p ->> 'key', '') = '' then raise exception '누가 한 일인지 알 수 없어요.' using errcode = '22023'; end if;
+  return (select result || '{"again": true}' from game.audit where key = p ->> 'key');
+end $$;
+create or replace function game.note(p jsonb, p_op text, p_target uuid, p_amount bigint, p_result jsonb) returns jsonb language sql volatile set search_path = '' as $$
+  insert into game.audit (actor, actor_name, op, target, target_name, amount, reason, key, result)
+    values (p ->> 'actor', left(coalesce(p ->> 'name', ''), 80), p_op, p_target, coalesce((select name from public.profiles where user_id = p_target), ''), p_amount, left(coalesce(p ->> 'reason', ''), 300), p ->> 'key', p_result)
+  returning result
+$$;
+
+create or replace function game.grant_photon(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  u    uuid := game.who(p ->> 'target');
+  n    bigint := (p ->> 'amount')::bigint;
+  r    jsonb := game.again(p);
+  x    public.players;
+  was  bigint;
+begin
+  if r is not null then return r; end if;
+  if n = 0 or abs(n) > 1000000 then raise exception '광자는 1부터 1,000,000까지 주거나 거둘 수 있어요.' using errcode = '22023'; end if;
+  x := game.lock_player(u);
+  was := x.photon;
+  x.photon := greatest(0, was + n);
+  update public.players set photon = x.photon, at = x.at, rev = rev + 1 where user_id = u;
+  return game.note(p, 'photon', u, x.photon - was, jsonb_build_object('was', was, 'photon', x.photon, 'amount', x.photon - was));
+end $$;
+
+create or replace function game.grant_all(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  n bigint := (p ->> 'amount')::bigint;
+  r jsonb := game.again(p);
+  x public.players;
+  c integer := 0;
+begin
+  if r is not null then return r; end if;
+  if n < 1 or n > 100000 then raise exception '모두에게는 한 번에 1부터 100,000까지 줄 수 있어요.' using errcode = '22023'; end if;
+  for x in select * from public.players order by user_id for update loop
+    x := game.settle(x);
+    update public.players set photon = x.photon + n, at = x.at, rev = rev + 1 where user_id = x.user_id;
+    c := c + 1;
+  end loop;
+  return game.note(p, 'gift', null, n, jsonb_build_object('people', c, 'amount', n));
+end $$;
+
+create or replace function game.restrict(p jsonb, p_on boolean) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  u uuid := game.who(p ->> 'target');
+  r jsonb := game.again(p);
+begin
+  if r is not null then return r; end if;
+  update public.players set blocked = case when p_on then left(coalesce(nullif(p ->> 'reason', ''), '운영자에게 물어봐 주세요'), 200) else '' end, rev = rev + 1 where user_id = u;
+  return game.note(p, case when p_on then 'block' else 'unblock' end, u, 0, jsonb_build_object('blocked', p_on));
+end $$;
+
+create or replace function game.notice(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  r jsonb := game.again(p);
+  i bigint;
+begin
+  if r is not null then return r; end if;
+  if coalesce(p ->> 'title', '') = '' or coalesce(p ->> 'body', '') = '' then raise exception '제목과 내용을 적어 주세요.' using errcode = '22023'; end if;
+  insert into game.notices (title, body, site, until) values (left(p ->> 'title', 80), left(p ->> 'body', 1500), (p ->> 'site')::boolean, now() + least(365, greatest(1, (p ->> 'days')::integer)) * interval '1 day') returning id into i;
+  return game.note(p || jsonb_build_object('reason', p ->> 'title'), 'notice', null, i, jsonb_build_object('id', i));
+end $$;
+
+create or replace function game.notice_off(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  r jsonb := game.again(p);
+  x game.notices;
+begin
+  if r is not null then return r; end if;
+  update game.notices set until = now() where id = (p ->> 'id')::bigint and site and until > now() returning * into x;
+  if not found then raise exception '이미 내려간 공지예요.' using errcode = 'P0001'; end if;
+  return game.note(p || jsonb_build_object('reason', x.title), 'notice_off', null, x.id, jsonb_build_object('id', x.id, 'title', x.title));
+end $$;
+
+-- 봇이 한 번에 한 번만 해야 하는 일을 시작해도 되는지. 마지막으로 시작한 지 p_gap초가 지났을 때만 참입니다.
+create or replace function game.gate(p_name text, p_gap integer) returns boolean language plpgsql volatile set search_path = '' as $$
+begin
+  update game.bot set data = data || jsonb_build_object(p_name, floor(extract(epoch from clock_timestamp()))::bigint)
+    where coalesce((data ->> p_name)::bigint, 0) < extract(epoch from clock_timestamp()) - p_gap;
+  return found;
+end $$;
+
+-- 서버 하나에만 이어집니다. move를 켜면 다른 서버로 옮기고, 예전 서버의 것은 그대로 둡니다.
+create or replace function game.bind(p jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare
+  d jsonb;
+begin
+  select data into d from game.bot for update;
+  if d ? 'guild_id' and d ->> 'guild_id' <> p ->> 'guild' and not coalesce((p ->> 'move')::boolean, false) then raise exception '이미 다른 서버에 이어져 있어요. 이 서버로 옮기려면 옮기기를 켜고 다시 해 주세요.' using errcode = 'P0001', detail = 'guild'; end if;
+  if not game.gate('setup_at', 120) then raise exception '지금 만들고 있어요. 2분 뒤에 다시 해 주세요.' using errcode = 'P0001', detail = 'busy'; end if;
+  if d ->> 'guild_id' is distinct from p ->> 'guild' then
+    update game.bot set data = data - 'channels' - 'roles' - 'rules' - 'panel' - 'invite' || jsonb_build_object('guild_id', p ->> 'guild');
+  end if;
+  return (select data from game.bot);
+end $$;
+
+create or replace function game.stats() returns jsonb language plpgsql stable set search_path = '' as $$
+declare
+  today timestamptz := date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul';
+  cron  boolean := false;
+begin
+  begin execute 'select exists (select 1 from cron.job where jobname = ''prime-gacha-bot'' and active)' into cron; exception when others then cron := false; end;
+  return jsonb_build_object(
+    'people', (select count(*) from public.players), 'fresh', (select count(*) from public.players where created_at >= today),
+    'today', (select count(*) from public.players where updated_at >= today and pulls + days > 0), 'week', (select count(*) from public.players where updated_at >= now() - interval '7 days' and pulls + days > 0),
+    'pulls', (select coalesce(sum(pulls), 0) from public.players), 'drawn', (select count(*) from public.draws where at >= today),
+    'rare', (select count(*) from public.draws d join game.primes x using (n) where d.at >= today and x.grade >= 4), 'blocked', (select count(*) from public.players where blocked <> ''),
+    'notices', (select count(*) from game.notices where site and until > now()), 'waiting', (select count(*) from game.outbox where tries < 4), 'failed', (select count(*) from game.outbox where tries >= 4),
+    'error', coalesce((select error from game.outbox where error <> '' order by id desc limit 1), ''),
+    'bytes', pg_database_size(current_database()), 'cron', cron, 'tick', (select (data ->> 'tick_at')::bigint from game.bot));
+end $$;
+
+create or replace function public.bot_api(p_op text, p jsonb default '{}') returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  u uuid;
+  r jsonb;
+begin
+  case p_op
+    -- 봇의 상태
+    when 'boot' then return (select data || jsonb_build_object('key', key) from game.bot);
+    when 'configure' then update game.bot set data = data || p; return null;
+    when 'gate' then return to_jsonb(game.gate(p ->> 'name', (p ->> 'gap')::integer));
+    when 'bind' then return game.bind(p);
+    when 'keep' then update game.bot set data = jsonb_set(data, array[p ->> 'kind'], coalesce(data -> (p ->> 'kind'), '{}') || jsonb_build_object(p ->> 'name', p ->> 'id')); return null;
+
+    -- 유저
+    when 'card' then return game.card(game.who(p ->> 'user'));
+    when 'draw' then u := game.who(p ->> 'user'); return game.draw(u, (p ->> 'count')::integer, (p ->> 'key')::uuid);
+    when 'daily' then u := game.who(p ->> 'user'); return game.daily(u);
+    when 'face' then u := game.who(p ->> 'user'); return game.set_face(u, p ->> 'n');
+    when 'quiet' then u := game.who(p ->> 'user'); update public.players set quiet = (p ->> 'on')::boolean where user_id = u; return game.card(u);
+    when 'own' then
+      select user_id into u from public.profiles where discord_id = p ->> 'user';
+      return (select jsonb_build_object('copies', copies, 'first', game.ms(first_at)) from public.collection where user_id = u and n = p ->> 'n');
+    when 'codex' then
+      u := game.who(p ->> 'user');
+      return (select jsonb_build_object('total', count(*), 'items', coalesce(jsonb_agg(jsonb_build_object('n', n, 'g', grade, 's', score, 'c', copies) order by i) filter (where i > (p ->> 'skip')::integer and i <= (p ->> 'skip')::integer + (p ->> 'size')::integer), '[]'))
+        from (select c.n, c.copies, x.grade, x.score, row_number() over (order by x.score desc, x.ord) as i from public.collection c join game.primes x using (n) where c.user_id = u and (p ->> 'grade' is null or x.grade = (p ->> 'grade')::smallint)) y);
+    when 'achievements' then
+      u := game.who(p ->> 'user');
+      return (select jsonb_agg(jsonb_build_object('id', a.id, 'now', least(a.goal, coalesce(game.progress(u, a.id), 0)), 'done', s.done ? a.id)) from game.achievements a, public.players s where s.user_id = u);
+    when 'claim' then
+      u := game.who(p ->> 'user');
+      for r in select jsonb_build_object('id', a.id, 'amount', (game.claim(u, a.id) ->> 'amount')::integer) from game.achievements a, public.players s where s.user_id = u and not s.done ? a.id loop
+        if (r ->> 'amount')::integer > 0 then p := p || jsonb_build_object('got', coalesce(p -> 'got', '[]') || r); end if;
+      end loop;
+      return game.card(u) || jsonb_build_object('got', coalesce(p -> 'got', '[]'));
+
+    -- 운영자
+    when 'find' then
+      u := game.who(p ->> 'target');
+      return game.card(u) || jsonb_build_object('last', (select coalesce(jsonb_agg(jsonb_build_object('n', n, 'at', game.ms(at)) order by id desc), '[]') from (select * from public.draws where user_id = u order by id desc limit 5) y),
+        'audit', (select coalesce(jsonb_agg(to_jsonb(y) - 'result' - 'key' order by id desc), '[]') from (select * from game.audit where target = u order by id desc limit 5) y));
+    when 'grant' then return game.grant_photon(p);
+    when 'gift' then return game.grant_all(p);
+    when 'block' then return game.restrict(p, true);
+    when 'unblock' then return game.restrict(p, false);
+    when 'notice' then return game.notice(p);
+    when 'notice_off' then return game.notice_off(p);
+    when 'notices' then return public.site_info() -> 'notices';
+    when 'audit' then return (select coalesce(jsonb_agg(to_jsonb(y) - 'result' - 'key' order by id desc), '[]') from (select * from game.audit order by id desc limit 15) y);
+    when 'stats' then return game.stats();
+
+    -- 디스코드에 전할 일
+    when 'take' then
+      update game.bot set data = data || jsonb_build_object('tick_at', game.ms(clock_timestamp()));
+      with x as (select id from game.outbox where tries < 4 and (taken is null or taken < now() - interval '3 minutes') order by id limit 10 for update skip locked),
+        y as (update game.outbox o set taken = now(), tries = tries + 1 from x where o.id = x.id returning o.*)
+      select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'data', data, 'who', case when user_id is not null then game.card(user_id) end) order by id), '[]') into r from y;
+      return r;
+    when 'done' then delete from game.outbox where id = (p ->> 'id')::bigint; return null;
+    when 'fail' then update game.outbox set error = left(p ->> 'error', 300) where id = (p ->> 'id')::bigint; return null;
+    else raise exception '모르는 일이에요: %', p_op using errcode = '22023';
+  end case;
+end $$;
+
+-- 1분마다 돌면서, 전할 일이 있을 때만 봇을 깨웁니다.
+create or replace function game.tick() returns void language plpgsql volatile set search_path = '' as $$
+declare
+  b game.bot;
+  t timestamp := clock_timestamp() at time zone 'Asia/Seoul';
+begin
+  select * into b from game.bot;
+  if not b.data ? 'guild_id' or not b.data ? 'url' then return; end if;
+  if extract(hour from t) >= 9 and b.data ->> 'today' is distinct from to_char(t, 'YYYYMMDD') then
+    update game.bot set data = data || jsonb_build_object('today', to_char(t, 'YYYYMMDD'));
+    insert into game.outbox (kind, data) values ('today', jsonb_build_object('day', to_char(t, 'YYYYMMDD')));
+    begin execute 'delete from cron.job_run_details where end_time < now() - interval ''2 days'''; exception when others then null; end;
+  end if;
+  delete from game.outbox where at < now() - interval '1 day';
+  if exists (select 1 from game.outbox where tries < 4 and (taken is null or taken < now() - interval '3 minutes')) then
+    perform net.http_post(url := b.data ->> 'url', body := '{"tick": true}'::jsonb, headers := jsonb_build_object('Content-Type', 'application/json', 'x-bot-key', b.key));
+  end if;
+end $$;
+
+-- 예약 작업을 켭니다. 켤 수 없는 곳에서도 나머지는 그대로 쓸 수 있습니다. (봇의 /운영 현황에 켜졌는지 나옵니다.)
+do $$
+begin
+  execute 'create extension if not exists pg_cron with schema pg_catalog';
+  execute 'create extension if not exists pg_net with schema extensions';
+  execute 'select cron.schedule(''prime-gacha-bot'', ''* * * * *'', ''select game.tick()'')';
+exception when others then raise notice '예약 작업을 켜지 못했어요: %', sqlerrm;
+end $$;
+
+-- ───────────── 5. 브라우저가 부르는 함수 ─────────────
+
+-- 로그인한 본인의 것만 다룹니다.
 create or replace function public.game_state() returns jsonb language sql volatile security definer set search_path = '' as $$ select game.state((select auth.uid())) $$;
 create or replace function public.game_draw(p_count integer, p_key uuid) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.draw((select auth.uid()), p_count, p_key) $$;
 create or replace function public.game_daily() returns jsonb language sql volatile security definer set search_path = '' as $$ select game.daily((select auth.uid())) $$;
 create or replace function public.game_claim(p_id text) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.claim((select auth.uid()), p_id) $$;
 create or replace function public.game_face(p_n text) returns jsonb language sql volatile security definer set search_path = '' as $$ select game.set_face((select auth.uid()), p_n) $$;
 
+-- 로그인하지 않아도 볼 수 있는 것: 지금 걸려 있는 공지와 디스코드 서버의 초대 주소
+create or replace function public.site_info() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('invite', coalesce((select data ->> 'invite' from game.bot), ''),
+    'notices', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'body', body, 'at', game.ms(at)) order by id desc), '[]') from (select * from game.notices where site and until > now() order by id desc limit 5) x))
+$$;
+
 revoke execute on all functions in schema game from public, anon, authenticated;
+revoke execute on function public.bot_api(text, jsonb) from public, anon, authenticated;
+grant execute on function public.bot_api(text, jsonb) to service_role;
+revoke execute on function public.site_info() from public;
+grant execute on function public.site_info() to anon, authenticated;
 revoke execute on function public.game_state(), public.game_draw(integer, uuid), public.game_daily(), public.game_claim(text), public.game_face(text) from public, anon;
 grant execute on function public.game_state(), public.game_draw(integer, uuid), public.game_daily(), public.game_claim(text), public.game_face(text) to authenticated;
 

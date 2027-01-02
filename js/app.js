@@ -12,6 +12,7 @@ import { clock, tick, play } from './ui/common/anim.js';
 import { Sound } from './ui/common/sound.js';
 import { Layers } from './ui/common/layers.js';
 import { Director } from './ui/common/director.js';
+import { News } from './ui/common/news.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
 const TABS = ['draw', 'codex', 'traits', 'log', 'reward'];
@@ -51,6 +52,7 @@ class App {
     this.motion();
     this.layers = new Layers(() => `${location.search}#${this.tab}`);
     this.director = new Director(this);
+    this.news = new News(this);
     this.layout = new (kind === 'mobile' ? mod.MobileLayout : mod.PcLayout)(this);
     this.layout.mount();
     this.store.addEventListener('change', (e) => { if (this.director.busy) return; this.layout.update(e.detail); if (e.detail === 'face' || e.detail === 'replace') this.director.dress(); });
@@ -75,6 +77,7 @@ class App {
     const signed = await this.cloud.start();
     if (this.cloud.back) this.toast(signed ? `${this.cloud.user?.name}님, 로그인했어요` : this.cloud.error);
     if (signed) this.link();
+    this.news.check();
   }
 
   /** 로그인한 계정의 기록으로 바꿉니다. 뽑는 도중이면 끝난 뒤에 바꿉니다. */
@@ -92,6 +95,7 @@ class App {
 
   /** 돌아왔을 때 다른 기기에서 한 일을 받아 오거나, 못 한 연결을 다시 해 봅니다. */
   #sync() {
+    this.news.check();
     if (this.cloud.state !== 'in' || this.director.busy) return;
     if (!this.store.server) this.link(); else if (Date.now() - this.store.synced > 60000) this.store.refresh().catch(() => {});
   }

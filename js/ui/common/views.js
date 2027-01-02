@@ -292,6 +292,7 @@ export function settingsView(app) {
         : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '계정에 연결하지 못해 이 기기의 기록으로 하고 있어요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
     el.replaceChildren(
       h('h3', '계정'), account,
+      ...app.news.rows(),
       h('h3', '화면과 소리'),
       sw('효과음', '뽑기와 버튼 소리', 'sound'),
       seg('화질', 'quality', [['auto', '자동'], ['high', '높음'], ['low', '가볍게']]),

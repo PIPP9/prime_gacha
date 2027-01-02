@@ -102,6 +102,9 @@ export class Cloud extends EventTarget {
     }
   }
 
+  /** 로그인하지 않아도 볼 수 있는 공지와 서버 주소 */
+  info() { return this.#api('/rest/v1/rpc/site_info', { body: {}, auth: false }); }
+
   async signOut() {
     try { await this.#api('/auth/v1/logout?scope=local'); } catch { /* 이미 끊긴 로그인 */ }
     this.#drop();
