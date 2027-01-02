@@ -84,16 +84,16 @@
 .rv-info .feats { flex: 1; margin: 0 -14px; padding: 2px 14px 14px; }
 .rv-foot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 9px; }
 .rv-foot .btn:only-child { grid-column: 1 / -1; }
-.summary { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: calc(20px + var(--safe-t)) 16px calc(18px + var(--safe-b)); }
+.summary { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: calc(20px + var(--safe-t)) 16px calc(18px + var(--safe-b)); }
 .summary header { padding-left: 4px; }
 .plates { display: grid; grid-template-columns: repeat(12, 1fr); gap: 9px; }
-.plate { grid-column: span 4; height: clamp(104px, 15.2dvh, 138px); }
+.plate { grid-column: span 4; height: clamp(88px, 13.4dvh, 130px); }
 .plate:nth-child(n + 10) { grid-column: span 6; }
 .sm-foot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 9px; }
 .toast { bottom: calc(var(--nav) + 120px); }
 .modal-card { padding: 20px; width: min(100%, 420px); --glass: #eef6ff; --glass2: #fff; }
 .modal-card h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
-@media (max-height: 640px) { .reveal::before { height: 84px; } .plate { height: 92px; } .pities { padding-block: 7px 9px; } }
+@media (max-height: 640px) { .reveal::before { height: 84px; } .plate { height: 80px; } .pl-face { gap: 2px; } .pl-face .emblem { width: 26px; height: 26px; } .sm-spot p { display: none; } .pities { padding-block: 7px 9px; } }
 .s-draw .pill { --glass: rgba(240, 248, 255, .94); --glass2: rgba(255, 255, 255, .97); }
 
 /* 대전 탭 */
