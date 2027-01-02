@@ -1,6 +1,6 @@
 import { GL } from './gl.js';
 import { perspective, lookAt, mul, model, lerp, clamp, seeded } from './math.js';
-import { crystal, ring, slab, ulam } from './geometry.js';
+import { crystal, ring, endless, slab, ulam } from './geometry.js';
 import * as SH from './shaders.js';
 
 export const CELLS = 31;
@@ -13,7 +13,7 @@ const FLOOR = -1.55;
 /** 무대의 상태. 연출은 이 값들만 바꾸고, 그리는 일은 Stage가 맡습니다. */
 export const initial = () => ({
   sieve: 0, lift: 0, conv: 0, dim: 0, charge: 0, flash: 0, shock: 0, burst: 0, ca: 0, rays: 0, star: 0, iri: 0,
-  tint: [0.36, 0.72, 1], tintAmt: 0, sides: 7, scale: 1, crack: 0, alpha: 1, spin: 0.22, gather: 0, hot: 0,
+  tint: [0.36, 0.72, 1], tintAmt: 0, sides: 7, scale: 1, crack: 0, alpha: 1, spin: 0.22, gather: 0, hot: 0, loop: 0,
   ring: 1, ringSpin: 1, floorA: 1, yaw: 0, pitch: 0.34, dist: 7.2, height: 0.05, fx: 0, fy: 0.12, mirror: 1, y: 0,
 });
 
@@ -57,7 +57,7 @@ export class Stage {
     try {
       while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* 준비하는 동안 쌓인 것을 비웁니다. */ }
       read({});
-      read({ sieve: 1.2, shock: 0.4, rays: 0.5, star: 0.5, charge: 0.3, burst: 0.3, iri: 1, sides: 13, dim: 0.3 });
+      read({ sieve: 1.2, shock: 0.4, rays: 0.5, star: 0.5, charge: 0.3, burst: 0.3, iri: 1.3, loop: 1, sides: 17, dim: 0.3 });
       const e = gl.getError();      // 그림이 제대로 나왔다면 오류 번호는 기록만 해 둡니다.
       this.err = e === gl.NO_ERROR ? '' : `오류 ${e}`;
     } finally {
@@ -85,8 +85,10 @@ export class Stage {
     };
     this.empty = gl.createVertexArray();
     this.crystals = {};
-    for (const n of [2, 3, 5, 7, 11, 13]) this.crystals[n] = g.mesh(crystal(n), [[0, 3], [1, 3], [2, 3], [3, 1]]);
+    for (const n of [2, 3, 5, 7, 11, 13, 17]) this.crystals[n] = g.mesh(crystal(n), [[0, 3], [1, 3], [2, 3], [3, 1]]);
     this.rings = [5, 7, 11, 13].map((n) => g.mesh(ring(n, n === 7 ? 0.02 : 0.011), [[0, 3], [1, 2]]));
+
+    this.endless = g.mesh(endless(68, 0.0085), [[0, 3], [1, 2]]);
 
     // 숫자판: 1부터 961까지를 울람 나선으로 늘어놓습니다.
     const count = CELLS * CELLS;
@@ -217,7 +219,7 @@ export class Stage {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
-      this.quad(p.bg, { ...common, uAspect: aspect, uFocus: C, uTintAmt: v.tintAmt });
+      this.quad(p.bg, { ...common, uIri: v.iri, uAspect: aspect, uFocus: C, uTintAmt: v.tintAmt });
       gl.enable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
     };
@@ -256,6 +258,14 @@ export class Stage {
         this.rings[i].draw();
       });
     }
+    // 무한: 결정을 꿰뚫고 도는 ∞ 모양의 빛. 세 빛깔로 살짝 어긋나 있어 프리즘을 지난 빛처럼 보입니다.
+    if (v.loop > 0.01) [[[0.30, 0.95, 1], 0, 1], [[0.52, 0.42, 1], 0.014, 1.02], [[1, 0.56, 0.95], 0.028, 1.04]].forEach(([c, lag, k]) => {
+      const s = 2.35 * k * v.loop * (1 - v.gather * 0.35);
+      for (const way of [0, 0.5]) {
+        p.ring.use({ uVP: vp, uM: model(core, s, Math.sin(t * 0.35) * 0.32, 1.12 + Math.sin(t * 0.27) * 0.08, Math.sin(t * 0.21) * 0.06), uCol: c, uA: 1.1 * clamp(v.loop * 3) * (way ? 0.6 : 1), uPhase: (((t * 0.16 + way - lag) % 1) + 1) % 1, uSeg: 17, uHot: 0.35 + v.hot });
+        this.endless.draw();
+      }
+    });
     p.shard.use({ ...common, uVP: vp, uEye: eye, uCore: core, uBurst: v.burst, uIdle: 0.1, uGather: v.gather, uHot: v.hot, uIri: v.iri });
     this.shards.draw();
     gl.disable(gl.DEPTH_TEST);

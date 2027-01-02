@@ -3,8 +3,8 @@
 import { RULES } from './rules/match.js';
 import { SIZES } from './rules/field.js';
 
-/** 이 화면이 함께 풀 수 있는 심판의 판. 판을 올린 뒤 심판이 바뀔 때까지 온라인 대전이 쉬지 않게, 바로 앞 판도 받습니다. */
-export const READS = ['2', RULES];
+/** 이 화면이 함께 풀 수 있는 심판의 판. 소수나 특징이 늘어 능력치가 달라지면 옛 심판과 화면의 계산이 어긋나므로 지금 판만 받습니다. */
+export const READS = [RULES];
 export const ONLINE = 3;      // 미니, 미디움, 레귤러
 const PEEK = 1700;
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));

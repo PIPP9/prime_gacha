@@ -13,7 +13,8 @@ import { BOT_PERMS, perm, verify } from '../bot/discord.js';
 import { ROLES, AREAS } from '../bot/guild.js';
 import { RARE } from '../js/core/rare.js';
 import { GRADES } from '../js/core/grades.js';
-import { pick, todayPost } from '../bot/feed.js';
+import { pick, todayPost, rarePost } from '../bot/feed.js';
+import { sure } from '../bot/play.js';
 import { wanted } from '../bot/roles.js';
 import { inputs, fit, because } from '../bot/staff.js';
 import { num, safe } from '../bot/text.js';
@@ -411,8 +412,8 @@ it('소수 찾기는 안 만난 소수의 특징을 가리고, 소수가 아닌 
   await q(`insert into public.collection (user_id, n) select user_id, '1031' from public.profiles where discord_id = '501'`);
   assert.match(await ask('1031'), /핼러윈/);
   assert.match(await ask('1000'), /2 × 2 × 2 × 5 × 5 × 5/);
-  assert.match(await ask('999999999989'), /소수지만 아직 이 게임에는/);
-  for (const [n, w] of [['1', '1은'], ['0', '0은'], ['4', '**4**는'], ['10', '**10**은'], ['999999999989', '**999,999,999,989**는']]) assert.ok((await ask(n)).includes(w), w);
+  assert.match(await ask('999999999961'), /소수지만 아직 이 게임에는/);
+  for (const [n, w] of [['1', '1은'], ['0', '0은'], ['4', '**4**는'], ['10', '**10**은'], ['999999999961', '**999,999,999,961**은']]) assert.ok((await ask(n)).includes(w), w);
   assert.match(await ask('1'), /소수가 아니에요/);
   assert.match(await ask('가나다'), /숫자만/);
   assert.match(await ask('9'.repeat(200)), /나오지 않는 수/);
@@ -450,7 +451,7 @@ it('광자를 주고 거두면 누가 왜 했는지 남고, 같은 요청은 한
 
 it('봇으로 한 일은 모두 장부에 까닭이 남고, 몰래 고친 계정만 점검에 나온다', async () => {
   // 앞의 시험들이 데이터베이스를 직접 고쳤으니 장부를 새로 시작합니다.
-  const clean = async () => { await q(`delete from public.draws`); await q(`delete from public.collection`); await q(`update public.players set pulls = 0, tally = '{0,0,0,0,0,0}', photon = 5900, at = now()`); await q('delete from game.ledger'); await q(`insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players`); };
+  const clean = async () => { await q(`delete from public.draws`); await q(`delete from public.collection`); await q(`update public.players set pulls = 0, tally = '{0,0,0,0,0,0,0}', photon = 5900, at = now()`); await q('delete from game.ledger'); await q(`insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players`); };
   await clean();
   for (const x of [cmd('뽑기', { 횟수: 11 }), cmd('뽑기'), { custom_id: 'claim' }, cmd('출석')]) await press('500', x);
   await press('501', ops('광자', { 유저: '500', 수량: 700, 이유: '시험' }));
@@ -791,4 +792,14 @@ it('봇의 함수는 비밀 키를 가진 쪽만 부를 수 있고, 다시 실�
   await db.exec(file('backend/schema.sql').toString());
   assert.equal(await snap(), was);
   await db.close();
+});
+
+test('무한 등급: 예전 데이터베이스와 새 데이터베이스에서 확정 횟수를 맞게 보여 주고, 이름과 그림이 나온다', () => {
+  const text = (p) => sure(p).map((f) => `${f.name} ${f.value}`);
+  assert.deepEqual(text({ 4: 1, 5: 11 }), ['성좌 이상 확정까지 60회', '특이점 이상 확정까지 200회'], '예전 데이터베이스');
+  assert.deepEqual(text({ 4: 0, 5: 107, 6: 11 }), ['성좌 이상 확정까지 61회', '특이점 이상 확정까지 200회', '무한 확정까지 986회']);
+  const g = GRADES.findIndex((x) => x.id === 'infinite'), n = pool.nums[pool.byGrade[g][0]];
+  const [e] = rarePost(pool, {}, '1', [{ n, g, new: true }]).embeds;
+  assert.match(e.description, /∞ 무한 등급 소수를 처음으로 획득했어요!/);
+  for (const x of GRADES) assert.ok(readdirSync(new URL('../assets/bot/', import.meta.url)).includes(`${x.id}.png`), `${x.name} 그림`);
 });

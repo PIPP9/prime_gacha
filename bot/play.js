@@ -1,6 +1,6 @@
 // 유저가 쓰는 명령과 단추
 import { GRADES } from '../js/core/grades.js';
-import { MULTI, PITY } from '../js/core/gacha.js';
+import { MULTI, PITY, PITY_OLD } from '../js/core/gacha.js';
 import { ACHIEVEMENTS } from '../js/core/achievements.js';
 import { factor } from '../js/core/pool.js';
 import { SITE, BLUE, ko, num, safe, when, mark, grade, art, color, bar, button, link, row, say, field, todayKey } from './text.js';
@@ -26,6 +26,12 @@ export function traits(pool, i, { open = false, max = 6 } = {}) {
   return lines.join('\n').slice(0, 1000);
 }
 
+/** 확정까지 남은 횟수. 데이터베이스를 아직 새로 고치지 않았으면 무한의 횟수(6)가 없고, 예전 규칙을 따릅니다. */
+export function sure(pity) {
+  const limits = pity[6] === undefined ? PITY_OLD : PITY;
+  return Object.keys(limits).map((g) => field(`${GRADES[g].name}${GRADES[+g + 1] ? ' 이상' : ''} 확정까지`, `${ko(limits[g] - pity[g])}회`));
+}
+
 async function draw({ i, user, bot, ctx }, count, edit) {
   const r = await ctx.db.call('draw', { user: user.id, count, key: uuid(i.id) });
   const best = Math.max(...r.items.map((x) => x.g));
@@ -38,7 +44,7 @@ async function draw({ i, user, bot, ctx }, count, edit) {
       color: color(best), thumbnail: { url: art(best) },
       title: one ? num(one.n) : best >= 4 ? `${GRADES[best].name} 등급이 나왔어요!` : `${MULTI}연 결과`,
       description: (one ? [line(one)] : [...r.items].sort((a, b) => b.g - a.g).map(line)).join('\n'),
-      fields: [field('남은 광자', `${ko(r.photon)}개`), ...Object.keys(PITY).filter((g) => r.pity[g] !== undefined).map((g) => field(`${GRADES[g].name}${GRADES[+g + 1] ? ' 이상' : ''} 확정까지`, `${PITY[g] - r.pity[g]}회`))],
+      fields: [field('남은 광자', `${ko(r.photon)}개`), ...sure(r.pity)],
       footer: { text: `${user.global_name || user.username}님의 뽑기 · 누적 ${ko(r.pulls)}회` },
     }],
     components: [again()],

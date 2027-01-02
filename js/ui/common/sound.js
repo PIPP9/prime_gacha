@@ -89,7 +89,9 @@ export class Sound {
   rise(ms) { const s = ms / 1000; this.tone(50, { dur: s, gain: 0.10, to: 81, type: 'sawtooth', attack: s * 0.7 }); this.hiss({ dur: s, gain: 0.10, from: 400, to: 9000, attack: s * 0.85 }); }
   step(g) { [0, 7, 12].forEach((d, i) => this.glass(62 + SCALE[g % 5] + 12 * Math.floor(g / 5) + d, { t: i * 0.025, gain: 0.07 + g * 0.008 })); this.tone(38, { dur: 0.3, gain: 0.18, to: 33 }); }
   burst(g) { this.hiss({ dur: 1.1 + g * 0.15, gain: 0.22, from: 7000, to: 300, attack: 0.003 }); this.tone(45, { dur: 0.9, gain: 0.3, to: 24 }); for (let i = 0; i < 7 + g * 2; i++) this.glass(86 + SCALE[i % 5] + 12 * (i % 2), { t: 0.02 + i * 0.045, gain: 0.03, pan: Math.sin(i * 2.1) * 0.8 }); }
-  reveal(g) { const C = [[62, 69], [62, 69, 74], [62, 69, 74, 78], [62, 69, 74, 78, 81], [62, 66, 69, 73, 78, 81, 85], [50, 62, 66, 69, 73, 76, 78, 81, 85, 90]][g]; C.forEach((n, i) => this.glass(n, { t: i * 0.055, dur: 1.6 + g * 0.35, gain: 0.07 })); }
+  reveal(g) { const C = [[62, 69], [62, 69, 74], [62, 69, 74, 78], [62, 69, 74, 78, 81], [62, 66, 69, 73, 78, 81, 85], [50, 62, 66, 69, 73, 76, 78, 81, 85, 90], [38, 50, 57, 62, 66, 69, 73, 76, 80, 81, 85, 88, 90, 97]][g]; C.forEach((n, i) => this.glass(n, { t: i * 0.055, dur: 1.6 + g * 0.35, gain: 0.07 })); }
+  /** 무한: 오르는 음이 처음 음으로 돌아와 끝없이 이어지는 듯한 소리 */
+  endless() { [62, 69, 74, 81, 86, 93].forEach((n, i) => { this.glass(n, { t: i * 0.11, dur: 1.5, gain: 0.05, pan: Math.sin((i / 6) * 6.283) }); this.tone(n - 24, { t: i * 0.11, dur: 1.2, gain: 0.05, to: n - 12 }); }); }
   flip(k, g) { this.glass(69 + SCALE[k % 5] + 12 * Math.floor(k / 5), { gain: 0.045 + g * 0.01, dur: 0.5 }); }
   coin() { [74, 81, 86].forEach((n, i) => this.glass(n, { t: i * 0.06, gain: 0.06 })); }
 }

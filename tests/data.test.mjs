@@ -1,6 +1,8 @@
 // 특징 계산이 널리 알려진 목록과 맞는지 확인합니다.  실행: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { isPrimeBig } from '../tools/math.mjs';
 import { pool, feats } from '../tools/build-data.mjs';
 
 const members = (id) => feats.find((f) => f.id === id).members.map((i) => String(pool[i]));
@@ -71,8 +73,45 @@ test('이야기에 적은 계산이 맞는지', () => {
   assert.deepEqual(gaps[0], [72, 31397]);
   assert.equal(ps[999], 7919); assert.equal(ps.at(-1), 99991);
 });
+test('소수를 더해도 처음 공개한 특징의 가중치가 내려가지 않는다', () => {
+  const first = JSON.parse(readFileSync(new URL('../tools/first-weights.json', import.meta.url), 'utf8'));
+  for (const [id, w] of Object.entries(first)) assert.ok(feats.find((f) => f.id === id).w >= w, id);
+});
+test('2차로 넣은 이야기에 적은 계산이 맞는지', () => {
+  const P = isPrimeBig, big = (n) => BigInt(n);
+  const factorOf = (p, n) => big(n) % big(p) === 0n;
+  assert.ok(factorOf(274177, 2n ** 64n + 1n) && factorOf('1238926361552897', 2n ** 256n + 1n) && factorOf(2424833, 2n ** 512n + 1n));
+  assert.equal(59649589127497217n * 5704689200685129054721n, 2n ** 128n + 1n);
+  assert.equal(353 ** 4, 30 ** 4 + 120 ** 4 + 272 ** 4 + 315 ** 4);
+  assert.ok((1 / 89).toFixed(7) === '0.0112360' && String(10n ** 20n / 89n).startsWith('112359'));
+  assert.ok(Math.abs(355 / 113 - Math.PI) < 1e-6 && (355 / 113).toFixed(7) === '3.1415929');
+  assert.equal(Array.from({ length: 400 }, (_, y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0).filter(Boolean).length, 97);
+  for (const [e, len] of [[4423, 1332], [44497, 13395], [607, 183]]) assert.equal(Math.floor(e * Math.log10(2)) + 1, len);
+  assert.equal(333333331 % 17, 0);
+  assert.ok(['31', '331', '3331', '33331', '333331', '3333331', '33333331'].every((s) => P(big(s))));
+  assert.equal(5n ** 24n + 24n ** 5n, 59604644783353249n);
+  let a = 554688278429n, n = 0; while (P(a)) { n++; a = 2n * a + 1n; } assert.equal(n, 12);
+  assert.ok(Math.abs(2 ** 32 / 1.618033988749895 - 2654435761) < 20);
+  assert.equal(1 + 2 + 3 + 4 + 5 + 6 + 7 + 8, 36); assert.equal(36 % 3 + 45 % 3, 0);
+  const perms = (s) => (s.length < 2 ? [s] : [...s].flatMap((c, i) => perms(s.slice(0, i) + s.slice(i + 1)).map((t) => c + t)));
+  assert.equal(perms('7654321').map(Number).filter((x) => P(big(x))).sort((x, y) => y - x)[0], 7652413);
+  const distinct = (x) => new Set(String(x)).size === String(x).length;
+  for (let x = 987654321; x > 987654103; x -= 2) assert.ok(!distinct(x) || !P(big(x)), String(x));
+  const all = (x, want) => want.every((c) => String(x).includes(c));
+  const nine = perms('123456789'); // 1부터 9까지를 모두 쓰면 3의 배수이므로 열 자리가 가장 짧습니다.
+  let least = Infinity;
+  for (const s of nine) { if (!s.startsWith('12') && !s.startsWith('11')) continue; for (let i = 0; i <= 9; i++) for (const c of '1234567890') { const x = +(s.slice(0, i) + c + s.slice(i)); if (x < least && String(x).length === 10 && P(big(x))) least = x; } }
+  assert.equal(least, 1123465789);
+  for (let x = 10123456789; x < 10123457689; x += 2) assert.ok(!all(x, [...'0123456789']) || !P(big(x)));
+  const two = pool.map(String).filter((s) => [...s].every((_, i) => P(big(s.slice(i))) && P(big(s.slice(0, i + 1)))));
+  assert.equal(two.length, 15); assert.equal(two.at(-1), '739397');
+  for (const [a, b] of [[10n ** 9n, 999999937n], [10n ** 100n, 10n ** 100n - 797n]]) for (let x = a - 1n; x > b; x--) assert.ok(!P(x));
+  let g = 0; for (let x = 2; x < 100000; x++) if (P(big(x)) && /^(\d+)666\1$/.test(x)) { g = x; break; } assert.equal(g, 16661);
+  assert.equal(37975227936943673922808872755445627854565536638199n * 40094690950920881030683735292761468389214899724061n, 1522605027922533360535618378132637429718068114961380688657908494580122963258952897654000350692006139n);
+  assert.equal((3490529510847650949147849619903898133417764638493387843990820577n * 32769132993266709549961988190834461413177642967992942539798288533n).toString().length, 129);
+});
 test('등급이 높을수록 드물어야 함', async () => {
   const { grades } = await import('../tools/build-data.mjs');
-  const c = [0, 0, 0, 0, 0, 0]; grades.forEach((g) => c[g]++);
-  for (let i = 1; i < 6; i++) assert.ok(c[i] < c[i - 1] && c[i] > 0, c.join());
+  const c = [0, 0, 0, 0, 0, 0, 0]; grades.forEach((g) => c[g]++);
+  for (let i = 1; i < 7; i++) assert.ok(c[i] < c[i - 1] && c[i] > 0, c.join());
 });

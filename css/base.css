@@ -40,9 +40,13 @@ button:disabled { cursor: default; }
 .g3 { --g: #3f5bff; --gi: #2b41d0; --g2: #b3beff; }
 .g4 { --g: #8f4dff; --gi: #6c2bd9; --g2: #d6bcff; }
 .g5 { --g: #b455ff; --gi: #5e2bcb; --g2: #ffc4f1; }
+.g6 { --g: #1747b8; --gi: #16327f; --g2: #a9ecff; }
 .emblem { width: 1.6em; height: 1.6em; color: var(--g); flex: none; display: block; }
 .emblem.g5 { color: #9a5cff; filter: drop-shadow(0 0 5px rgba(90, 220, 255, .8)) hue-rotate(0deg); }
 .emblem.g5.big, .rv-grade .emblem.g5 { animation: hue 7s linear infinite; }
+.emblem.g6 { color: #16327f; filter: drop-shadow(0 0 5px rgba(60, 215, 255, .95)); }
+.emblem.g6.big, .rv-grade .emblem.g6 { animation: endless 8.5s linear infinite; }
+@keyframes endless { 0%, 100% { filter: drop-shadow(0 0 7px rgba(50, 220, 255, .95)); } 33% { filter: drop-shadow(0 0 9px rgba(120, 120, 255, .95)); } 66% { filter: drop-shadow(0 0 9px rgba(255, 150, 235, .9)); } }
 @keyframes hue { 50% { filter: drop-shadow(0 0 6px rgba(255, 130, 240, .8)) hue-rotate(-70deg); } }
 
 /* 모서리를 깎은 유리판. 깎인 모서리에도 테두리 선이 이어집니다. */
@@ -128,6 +132,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .hello li::before { content: counter(k); font: 700 14px/1.45 var(--num); color: var(--blue); }
 .pity { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; font-size: 13px; color: var(--ink2); }
 .pity span { display: flex; align-items: center; gap: 6px; }
+.pity em { font-style: normal; }
 .pity b { font: 600 14px var(--num); color: var(--ink); }
 .pity .bar { grid-column: 1 / -1; }
 
@@ -186,6 +191,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .demo p { font-size: 14px; color: var(--ink2); }
 .demo-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .demo-b button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; font-weight: 600; font-size: 14px; color: var(--gi); background: linear-gradient(112deg, #fff 0 56%, color-mix(in srgb, var(--g2) 50%, #fff) 56.4%); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.demo-b button:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 .demo-b button:active { transform: scale(.96); }
 
 /* 소수 달력 */
@@ -216,6 +222,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .emblem.gem.g3 { background-image: var(--gem3); }
 .emblem.gem.g4 { background-image: var(--gem4); }
 .emblem.gem.g5 { background-image: var(--gem5); }
+.emblem.gem.g6 { background-image: var(--gem6); }
 .vrow { contain: layout style; position: absolute; inset: 0 0 auto 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 7px; }
 .cell { --c: 9px; --edge: rgba(255, 255, 255, .6); position: relative; display: grid; place-items: center; align-content: center; gap: 3px; --glass: rgba(228, 240, 252, .84); --glass2: rgba(238, 246, 254, .86); transition: transform .2s cubic-bezier(.2, 1, .3, 1); }
 .cell b { font: 600 17px/1.1 var(--num); color: var(--ink3); }
@@ -546,7 +553,7 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 
 /* 강화와 겹침의 모습 (js/ui/common/look.js) */
 .emblem.lk { overflow: visible; }
-.emblem.lk.g5 { animation: none; }
+.emblem.lk.g5, .emblem.lk.g6 { animation: none; }
 .lk-spin, .lk-rays { transform-origin: 50px 50px; }
 .lk-next .lk-spin, .big.lk .lk-spin, .dos-hero .lk-spin { animation: lk-spin 15s linear infinite; }
 .lk-next .lk-rays, .big.lk .lk-rays { animation: lk-rays 3.4s ease-in-out infinite; }

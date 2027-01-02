@@ -31,6 +31,7 @@
 [data-turn=wide] .draw-bottom .face { align-self: flex-end; min-height: 40px; }
 [data-turn=wide] .pities { grid-template-columns: 1fr; gap: 8px; padding: 9px 14px 11px; }
 [data-turn=wide] .pities .pity { grid-template-columns: 1fr auto; }
+[data-turn=wide] .pities .pity em { display: inline; }
 [data-turn=wide] .draw-bottom > .greet { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; padding: 10px 14px; }
 [data-turn=wide] .greet .hello { gap: 5px; font-size: 13px; line-height: 1.4; }
 [data-turn=wide] .btn.draw { min-height: 66px; padding: 6px 8px; gap: 3px; }

@@ -144,8 +144,8 @@ export function drawButtons(app, keys = false) {
 
 /** 천장까지 남은 횟수. 아직 한 번도 뽑지 않았다면 그 자리에서 놀이 방법을 짧게 알려 줍니다. */
 export function pityView(app) {
-  const row = (g) => { const i = h('i'); const b = h('b'); return { g, i, b, el: h(`div.pity.g${g}`, h('span', emblem(g), g === 4 ? '성좌 이상 확정' : '특이점 확정'), b, h('div.bar', i)) }; };
-  const rows = [row(4), row(5)];
+  const row = (g) => { const i = h('i'); const b = h('b'); return { g, i, b, el: h(`div.pity.g${g}`, h('span', emblem(g), GRADES[g].name, GRADES[g + 1] && ' 이상', h('em', ' 확정')), b, h('div.bar', i)) }; };
+  const rows = Object.keys(PITY).map((g) => row(+g));
   const hello = h('div.hello', h('strong', '처음 오셨네요'), h('ol',
     h('li', '뽑기 버튼을 누르면 수많은 수 가운데 소수만 걸러져 하나가 나와요.'),
     h('li', '희귀한 특징이 많은 소수일수록 등급이 높아요.'),
@@ -157,7 +157,8 @@ export function pityView(app) {
     const first = !app.store.s.pulls;
     join.hidden = app.cloud.state === 'off' || app.cloud.state === 'in';
     if (first !== (el.className === 'greet')) { el.className = first ? 'greet' : 'pities'; el.replaceChildren(...(first ? [hello] : rows.map((r) => r.el))); }
-    rows.forEach(({ g, i, b }) => { const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / PITY[g]})`; b.textContent = `${PITY[g] - n}회 남음`; });
+    const max = app.store.limits;
+    rows.forEach(({ g, i, b, el: r }) => { r.hidden = !max[g]; if (r.hidden) return; const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / max[g]})`; b.textContent = `${max[g] - n}회 남음`; });
   };
   el.className = 'pities';
   return el;
@@ -291,7 +292,8 @@ export const ratesView = (app) => h('div.rules', rates(app.pool),
   h('div.demo', h('p', '등급마다 뽑기 연출이 달라요. 등급을 누르면 미리 볼 수 있고, 실제로 획득하지는 않아요.'), h('div.demo-b', GRADES.map((G, g) => h(`button.g${g}`, { type: 'button', onclick: () => app.director.demo(g) }, emblem(g), G.name)))),
   h('ul',
   h('li', '같은 등급 안에서는 모든 소수가 같은 확률로 나와요.'),
-  h('li', `성좌 이상은 ${PITY[4]}회, 특이점은 ${PITY[5]}회 안에 반드시 나와요.`),
+  h('li', `성좌 이상은 ${PITY[4]}회, 특이점 이상은 ${PITY[5]}회, 무한은 ${PITY[6]}회 안에 반드시 나와요.`),
+  app.store.dated && h('li', '서버를 업데이트하고 있어요. 끝날 때까지는 이전 확률과 천장으로 뽑아요.'),
   h('li', `${MULTI}연 뽑기는 ${MULTI - 1}회 값으로 ${MULTI}개를 뽑고, 그중 1개 이상은 프리즘 이상이에요.`),
   h('li', '이미 획득한 소수가 또 나오면 등급에 따라 광자를 돌려받아요.'),
   h('li', '광자는 돈으로 살 수 없어요. 시간이 지나면 충전되고, 출석과 업적 보상으로도 받을 수 있어요.')), howView(app));

@@ -8,7 +8,7 @@
 2. 편집 칸에 미리 적힌 것을 **모두 지우고** 아래 한 줄만 붙여 넣습니다.
 
 ```ts
-import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/c479b8fa83bab44380612110b21e28e97eb3a539/battle/main.js';
+import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/145e409c658c36ecc3aeae8549080206a51c8665/battle/main.js';
 ```
 
 3. 함수 이름을 `battle`로 바꾸고 **Deploy function**을 누릅니다.
@@ -31,3 +31,5 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/c479b8fa83bab4438061
 ## 규칙이 바뀌면
 
 2번의 한 줄도 바뀝니다. Edge Functions에서 `battle`을 열고 그 줄을 새것으로 바꾼 뒤 **Deploy updates**를 누릅니다. 그때까지 연습 대전은 그대로 할 수 있습니다.
+
+**봇, SQL과 함께 바뀌었으면 이 순서로 합니다.** `bot`과 `battle`의 한 줄 바꾸기, [봇의 주소](https://fkrihnlvmctquzxpvyxo.supabase.co/functions/v1/bot) 열기, 서버에서 `/설치`, 짧은 SQL, 로그인 설정 두 개([게스트](GUEST.md))입니다. 심판은 SQL보다 먼저 바꿔도 됩니다.
