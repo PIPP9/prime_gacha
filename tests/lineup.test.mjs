@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Pool } from '../js/core/pool.js';
 import { unit } from '../js/battle/rules/unit.js';
+import { rng } from '../js/battle/rules/num.js';
 import { SIZES } from '../js/battle/rules/field.js';
 import { lineup, sample, LocalMatch } from '../js/battle/session.js';
 
@@ -26,4 +27,20 @@ test('보유 수가 몇이든 모든 크기에서 양쪽 인원이 같다', () =
 test('로그인하지 않았을 때는 기본 덱 그대로이고 빌리는 것이 없다', () => {
   const all = sample(pool);
   for (const S of SIZES) { const L = lineup(pool, { deck: all, units: all, count: S.deck, power }); assert.deepEqual(L.list, all.slice(0, S.deck)); assert.equal(L.lent.length, 0); }
+});
+
+test('목표 소수의 재료 찾기: 하나하나 세어 본 것과 같고, 나누어 세어도 같다', async () => {
+  const { Growth, fusion } = await import('../js/core/growth.js');
+  const r = rng(77), ids = Array.from({ length: 46 }, () => r.int(1200)).filter((x, k, l) => l.indexOf(x) === k), n = new Map(ids.map((i) => [i, 1 + r.int(3)]));
+  const G = new Growth({ pool, server: 1, s: { units: {}, decks: [] }, owned: ids, copies: (i) => n.get(i) || 0 });
+  const l = [...ids].sort((a, b) => pool.score[a] - pool.score[b] || a - b), best = new Map();
+  for (let a = 0; a < l.length; a++) for (let b = a; b < l.length; b++) for (let c = b; c < l.length; c++) {
+    const w = [l[a], l[b], l[c]], f = fusion(pool, w);
+    if (f.why || w.some((i) => n.get(i) < w.filter((j) => j === i).length)) continue;
+    best.set(f.i, [...(best.get(f.i) || []), w.reduce((t, i) => t + pool.score[i] + (n.get(i) > 1 ? 0 : 20), 0)]);
+  }
+  assert.ok(best.size > 50);
+  for (const [goal, all] of [...best].slice(0, 120)) assert.deepEqual(G.recipes(goal, 5).map((x) => x.waste), all.sort((a, b) => a - b).slice(0, 5));
+  const goal = [...best.keys()][3];
+  assert.deepEqual(await G.seek(goal, 5), G.recipes(goal, 5));
 });
