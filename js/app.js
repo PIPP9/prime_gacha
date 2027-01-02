@@ -163,6 +163,7 @@ class App {
     // 뽑기 화면이 아닐 때는 무대를 절반만 그려 배터리를 아낍니다.
     const idle = this.tab !== 'draw' && !this.director.busy;
     this.odd = !this.odd;
+    this.mark = performance.now();
     tick(ms);
     this.last = t;
     this.acc = (this.acc || 0) + ms;

@@ -44,7 +44,7 @@ export function meter(app) {
     requestAnimationFrame(frame);
     const k = log[kind(t)];
     if (last && t - last < 1000) { k.gap.push(t - last); if (k.work.length > 6000) k.gap.shift(), k.work.shift(); all.push(t - last); if (all.length > 600) all.shift(); }
-    last = t; began = t; into = k;
+    last = t; began = app.mark; into = k;
     line.port2.postMessage(0);
   };
   app.root.append(el);
