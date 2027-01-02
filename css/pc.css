@@ -182,5 +182,4 @@ body { font-size: 15px; }
 .bt-head { display: flex; align-items: center; gap: 10px; }
 .bt-head .sec-head { margin-right: auto; }
 .bt-head .bar-row { flex: none; }
-.bt-unit .b-stats { grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .modal-card .bt-fuse { width: min(560px, 76vw); }

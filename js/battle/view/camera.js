@@ -19,9 +19,12 @@ export class Camera {
     this.x = clamp(this.x, -m, m); this.z = clamp(this.z, -m, m);
     this.pitch = clamp(this.pitch, 0.32, 1.5); this.dist = clamp(this.dist, 4.5, this.far);
   }
+  /** 화면 크기에 따른 초점 거리. 거리 d에서 칸 하나는 lens / d 만큼 넓게 보입니다. */
+  static fov(w, h) { return w < h ? 0.92 : 0.72; }
+  static lens(w, h) { return h / 2 / Math.tan(Camera.fov(w, h) / 2); }
   update(w, h) {
     const aspect = w / h;
-    const fov = aspect < 1 ? 0.92 : 0.72;
+    const fov = Camera.fov(w, h);
     this.size = [w, h];
     const c = Math.cos(this.pitch);
     const T = [this.x, this.y, this.z];

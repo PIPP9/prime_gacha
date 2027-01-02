@@ -7,7 +7,7 @@ import { SKILLS } from './skills.js';
 import { look } from './sight.js';
 
 /** 규칙의 판. 결과가 달라지게 고치면 올립니다. 판이 다른 화면과 서버는 대전을 시작하지 않습니다. */
-export const RULES = '1';
+export const RULES = '2';
 const WALL = 10;                 // 영역의 내구도 = 10 + 저항
 const GONE = -1;                 // 파괴된 칸
 const LEAD = 3, LEAD_TURNS = 5;
@@ -170,7 +170,34 @@ export function resolve(M, orders) {
     ev.prep.push({ u: u.id, skill: o.skill, at: o.at, r, cells });
   }
 
-  // 2. 이동. 모두 한 걸음씩 동시에 걷습니다.
+  // 2. 공격. 턴이 시작된 자리에서 모두 동시에 합니다. 여기서 쓰러진 유닛은 움직이지 못합니다.
+  const eyes = [0, 1].map((s) => look(F, M.turn, team(M, s), (i) => sideOf(M, i) === s && !sealed(M, i), M.veils.filter((v) => v.side !== s)));
+  const blows = [];
+  for (const u of live()) {
+    const o = act(u);
+    if (o?.skill === 'burst') {
+      const r = span(F, SKILLS.burst.wide);
+      for (const v of live()) if (v.side !== u.side && dist2(n, o.at, v.at) <= r * r + 0.5) blows.push([u, v, Math.round(punch(u) * SKILLS.burst.rate)]);
+      u.cool = SKILLS.burst.wait + 1;
+      ev.cast.push({ u: u.id, skill: 'burst', at: o.at, r, cells: [] });
+      continue;
+    }
+    if (o?.skill || o?.hold) continue;
+    const r = rangeOf(F, u);
+    const can = live().filter((v) => v.side !== u.side && near(n, u.at, v.at, r) && eyes[u.side][v.at]);
+    if (!can.length) continue;
+    const v = can.find((x) => x.id === o?.hit) || can.sort((a, b) => a.hp - b.hp || a.id - b.id)[0];
+    blows.push([u, v, punch(u)]);
+  }
+  for (const [u, v, dmg] of blows) {
+    const e = { from: u.id, to: v.id, dmg, cells: [], hp: 0, back: 0, a: u.at, b: v.at };
+    wound(M, v, dmg, e);
+    if (v.skills.includes('mirror')) { e.back = Math.round(dmg * SKILLS.mirror.rate); u.hp -= e.back; }
+    ev.hits.push(e);
+  }
+  for (const u of live()) if (u.hp <= 0) { u.hp = 0; u.alive = false; ev.dead.push(u.id); }
+
+  // 3. 이동. 모두 한 걸음씩 동시에 걷습니다.
   const at = new Map(live().map((u) => [u.at, u]));
   const plan = new Map();
   for (const u of live()) { const o = act(u); if (!o) continue; if (o.leap >= 0) plan.set(u, { list: [o.leap], leap: true }); else if (o.path.length) plan.set(u, { list: o.path, leap: false }); }
@@ -204,7 +231,7 @@ export function resolve(M, orders) {
     if (tick.moves.length || tick.stops.length) ev.ticks.push(tick);
   }
 
-  // 3. 멈춘 자리에서 한 번 더 봅니다. 멀리서 얻는 능력도 이때 풀립니다.
+  // 4. 멈춘 자리에서 한 번 더 봅니다. 멀리서 얻는 능력도 이때 풀립니다.
   const tries = [];
   for (const u of live()) {
     tries.push([u, u.at, 1]);
@@ -222,34 +249,7 @@ export function resolve(M, orders) {
   grab(M, tries, last.caps);
   if (last.caps.length) ev.ticks.push(last);
 
-  // 4. 공격. 모두 이동이 끝난 자리에서 동시에 합니다.
-  const eyes = [0, 1].map((s) => look(F, M.turn, team(M, s), (i) => sideOf(M, i) === s && !sealed(M, i), M.veils.filter((v) => v.side !== s)));
-  const blows = [];
-  for (const u of live()) {
-    const o = act(u);
-    if (o?.skill === 'burst') {
-      const r = span(F, SKILLS.burst.wide);
-      for (const v of live()) if (v.side !== u.side && dist2(n, o.at, v.at) <= r * r + 0.5) blows.push([u, v, Math.round(punch(u) * SKILLS.burst.rate)]);
-      u.cool = SKILLS.burst.wait + 1;
-      ev.cast.push({ u: u.id, skill: 'burst', at: o.at, r, cells: [] });
-      continue;
-    }
-    if (o?.skill || o?.hold) continue;
-    const r = rangeOf(F, u);
-    const can = live().filter((v) => v.side !== u.side && near(n, u.at, v.at, r) && eyes[u.side][v.at]);
-    if (!can.length) continue;
-    const v = can.find((x) => x.id === o?.hit) || can.sort((a, b) => a.hp - b.hp || a.id - b.id)[0];
-    blows.push([u, v, punch(u)]);
-  }
-  for (const [u, v, dmg] of blows) {
-    const e = { from: u.id, to: v.id, dmg, cells: [], hp: 0, back: 0, a: u.at, b: v.at };
-    wound(M, v, dmg, e);
-    if (v.skills.includes('mirror')) { e.back = Math.round(dmg * SKILLS.mirror.rate); u.hp -= e.back; }
-    ev.hits.push(e);
-  }
-
   // 5. 정리
-  for (const u of live()) if (u.hp <= 0) { u.hp = 0; u.alive = false; ev.dead.push(u.id); }
   for (const u of live()) if (u.cool) u.cool--;
   for (const [i, t] of [...M.seals]) if (t <= M.turn) { M.seals.delete(i); if (M.own[i] > 0) { const w = M.units[M.own[i] - 1]; w.sum += w.bits[F.num[i]]; } }
   for (const [i, t] of [...M.soft]) if (t <= M.turn) M.soft.delete(i);

@@ -8,7 +8,7 @@
 2. 편집 칸에 미리 적힌 것을 **모두 지우고** 아래 한 줄만 붙여 넣습니다.
 
 ```ts
-import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/1e07353eb863fcb13cc43e9bde05bb8f2448d22f/battle/main.js';
+import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/a4f53d7adc9d621e03d0e6693f13b5eacd975ebb/battle/main.js';
 ```
 
 3. 함수 이름을 `battle`로 바꾸고 **Deploy function**을 누릅니다.

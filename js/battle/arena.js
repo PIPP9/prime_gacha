@@ -12,8 +12,8 @@ import { Hands } from './hands.js';
 const LONG = 420;
 
 export class Arena {
-  constructor(host, view, { flat = false, cap = 1.75, low = false, font = '"PG Num", sans-serif', ontap = () => {}, onlong = () => {}, onhover } = {}) {
-    Object.assign(this, { host, view, cap, low, font, ontap, onlong, onhover });
+  constructor(host, view, { flat = false, cap = 1.75, low = false, font = '"PG Num", sans-serif', ontap = () => {}, onlong = () => {}, onhover, onhand = () => {} } = {}) {
+    Object.assign(this, { host, view, cap, low, font, ontap, onlong, onhover, onhand });
     this.canvas = h('canvas.b-field', { 'aria-hidden': 'true' });
     this.tips = h('div.b-tips', { 'aria-hidden': 'true' });
     host.prepend(this.canvas, this.tips);
@@ -56,7 +56,8 @@ export class Arena {
       grab: () => { this.spin = 0; this.slide = null; this.held = true; },
       tap: (p) => this.ontap(this.at(...p)),
       move: free((a, b, mouse) => {
-        if (mouse) { this.pan(b[0] - a[0], b[1] - a[1]); return; }
+        if (mouse) { this.onhand('move'); this.pan(b[0] - a[0], b[1] - a[1]); return; }
+        this.onhand('move');
         const { cam } = this, x = cam.x, z = cam.z, now = performance.now(), dt = Math.max(8, now - last) / 1000;
         this.#grip();
         this.drag(a, b);
@@ -65,6 +66,7 @@ export class Arena {
         last = now;
       }),
       orbit: free((dx, dy, mouse) => {
+        this.onhand('turn');
         const { cam } = this, k = 4.2 / Math.min(700, this.size[0]);
         this.#grip();
         cam.yaw -= dx * k; cam.pitch += dy * k * 0.75;
@@ -73,6 +75,7 @@ export class Arena {
       }),
       // 두 손가락 사이의 땅이 그 자리에 머물게 다가가고 돕니다.
       pinch: free((k, a, p, q) => {
+        this.onhand('turn');
         const { cam } = this;
         this.#grip();
         cam.update(...cam.size);
@@ -101,7 +104,7 @@ export class Arena {
     const up = (e) => { clearTimeout(timer); H.up(e.pointerId, e.type === 'pointerup'); this.held = H.count > 0; };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.free) { this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0018)); this.cam.clamp(); } }, { passive: false });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.free) { this.onhand('turn'); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0018)); this.cam.clamp(); } }, { passive: false });
   }
   /** 손이 닿으면 스스로 움직이던 카메라를 그 자리에서 멈춥니다. */
   #grip() { to(this.cam, this.cam.get(['x', 'z', 'yaw', 'pitch', 'dist']), 0); }
@@ -134,7 +137,7 @@ export class Arena {
   zoom(k) { this.cam.dist = clamp(this.cam.dist * k, 4.5, this.cam.far); this.touched = true; }
 
   /** 카메라를 칸 앞으로 옮깁니다. */
-  look(i, { dist, ms = 620, pitch, yaw } = {}) {
+  look(i, { dist, ms = 620, pitch, yaw, fy } = {}) {
     this.slide = null;
     const p = this.cam.spot(i), { cam } = this;
     const [w, hh] = this.size;
@@ -143,6 +146,7 @@ export class Arena {
     // 아래쪽 판에 가리지 않도록 조금 위로 올려 봅니다.
     if (dist) aim.dist = Math.min(dist, this.cam.far);
     if (pitch) aim.pitch = pitch;
+    if (fy !== undefined) aim.fy = fy;
     if (yaw !== undefined) aim.yaw = yaw;
     return to(cam, aim, clock.reduced ? 1 : ms, ease.inOut);
   }
@@ -150,11 +154,13 @@ export class Arena {
   sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, [l, t, r, b] = this.board.box || [0.12, 0.16, 0.88, 0.78]; return !!p && p[0] > w * l && p[0] < w * r && p[1] > hh * t && p[1] < hh * b; }
   /** 화면의 모양이 바뀌었을 때(가로세로 돌리기), 보던 곳은 그대로 두고 새 판에 가리지 않는 자리로 옮깁니다. */
   refit(f) {
-    const { board, cam } = this, was = board.wide || 1;
-    Object.assign(board, f);
-    if (this.free) to(cam, { fx: board.shift || 0, fy: board.lift || 0, dist: clamp(cam.dist * (board.wide || 1) / was, 4.5, cam.far) }, clock.reduced ? 1 : 320, ease.inOut);
+    const { board, cam } = this, was = board.reach();
+    Object.assign(board, f, { size: this.size });
+    const k = board.reach() / was;                 // 칸이 보이는 크기를 그대로 지킵니다.
+    if (this.free) to(cam, { fx: board.shift || 0, fy: board.lift || 0, dist: clamp(cam.dist * k, 4.5, cam.far) }, clock.reduced ? 1 : 320, ease.inOut);
+    return k;
   }
-  home(ms = 700) { this.slide = null; const { cam, board } = this; const now = cam.get(); board.home(); const h2 = cam.get(); cam.mix(now, now, 1); const yaw = h2.yaw + Math.round((now.yaw - h2.yaw) / (Math.PI * 2)) * Math.PI * 2; return to(cam, { ...h2, yaw }, clock.reduced ? 1 : ms, ease.inOut); }
+  home(ms = 700) { this.slide = null; this.onhand('home'); const { cam, board } = this; const now = cam.get(); board.home(); const h2 = cam.get(); cam.mix(now, now, 1); const yaw = h2.yaw + Math.round((now.yaw - h2.yaw) / (Math.PI * 2)) * Math.PI * 2; return to(cam, { ...h2, yaw }, clock.reduced ? 1 : ms, ease.inOut); }
   turn(d) { const q = Math.PI / 2; const want = (Math.round(this.cam.yaw / q) + d) * q; return to(this.cam, { yaw: want }, 380, ease.out); }
 
   /** 칸 위에 글자를 띄웁니다. */
@@ -162,11 +168,22 @@ export class Arena {
     if (!this.tips) return;
     const el = h(`b.b-float${cls}`, text);
     this.tips.append(el);
-    const f = { at, el, t: 0, life: cls.includes('name') ? 1.3 : 1 };
+    const f = { at, el, t: 0, life: cls.includes('name') ? 1.3 : cls.includes('hit') ? 1.25 : 1, side: cls.includes('hit') ? this.#side(at) : 0 };
     this.floats.add(f);
     this.#pin(f);
   }
-  #pin(f) { const p = this.cam.vp && this.cam.project([f.at[0], f.at[1] + 0.25 + f.t * 0.75, f.at[2]]); const k = this.size[0] / (this.cam.size?.[0] || 1); f.el.style.transform = p ? `translate(${(p[0] * k).toFixed(1)}px, ${(p[1] * k).toFixed(1)}px) translate(-50%, -100%)` : 'translate(-999px, 0)'; f.el.style.opacity = f.t > f.life * 0.65 ? String(1 - (f.t / f.life - 0.65) / 0.35) : 1; }
+  /** 깎인 양은 이름표를 가리지 않게 옆에 둡니다. 오른쪽에 다른 소수가 붙어 있으면 왼쪽에 둡니다. */
+  #side(at) {
+    const p = this.cam.vp && this.cam.project(at); if (!p) return 1;
+    const k = this.size[0] / (this.cam.size?.[0] || 1);
+    for (const g of this.board.figs.values()) {
+      const q = this.cam.project([g.at[0], at[1], g.at[2]]); if (!q) continue;
+      const dx = (q[0] - p[0]) * k;
+      if (dx > 12 && dx < 120 && Math.abs(q[1] - p[1]) * k < 26) return -1;
+    }
+    return 1;
+  }
+  #pin(f) { const p = this.cam.vp && this.cam.project([f.at[0], f.at[1] + 0.25 + f.t * (f.side ? 0.2 : 0.75), f.at[2]]); const k = this.size[0] / (this.cam.size?.[0] || 1); f.el.style.transform = p ? `translate(${(p[0] * k).toFixed(1)}px, ${(p[1] * k).toFixed(1)}px) ${f.side ? `translate(${f.side > 0 ? '34px' : 'calc(-100% - 34px)'}, -70%)` : 'translate(-50%, -100%)'}` : 'translate(-999px, 0)'; f.el.style.opacity = f.t > f.life * 0.65 ? String(1 - (f.t / f.life - 0.65) / 0.35) : 1; }
 
   frame(ms) {
     if (this.lost) return;

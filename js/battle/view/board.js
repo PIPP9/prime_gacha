@@ -5,6 +5,7 @@ import { short } from '../../ui/common/parts.js';
 import { might } from '../rules/match.js';
 import { Camera, STEP } from './camera.js';
 import { MARK } from '../mark.js';
+import { covers } from '../cover.js';
 
 const QUARTER = Math.PI / 2;
 
@@ -30,7 +31,9 @@ export class Board {
   rebind(gfx) { const { v } = this.gfx; this.gfx = gfx; gfx.field(this.F); Object.assign(gfx.v, v); this.names = ''; this.sync(true); this.#stamp(new Set(this.marks.keys())); }
 
   /** 내 진영 뒤에서 상대 쪽을 봅니다. */
-  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: 0, z: s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: 0.92, dist: Math.min(26, Math.max(17, n * 0.5)) * (this.wide || 1), fx: this.shift || 0, fy: this.lift || 0 }); }
+  /** 평소에 보는 거리. cell은 그때 칸 하나가 화면에서 차지할 폭입니다. */
+  reach() { return this.cell ? Camera.lens(...this.size) / this.cell : Math.min(26, Math.max(17, this.F.n * 0.5)); }
+  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: 0, z: s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1) - (this.cell ? 1.5 : 0)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: this.pitch || 0.92, dist: this.reach(), fx: this.shift || 0, fy: this.lift || 0 }); }
 
   #tags() {
     const list = this.view.units.filter(Boolean);
@@ -44,7 +47,7 @@ export class Board {
     if (this.figs.has(id)) return this.figs.get(id);
     const u = this.view.units[id];
     const G = GRADES[u.grade];
-    const f = { id, sides: G.sides, grade: u.grade, team: u.side === this.view.side ? 0 : 1, at: [0, 0, 0], alpha: 0, show: 0, scale: 1, hp: 1, want: 1, hot: 0, crack: 0, lean: 0, tag: -1 };
+    const f = { id, sides: G.sides, grade: u.grade, team: u.side === this.view.side ? 0 : 1, at: [0, 0, 0], alpha: 0, show: 0, scale: 1, hp: 1, want: 1, guard: 0, cover: 0, hot: 0, crack: 0, lean: 0, tag: -1 };
     this.figs.set(id, f);
     return f;
   }
@@ -63,6 +66,7 @@ export class Board {
     for (const i of V.seals.keys()) S[i * 4] |= 4;
     for (const i of V.soft.keys()) S[i * 4] |= 8;
     gfx.upload('state');
+    this.cover = covers(V);
     for (const u of V.units) {
       if (!u) continue;
       const f = this.fig(u.id);
@@ -70,7 +74,8 @@ export class Board {
       if (on) { const p = this.cam.spot(u.at); if (!f.moving) { f.at = [...p]; f.ground = p[1]; } }
       f.show = on ? 1 : 0;
       f.want = clamp(u.hp / u.full);
-      if (instant) { f.alpha = f.show; f.hp = f.want; }
+      f.cover = this.cover.get(u.id) || 0;
+      if (instant) { f.alpha = f.show; f.hp = f.want; f.guard = f.cover; }
     }
     this.#tags();
     if (instant) { for (let i = 0; i < F.N; i++) this.lit[i] = V.vis[i] && V.turn ? 1 : V.turn ? 0 : 1; this.#glow(true); } else this.busy = 1;
@@ -124,6 +129,7 @@ export class Board {
     for (const f of this.figs.values()) {
       f.alpha = Math.abs(f.show - f.alpha) < 0.01 ? f.show : lerp(f.alpha, f.show, k);
       f.hp = lerp(f.hp, f.want, 1 - Math.exp(-dt * 4));
+      f.guard = Math.abs(f.cover - f.guard) < 0.5 ? f.cover : lerp(f.guard, f.cover, 1 - Math.exp(-dt * 5));
       f.hot = Math.max(0, f.hot - dt * 2.4);
       f.pick = f.id === this.picked;
       if (f.alpha < 0.01) continue;
