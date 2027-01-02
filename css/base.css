@@ -311,7 +311,7 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 .sp-t { display: grid; min-width: 0; }
 .sp-t small { font-size: 12px; color: var(--ink2); }
 .sp-t strong { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
-.sp-t b { font: 700 18px/1.2 var(--num); color: var(--gi); }
+.sp-t b { flex: none; font: 700 18px/1.2 var(--num); color: var(--gi); }
 .sp-t i { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
 .sm-spot p { grid-column: 2; font-size: 13px; line-height: 1.4; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .plate.open .pl-in { transform: rotateY(180deg); }
