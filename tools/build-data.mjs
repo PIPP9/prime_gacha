@@ -1,8 +1,9 @@
 // data/primes.json을 만듭니다.  실행: node tools/build-data.mjs
 // 특징이나 이야기를 고친 뒤 한 번 돌리면 개수, 가중치, 등급이 전부 다시 계산됩니다.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { FEATURES, CATEGORIES, POOL_LIMIT, S, indexOf, isPrime } from './features.mjs';
 import { STORIES, STORY_KINDS, EXTRA } from './stories.mjs';
+import { KNOWN_ORDER } from './more.mjs';
 import { GRADES } from '../js/core/grades.js';
 
 const log = (...a) => { if (!process.argv.includes('--quiet')) console.log(...a); };
@@ -18,13 +19,16 @@ for (const v of [...STORIES.map((s) => s[0]), ...EXTRA]) {
 const pool = [...set].sort((a, b) => (a < b ? -1 : 1));
 const xs = pool.map((p) => {
   const s = String(p);
-  return { p, s, d: [...s].map(Number), n: p <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(p) : 0, idx: indexOf.get(Number(p)) || 0 };
+  return { p, s, d: [...s].map(Number), n: p <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(p) : 0, idx: indexOf.get(Number(p)) || KNOWN_ORDER[s] || 0 };
 });
 const at = new Map(pool.map((p, i) => [String(p), i]));
 
 // 2. 특징별로 해당하는 소수를 모두 찾고, 그 개수로 가중치를 매깁니다.
 const N = pool.length;
 const weight = (count) => Math.round(10 * Math.log2(N / count));
+// 소수를 더하면 어떤 특징은 흔해져 가중치가 내려갑니다. 이미 획득한 소수의 값과 등급이 떨어지지 않도록,
+// 처음 공개한 날의 가중치(first-weights.json)보다는 내려가지 않게 합니다.
+const FIRST = JSON.parse(readFileSync(new URL('./first-weights.json', import.meta.url), 'utf8'));
 const feats = [];
 for (const f of FEATURES) {
   const members = [];
@@ -36,7 +40,7 @@ for (const f of FEATURES) {
     if (f.notes && note) notes[i] = note;
   });
   if (!members.length) throw new Error(`해당하는 소수가 없습니다: ${f.id}`);
-  feats.push({ id: f.id, cat: f.cat, name: f.name, desc: f.desc, count: members.length, w: weight(members.length), members, notes });
+  feats.push({ id: f.id, cat: f.cat, name: f.name, desc: f.desc, count: members.length, w: Math.max(weight(members.length), FIRST[f.id] || 0), members, notes });
 }
 for (const [n, kind, name, desc] of STORIES) {
   if (!STORY_KINDS[kind]) throw new Error(`모르는 종류: ${kind}`);

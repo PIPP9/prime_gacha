@@ -19,14 +19,14 @@ test('사이트가 읽은 값이 계산 도구의 값과 같다', () => {
 test('확률의 합은 100', () => assert.ok(Math.abs(GRADES.reduce((a, g) => a + g.rate, 0) - 100) < 1e-9));
 test('긴 뽑기에서 확률과 천장을 지킨다', () => {
   const rnd = seeded(5);
-  let pity = { 4: 0, 5: 0 };
-  const c = [0, 0, 0, 0, 0, 0];
-  const since = { 4: 0, 5: 0 };
+  let pity = { 4: 0, 5: 0, 6: 0 };
+  const c = GRADES.map(() => 0);
+  const since = { 4: 0, 5: 0, 6: 0 };
   const N = 300000;
   for (let i = 0; i < N; i++) {
     const r = pull(pool, pity, 1, rnd); pity = r.pity;
     const g = pool.grade[r.primes[0]]; c[g]++;
-    for (const k of [4, 5]) { since[k] = g >= k ? 0 : since[k] + 1; assert.ok(since[k] < PITY[k]); }
+    for (const k of [4, 5, 6]) { since[k] = g >= k ? 0 : since[k] + 1; assert.ok(since[k] < PITY[k]); }
   }
   const pct = c.map((v) => (100 * v) / N);
   console.log('천장 포함 실제 확률', pct.map((v) => v.toFixed(2)).join(' '));
@@ -69,4 +69,12 @@ test('대표 소수는 획득한 소수만 설정할 수 있고, 다시 누르�
   s.setFace(i); assert.equal(s.face, i); assert.equal(repair(s.s).face, pool.nums[i]);
   s.setFace(i); assert.equal(s.face, -1);
   assert.equal(repair({ ...fresh(), face: '7' }).face, '');
+});
+
+test('무한 등급이 없던 기록은 특이점까지 남은 횟수가 그대로이다', () => {
+  const was = { ...fresh(), pity: { 4: 3, 5: 200 }, tally: [1, 1, 1, 1, 1, 1] };
+  const s = repair(was);
+  assert.equal(PITY[5] - s.pity[5], 211 - 200); assert.deepEqual([s.pity[4], s.pity[6]], [3, 200]);
+  assert.deepEqual(s.tally, [1, 1, 1, 1, 1, 1, 0]);
+  assert.deepEqual(repair(s).pity, s.pity);
 });

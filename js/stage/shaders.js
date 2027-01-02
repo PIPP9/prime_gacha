@@ -34,7 +34,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUv=p;gl_Position=vec4
 
 export const BG_FS = `${HEAD}
 in vec2 vUv; out vec4 o;
-uniform float uTime,uAspect,uDim,uTintAmt; uniform vec3 uTint; uniform vec2 uFocus;
+uniform float uTime,uAspect,uDim,uTintAmt,uIri; uniform vec3 uTint; uniform vec2 uFocus;
 float slab(vec2 p,float ang,float off,float w){vec2 n=vec2(cos(ang),sin(ang));return dot(p,n)-off-w*0.;}
 void main(){
   vec2 p=(vUv-.5)*vec2(uAspect,1.);
@@ -60,6 +60,16 @@ void main(){
   float glow=exp(-dot(p-f,p-f)*3.2);
   c=mix(c,mix(c,vec3(1.),.5),glow*.55);
   c=mix(c,c*mix(vec3(1.),uTint*1.25+.12,.7),uTintAmt*(.25+.55*glow));
+  // 무한: 결정을 중심으로 열일곱 갈래로 나뉜 프리즘 빛이 하늘을 천천히 돕니다.
+  float e=clamp((uIri-1.)*3.4,0.,1.)*uTintAmt;
+  if(e>.001){
+    vec2 g=p-f; float gr=length(g); float ga=gr<1e-4?0.:atan(g.y,g.x)+uTime*.03;
+    float k=ga*17./6.2832; float cell=floor(k); float fr=fract(k);
+    vec3 sp=.5+.5*cos(6.283*(vec3(.02,.20,.40)+cell*.23+gr*.55-uTime*.02));
+    vec3 pr=mix(vec3(.40,.66,1.04),vec3(1.10,1.02,1.14),sp);
+    c=mix(c,c*pr*1.02,e*(.35+.60*smoothstep(.05,.6,gr)));
+    c+=vec3(.75,.9,1.)*exp(-min(fr,1.-fr)*gr*260.)*e*.22*smoothstep(.1,.4,gr);
+  }
   // 추첨 중에는 푸른 저녁빛으로 내려가 빛이 돋보이게 합니다.
   vec3 dusk=mix(vec3(.16,.30,.60),vec3(.38,.60,.92),smoothstep(-.5,.5,p.y))*(.75+.5*glow)*mix(vec3(1.),uTint*1.6+.2,.35*uTintAmt);
   c=mix(c,dusk+c*.10,uDim*.86);

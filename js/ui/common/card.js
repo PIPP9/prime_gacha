@@ -35,7 +35,7 @@ export function drawCard(app, i, canvas = document.createElement('canvas')) {
 
   const stage = new FlatStage(canvas);
   stage.angle = 0.42;
-  Object.assign(stage.v, { sides: G.sides, tint: [...G.tint], tintAmt: 0.75, iri: G.iri, scale: 1, pitch: 0.3, dist: 9, fy: 0.42, ring: 1, rays: 0.3, floorA: 0.5 });
+  Object.assign(stage.v, { sides: G.sides, tint: [...G.tint], tintAmt: 0.75, iri: G.iri, scale: 1, pitch: 0.3, dist: 9, fy: 0.42, ring: 1, rays: 0.3, floorA: 0.5, loop: G.iri > 1 ? 0.86 : 0 });
   stage.resize(W, H, 1);
   stage.render(0);
   const x = canvas.getContext('2d');

@@ -3,7 +3,9 @@ import { GRADES } from './grades.js';
 export const COST = 100;
 export const MULTI = 11;            // 11연: 11번 뽑고 10번 값만 냅니다.
 export const MULTI_COST = 1000;
-export const PITY = { 4: 61, 5: 211 }; // 등급 번호 → 이 횟수 안에 반드시 나옵니다.
+export const PITY = { 4: 61, 5: 307, 6: 997 }; // 등급 번호 → 이 횟수 안에 그 등급 이상이 반드시 나옵니다.
+export const PITY_OLD = { 4: 61, 5: 211 };     // 무한 등급이 생기기 전의 규칙. 서버를 새로 바꾸기 전까지 화면에 보여 줄 값입니다.
+const STEPS = Object.keys(PITY).map(Number).sort((a, b) => b - a); // 높은 등급부터
 export const MULTI_FLOOR = 2;       // 11연에서는 프리즘 이상이 하나 이상 나옵니다.
 
 /** 0 이상 1 미만의 난수. 브라우저의 암호용 난수를 씁니다. */
@@ -22,19 +24,16 @@ const roll = (rnd, floor) => {
 
 /**
  * 뽑기 결과를 정합니다. 상태를 바꾸지 않고 새 천장 값을 함께 돌려줍니다.
- * @param {{4:number,5:number}} pity 마지막으로 그 등급 이상이 나온 뒤 뽑은 횟수
+ * @param {{4:number,5:number,6:number}} pity 마지막으로 그 등급 이상이 나온 뒤 뽑은 횟수
  */
 export function pull(pool, pity, count, rnd = random) {
-  const p = { 4: pity[4] || 0, 5: pity[5] || 0 };
+  const p = Object.fromEntries(STEPS.map((k) => [k, pity[k] || 0]));
   const out = [];
   for (let i = 0; i < count; i++) {
-    let floor = 0;
-    if (p[5] + 1 >= PITY[5]) floor = 5;
-    else if (p[4] + 1 >= PITY[4]) floor = 4;
-    else if (count >= MULTI && i === count - 1 && !out.some((x) => pool.grade[x] >= MULTI_FLOOR)) floor = MULTI_FLOOR;
+    let floor = STEPS.find((k) => p[k] + 1 >= PITY[k]) || 0;
+    if (!floor && count >= MULTI && i === count - 1 && !out.some((x) => pool.grade[x] >= MULTI_FLOOR)) floor = MULTI_FLOOR;
     const g = roll(rnd, floor);
-    p[4] = g >= 4 ? 0 : p[4] + 1;
-    p[5] = g >= 5 ? 0 : p[5] + 1;
+    for (const k of STEPS) p[k] = g >= k ? 0 : p[k] + 1;
     const list = pool.byGrade[g];
     out.push(list[Math.floor(rnd() * list.length)]);
   }

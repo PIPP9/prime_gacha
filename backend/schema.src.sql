@@ -41,7 +41,7 @@ create table if not exists public.players (
   pity4       integer not null default 0,
   pity5       integer not null default 0,
   pulls       integer not null default 0,
-  tally       integer[] not null default '{0,0,0,0,0,0}',
+  tally       integer[] not null default '{0,0,0,0,0,0,0}',
   day         text not null default '',
   streak      integer not null default 0,
   days        integer not null default 0,
@@ -162,6 +162,24 @@ begin
 end $$;
 
 /*@CATALOG@*/
+
+-- 무한 등급이 생기면서 바뀐 것을 한 번만 옮깁니다. pity6 칸이 있으면 이미 옮긴 것입니다.
+--  천장: 특이점은 남은 횟수가 그대로이도록 옮기고, 무한은 남아 있는 뽑기 기록에서 마지막 무한 뒤의 횟수를 셉니다.
+--  등급별 횟수: 특이점으로 셌던 것 가운데 지금 무한인 소수의 몫을 옮기고, 디스코드 역할도 새로 맞춥니다.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'players' and column_name = 'pity6') then return; end if;
+  alter table public.players add column pity6 integer not null default 0;
+  alter table public.players alter column tally set default '{0,0,0,0,0,0,0}';
+  update public.players p set
+    pity6 = least(@PITY6@ - 1, greatest(p.pity5, (select count(*) from public.draws d where d.user_id = p.user_id and d.id > coalesce((select max(e.id) from public.draws e join game.primes x using (n) where e.user_id = p.user_id and x.grade = 6), 0)))),
+    pity5 = p.pity5 + @PITY_MOVED@,
+    tally = p.tally[1:5] || array[p.tally[6] - m.c, m.c]
+  from (select q.user_id, least(q.tally[6], coalesce((select sum(k.copies) from public.collection k join game.primes x using (n) where k.user_id = q.user_id and x.grade = 6), 0))::integer as c from public.players q) m
+  where m.user_id = p.user_id;
+  insert into game.outbox (kind, user_id)
+    select 'role', p.user_id from public.players p join public.profiles f using (user_id) where p.tally[7] > 0 and f.discord_id is not null and exists (select 1 from game.bot where data ? 'guild_id');
+end $$;
 
 /*@BATTLE_TABLES@*/
 
@@ -297,11 +315,12 @@ begin
   select coalesce(max(o), 0) into best from unnest(p.tally) with ordinality x (v, o) where v > 0;
 
   for i in 1..p_count loop
-    lo := case when p.pity5 + 1 >= @PITY5@ then 5 when p.pity4 + 1 >= @PITY4@ then 4 when p_count = @MULTI@ and i = p_count and not hit then @MULTI_FLOOR@ else 0 end;
+    lo := case when p.pity6 + 1 >= @PITY6@ then 6 when p.pity5 + 1 >= @PITY5@ then 5 when p.pity4 + 1 >= @PITY4@ then 4 when p_count = @MULTI@ and i = p_count and not hit then @MULTI_FLOOR@ else 0 end;
     lv := game.roll(lo);
     hit := hit or lv >= @MULTI_FLOOR@;
     p.pity4 := case when lv >= 4 then 0 else p.pity4 + 1 end;
     p.pity5 := case when lv >= 5 then 0 else p.pity5 + 1 end;
+    p.pity6 := case when lv >= 6 then 0 else p.pity6 + 1 end;
     f := floor(game.rnd() * (select count(*) from game.primes x where x.grade = lv))::integer;
     select x.n into strict pick from game.primes x where x.grade = lv and x.spot = f;
     grades := grades || lv; nums := nums || pick;
@@ -321,9 +340,9 @@ begin
 
   p.photon := p.photon + back; p.pulls := p.pulls + p_count; p.rev := p.rev + 1;
   p.last_key := p_key;
-  p.last_result := game.head(p) || jsonb_build_object('pity', jsonb_build_object('4', p.pity4, '5', p.pity5), 'pulls', p.pulls, 'refund', back, 'items', items, 'time', game.ms(t));
+  p.last_result := game.head(p) || jsonb_build_object('pity', jsonb_build_object('4', p.pity4, '5', p.pity5, '6', p.pity6), 'pulls', p.pulls, 'refund', back, 'items', items, 'time', game.ms(t));
   perform game.why('draw:' || p_count || ':' || back);   -- 뽑은 수와 돌려받은 광자
-  update public.players set photon = p.photon, at = p.at, pity4 = p.pity4, pity5 = p.pity5, pulls = p.pulls, tally = p.tally, rev = p.rev, last_key = p.last_key, last_result = p.last_result, updated_at = t where user_id = p_user;
+  update public.players set photon = p.photon, at = p.at, pity4 = p.pity4, pity5 = p.pity5, pity6 = p.pity6, pulls = p.pulls, tally = p.tally, rev = p.rev, last_key = p.last_key, last_result = p.last_result, updated_at = t where user_id = p_user;
   insert into game.draw_keys values (p_user, p_key, p.last_result, t);
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
 
@@ -371,7 +390,7 @@ create or replace function game.progress(p_user uuid, p_id text) returns bigint 
     when p_id = 'copy5' then (select coalesce(max(copies), 0) from public.collection where user_id = p_user)
     when p_id = 'tiny' then (select count(*) from public.collection where user_id = p_user and n in ('2', '3', '5', '7'))
     when p_id ~ '^own\d+$' then (select count(*) from public.collection c join game.primes x using (n) where c.user_id = p_user)
-    when p_id in ('g3', 'g4', 'g5', 'g5x7') then (select count(*) from public.collection c join game.primes x using (n) where c.user_id = p_user and x.grade = substr(p_id, 2, 1)::integer)
+    when p_id in ('g3', 'g4', 'g5', 'g5x7', 'g6') then (select count(*) from public.collection c join game.primes x using (n) where c.user_id = p_user and x.grade >= substr(p_id, 2, 1)::integer)
     when p_id in ('twin', 'palin', 'emirp', 'date') then (select count(*) from public.collection c join game.primes x using (n) where c.user_id = p_user and (select k from game.features where id = p_id) = any (x.tags))
     when p_id in ('story7', 'story31', 'seen53', 'seen101') then (
       select count(distinct f.k) from public.collection c join game.primes x using (n) cross join lateral unnest(x.tags) u (k) join game.features f on f.k = u.k
@@ -461,7 +480,7 @@ begin
   insert into public.players (user_id, photon) values (p_user, @START@) on conflict (user_id) do nothing;
   p := game.lock_player(p_user);
   return game.head(p) || jsonb_build_object(
-    'v', 1, 'created', game.ms(p.created_at), 'updated', game.ms(p.updated_at), 'pity', jsonb_build_object('4', p.pity4, '5', p.pity5), 'pulls', p.pulls, 'tally', to_jsonb(p.tally),
+    'v', 1, 'created', game.ms(p.created_at), 'updated', game.ms(p.updated_at), 'pity', jsonb_build_object('4', p.pity4, '5', p.pity5, '6', p.pity6), 'pulls', p.pulls, 'tally', to_jsonb(p.tally),
     'daily', jsonb_build_object('day', p.day, 'streak', p.streak, 'total', p.days), 'done', p.done, 'face', p.face, 'guest', d.id is null,
     'own', (select coalesce(jsonb_object_agg(n, jsonb_build_array(copies, game.ms(first_at))), '{}') from public.collection where user_id = p_user),
     'log', (select coalesce(jsonb_agg(jsonb_build_array(n, game.ms(at), is_new::integer) order by id), '[]') from public.draws where user_id = p_user)) || game.grown(p_user);
@@ -490,7 +509,7 @@ begin
   select * into p from public.players where user_id = p_user;
   p := game.settle(p);
   return (select jsonb_build_object('discord', x.discord_id, 'name', x.name) from public.profiles x where x.user_id = p_user) || jsonb_build_object(
-    'photon', p.photon, 'pity4', p.pity4, 'pity5', p.pity5, 'pulls', p.pulls, 'day', p.day, 'streak', p.streak, 'days', p.days,
+    'photon', p.photon, 'pity4', p.pity4, 'pity5', p.pity5, 'pity6', p.pity6, 'pulls', p.pulls, 'day', p.day, 'streak', p.streak, 'days', p.days,
     'quiet', p.quiet, 'blocked', p.blocked, 'created', game.ms(p.created_at), 'updated', game.ms(p.updated_at),
     'best', (select coalesce(max(o), 0) - 1 from unnest(p.tally) with ordinality x (v, o) where v > 0), 'face', p.face,
     'own', (select count(*) from public.collection where user_id = p_user), 'total', (select count(*) from game.primes),

@@ -109,7 +109,7 @@ it('게스트의 소식은 디스코드에 쌓이지 않고, 로그인하면 역
   await q(`update game.bot set data = '{"guild_id": "1"}' where id`);
   await q('delete from game.outbox where true');
   const a = await user(); await call(a, 'game_state');
-  await q('update public.players set photon = 1000000, pity5 = 210 where user_id = $1', [a]);
+  await q('update public.players set photon = 1000000, pity5 = 306 where user_id = $1', [a]);
   await call(a, 'game_draw', [1, randomUUID()]);
   assert.deepEqual(await q('select kind from game.outbox'), []);
   await join(a, '550'); await call(a, 'game_state'); await call(a, 'game_state');

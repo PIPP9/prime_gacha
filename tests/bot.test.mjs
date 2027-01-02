@@ -443,7 +443,7 @@ it('광자를 주고 거두면 누가 왜 했는지 남고, 같은 요청은 한
 
 it('봇으로 한 일은 모두 장부에 까닭이 남고, 몰래 고친 계정만 점검에 나온다', async () => {
   // 앞의 시험들이 데이터베이스를 직접 고쳤으니 장부를 새로 시작합니다.
-  const clean = async () => { await q(`delete from public.draws`); await q(`delete from public.collection`); await q(`update public.players set pulls = 0, tally = '{0,0,0,0,0,0}', photon = 5900, at = now()`); await q('delete from game.ledger'); await q(`insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players`); };
+  const clean = async () => { await q(`delete from public.draws`); await q(`delete from public.collection`); await q(`update public.players set pulls = 0, tally = '{0,0,0,0,0,0,0}', photon = 5900, at = now()`); await q('delete from game.ledger'); await q(`insert into game.ledger (user_id, at, why, amount, before, after, pulls) select user_id, at, 'open', 0, photon, photon, pulls from public.players`); };
   await clean();
   for (const x of [cmd('뽑기', { 횟수: 11 }), cmd('뽑기'), { custom_id: 'claim' }, cmd('출석')]) await press('500', x);
   await press('501', ops('광자', { 유저: '500', 수량: 700, 이유: '시험' }));
