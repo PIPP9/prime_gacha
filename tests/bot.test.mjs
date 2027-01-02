@@ -15,6 +15,8 @@ import { pick, todayPost } from '../bot/feed.js';
 import { wanted } from '../bot/roles.js';
 import { inputs } from '../bot/staff.js';
 import { num, safe } from '../bot/text.js';
+import { reason } from '../bot/connect.js';
+import { DiscordError } from '../bot/discord.js';
 
 const { PGlite } = await import('@electric-sql/pglite').catch(() => ({}));
 const it = (name, fn) => test(name, { skip: PGlite ? false : 'PGlite가 없습니다' }, fn);
@@ -106,11 +108,12 @@ function checkCommands(list) {
 }
 
 // ── 데이터베이스와 봇 ──
-let db, dbDown = false;
+let db, dbDown = false, refuse = null;
 const q = async (s, p) => (await db.query(s, p)).rows;
 async function rpc(body, headers) {
   if (headers.apikey !== 'sb_secret_시험') return [401, { message: 'Invalid API key' }];
   if (dbDown) return [404, { message: 'Could not find the function', code: 'PGRST202' }];
+  const no = refuse?.(body.p_op, body.p); if (no) return [400, no];
   try { return [200, await db.transaction(async (t) => { await t.exec('set local role service_role'); return (await t.query('select public.bot_api($1, $2) r', [body.p_op, body.p])).rows[0].r; })]; } catch (e) { return [400, { message: e.message, code: e.code, details: e.detail }]; }
 }
 const res = (status, x) => new Response(status === 204 ? null : JSON.stringify(x), { status });
@@ -183,6 +186,8 @@ test('오늘의 소수는 날마다 바뀌고, 달력에 있는 날은 그 수�
 
 test('꾸밈 문자가 든 이름과 아주 긴 수', () => {
   assert.equal(safe('**관리자** <@1>'), '\\*\\*관리자\\*\\* \\<\\@1\\>');
+  assert.equal(reason(new DiscordError(`응답 401 ${'M'.repeat(24)}.${'a'.repeat(40)}`, 401)), '응답 401 …');
+  assert.equal(reason(new TypeError('비밀이 섞였을 수 있는 글')), 'TypeError');
   assert.equal(num('1031'), '1,031');
   assert.ok(num('9'.repeat(200)).length < 40);
   assert.deepEqual(wanted({ best: -1, own: 0 }), []);
@@ -215,7 +220,15 @@ it('주소를 열면 모자란 것을 알려 주고, 다 있으면 등록한 뒤
   bot = make('틀린토큰');
   assert.match(await (await open()).text(), /토큰이 맞지 않아요/);
   bot = make();
-  assert.equal((await open()).status, 429);          // 1분에 한 번만 일합니다.
+  assert.equal((await open()).status, 429);          // 실패한 뒤에는 10초를 기다립니다.
+  // 데이터베이스나 디스코드가 도중에 거절해도 빈 화면이 아니라 까닭이 나오고, 10초 뒤에 다시 할 수 있습니다.
+  const wait = () => q(`update game.bot set data = data || jsonb_build_object('connect_at', (data ->> 'connect_at')::bigint - 11) where id`);
+  await wait(); refuse = (op, p) => op === 'configure' && p.verify_key && { message: 'UPDATE requires a WHERE clause', code: '21000' };
+  const stopped = await open();
+  assert.equal(stopped.status, 502); assert.match(await stopped.text(), /멈췄어요[^]*UPDATE requires a WHERE clause/);
+  refuse = null; await wait(); d.fail = (m, p) => m === 'PUT' && p.endsWith('/commands');
+  assert.match(await (await open()).text(), /등록하지 못했어요[^]*디스코드 응답 500/);
+  d.fail = null;
   const pass = () => q(`update game.bot set data = data - 'connect_at'`);
   await pass();
   let r = await open();
