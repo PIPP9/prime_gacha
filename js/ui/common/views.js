@@ -7,7 +7,7 @@ import { priced, reprice } from './price.js';
 import { GRADES } from '../../core/grades.js';
 import { COST, MULTI, MULTI_COST, PITY } from '../../core/gacha.js';
 import { CHARGE, fresh } from '../../core/store.js';
-import { eun } from './filters.js';
+import { josa } from './josa.js';
 
 const SLICES = 7;
 
@@ -223,7 +223,7 @@ export function rewardView(app) {
     const list = app.store.achievements().sort((a, b) => b.ready - a.ready || a.done - b.done || b.now / b.goal - a.now / a.goal);
     el.replaceChildren(
       h(`section.daily.panel${t.prime ? '.prime' : ''}`, h('div', h('small', day), h('h3', t.prime ? '오늘은 소수의 날' : '오늘의 출석'),
-        h('p', t.prime ? `${eun(t.day)} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`),
+        h('p', t.prime ? `${josa(t.day, '은')} 소수예요. 오늘은 광자가 두 배예요.` : `${t.day} = ${t.factors.join(' × ')}. 여덟 자리 날짜가 소수인 날에는 두 배로 드려요.`),
         h('div.daily-b', h('button.pill', { type: 'button', onclick: () => app.layout.pop('소수 달력', calendarView(app)) }, icon('log'), '소수 달력'), todayNumber(t.day))),
       h('button.btn.main', { type: 'button', disabled: t.claimed, onclick: (e) => got(app.store.claimDaily(), e.currentTarget) }, t.claimed ? '받았어요' : [h('span', '받기'), photon(t.amount)])),
       h('div.sec-head', h('h3', '업적'), h('small', `${list.filter((a) => a.done).length} / ${list.length}`)),

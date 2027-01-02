@@ -1,7 +1,6 @@
 // 도감의 정렬과 거르기
+import { josa } from './josa.js';
 
-/** 숫자를 읽었을 때 받침이 있으면 '은', 없으면 '는' */
-export const eun = (n) => `${n}${'013678'.includes(String(n).slice(-1)) ? '은' : '는'}`;
 
 export const SORTS = [['num', '작은 수부터'], ['score', '희소한 순'], ['recent', '최근 만난 순'], ['copies', '많이 만난 순']];
 
@@ -23,8 +22,8 @@ export function explain(query, factor) {
   const q = query.replace(/[^\d]/g, '');
   if (!q) return '조건에 맞는 소수가 없어요.';
   const n = Number(q);
-  if (n < 2) return `${eun(q)} 소수가 아니에요.`;
+  if (n < 2) return `${josa(q, '은')} 소수가 아니에요.`;
   if (n > 1e12) return '이 도감에 없는 큰 수예요.';
   const f = factor(n);
-  return f.length > 1 ? `${q} = ${f.join(' × ')}. 소수가 아니에요.` : `${eun(q)} 소수지만, 10만보다 커서 이 도감에는 없어요.`;
+  return f.length > 1 ? `${q} = ${f.join(' × ')}. 소수가 아니에요.` : `${josa(q, '은')} 소수지만, 10만보다 커서 이 도감에는 없어요.`;
 }
