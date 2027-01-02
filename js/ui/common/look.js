@@ -33,8 +33,8 @@ export function look(lv = 1, st = 0) {
     layers: st,
   };
 }
-/** 꾸밈까지 담으려면 결정의 반지름이 그림의 얼마여야 하는지 */
-const room = (L) => (L.rays ? 0.68 : L.bits ? 0.74 : L.ring ? 0.79 : 1);
+/** 꾸밈을 담으려고 결정을 줄이는 정도. 강화했는데 작아 보이지 않도록, 꾸밈의 끝은 그림 밖으로 조금 나갑니다(overflow: visible). */
+const room = (L) => (L.rays ? 0.76 : L.bits ? 0.8 : L.ring ? 0.85 : 1);
 
 const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
 const gon = (n, r, rot = -Math.PI / 2) => Array.from({ length: n }, (_, k) => at(rot + (k / n) * Math.PI * 2, r));

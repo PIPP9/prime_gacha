@@ -180,7 +180,7 @@ body { font-size: 15px; }
 .bt-left { display: grid; gap: 14px; align-content: start; overflow: hidden auto; scrollbar-width: none; }
 .bt-mid { display: flex; flex-direction: column; gap: 12px; }
 .bt-mid .scroll { flex: 1; padding: 4px 8px 20px 0; }
-.bt-head { display: flex; align-items: center; gap: 10px; }
-.bt-head .sec-head { margin-right: auto; }
+.bt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bt-head .sec-head { margin-right: auto; white-space: nowrap; }
 .bt-head .bar-row { flex: none; }
 .modal-card .bt-fuse { width: min(560px, 76vw); }

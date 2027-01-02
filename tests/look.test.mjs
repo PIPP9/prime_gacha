@@ -14,9 +14,9 @@ test('레벨을 하나 올리거나 한 겹 겹칠 때마다 모습이 달라지
   }
   assert.ok(look(1, 0).plain && !look(2, 0).plain && !look(1, 1).plain);
 });
-test('꾸밈은 그림 밖으로 나가지 않고, 숫자가 아닌 값이 섞이지 않는다', () => {
+test('꾸밈은 그림 밖으로 많이 나가지 않고, 숫자가 아닌 값이 섞이지 않는다', () => {
   for (const G of GRADES) for (const [lv, st] of [[1, 0], [6, 2], [9, 0], [11, 5]]) {
-    const S = shapes(G.sides, look(lv, st), 1.3), r = lv >= 10 ? 0.68 : lv >= 7 ? 0.74 : lv >= 5 ? 0.79 : 1;
-    for (const o of Object.values(S).flat()) for (const [x, y] of o.d) assert.ok(Math.hypot(x, y) * 47 * r <= 50.5, `${G.name} ${lv}: ${Math.hypot(x, y)}`);
+    const S = shapes(G.sides, look(lv, st), 1.3), r = lv >= 10 ? 0.76 : lv >= 7 ? 0.8 : lv >= 5 ? 0.85 : 1;
+    for (const o of Object.values(S).flat()) for (const [x, y] of o.d) assert.ok(Math.hypot(x, y) * 47 * r <= 57, `${G.name} ${lv}: ${Math.hypot(x, y)}`);
   }
 });
