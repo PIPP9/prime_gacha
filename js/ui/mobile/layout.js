@@ -161,7 +161,7 @@ export class MobileLayout {
 
   reveal(item, { single }) { return revealView(this.app, item, { single, ...this.big }); }
   summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }
-  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width, onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
+  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width, max: () => (wide() ? 56 : 84), onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
   shortage(n) {
     const need = this.app.store.cost(n) - this.app.store.photons();
     this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`);

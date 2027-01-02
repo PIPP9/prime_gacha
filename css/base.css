@@ -148,6 +148,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .feat.locked { opacity: .72; }
 
 .meter { position: relative; height: 8px; margin: 10px 0 12px; }
+.scroll:has(.meter) { overflow-x: hidden; }
 .meter i { position: absolute; top: 2px; bottom: 2px; background: var(--g); opacity: .55; border-right: 2px solid #fff; }
 .meter u { position: absolute; inset: -4px 0; transition: transform 1s cubic-bezier(.16, 1, .3, 1); }
 .meter b { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: var(--ink); }

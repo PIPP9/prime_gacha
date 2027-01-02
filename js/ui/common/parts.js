@@ -100,7 +100,7 @@ export function meter(score) {
 }
 
 /** 소수 한 개의 상세 정보. mobile은 시트에, PC는 오른쪽 판에 넣습니다. */
-export function dossier(app, i, { width = 320, onfeature } = {}) {
+export function dossier(app, i, { width = 320, max = 84, onfeature } = {}) {
   const { pool, store } = app;
   const g = pool.grade[i];
   const own = store.s.own[pool.nums[i]];
@@ -109,7 +109,7 @@ export function dossier(app, i, { width = 320, onfeature } = {}) {
   const facts = [ord && `${ko(ord)}번째 소수`, pool.nums[i].length > 5 && `${pool.nums[i].length}자리`, own ? `${own[0]}번 만남` : '아직 만나지 못함', own && `${date(own[1])} 첫 만남`].filter(Boolean);
   return h(`div.dossier.g${g}${own ? '' : '.unknown'}`,
     h('header', emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '희소성 값'), h('b', ko(pool.score[i])))),
-    h('div.dos-num', number(pool.nums[i], width, 84)),
+    h('div.dos-num', number(pool.nums[i], width, max)),
     h('ul.dos-facts', facts.map((t) => h('li', t))),
     meter(pool.score[i]),
     own && actions(app, i),
