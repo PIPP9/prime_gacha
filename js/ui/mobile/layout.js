@@ -5,7 +5,7 @@ import { Shutter, turnStage } from '../common/shutter.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
-import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
 const TABS = [['draw', '뽑기'], ['codex', '도감'], ['traits', '특징'], ['log', '기록'], ['reward', '보상']];
@@ -30,7 +30,9 @@ export class MobileLayout {
     this.wallet = photonView(app);
     this.pity = pityView(app);
     this.badge = h('i.badge');
-    this.top = h('header.top', h('div.brand', h('b', 'PRIME'), h('span', 'GACHA')), this.wallet, h('button.ic', { type: 'button', 'aria-label': '설정', onclick: () => this.sheet('설정', settingsView(app)) }, icon('set')));
+    const settings = () => this.sheet('설정', settingsView(app));
+    this.trial = trialTag(app, settings);
+    this.top = h('header.top', h('div.brand', h('b', 'PRIME'), h('span', 'GACHA')), this.trial, this.wallet, h('button.ic', { type: 'button', 'aria-label': '설정', onclick: settings }, icon('set')));
     this.main = h('main.stage-ui');
     this.nav = h('nav.tabs', { 'aria-label': '메뉴' }, TABS.map(([id, t]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { app.sound.move(); app.go(id); } }, icon(id), h('span', t), id === 'reward' && this.badge)), h('i.tab-mark'));
     app.root.append(this.top, this.main, this.nav);
@@ -116,6 +118,7 @@ export class MobileLayout {
 
   update(why) {
     this.wallet.update();
+    this.trial.update();
     const n = this.app.store.pending;
     this.badge.textContent = n || '';
     this.badge.hidden = !n;

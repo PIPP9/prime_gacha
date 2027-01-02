@@ -5,7 +5,7 @@ import { Shutter, turnStage } from '../common/shutter.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
-import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView } from '../common/views.js';
+import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
 const TABS = [['draw', '뽑기', '1'], ['codex', '도감', '2'], ['traits', '특징', '3'], ['log', '기록', '4'], ['reward', '보상', '5']];
@@ -29,9 +29,11 @@ export class PcLayout {
     this.wallet = photonView(app);
     this.pity = pityView(app);
     this.badge = h('i.badge');
+    const settings = () => this.modal('설정', settingsView(app));
+    this.trial = trialTag(app, settings);
     this.rail = h('aside.rail', h('div.brand', h('b', 'PRIME'), h('span', 'GACHA')),
       h('nav', { 'aria-label': '메뉴' }, TABS.map(([id, t, k]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { app.sound.move(); app.go(id); } }, icon(id), h('span', t), id === 'reward' && this.badge, h('kbd', k))), h('i.tab-mark')),
-      h('div.rail-foot', this.wallet, h('button.rail-set', { type: 'button', onclick: () => this.modal('설정', settingsView(app)) }, icon('set'), '설정')));
+      h('div.rail-foot', this.trial, this.wallet, h('button.rail-set', { type: 'button', onclick: settings }, icon('set'), '설정')));
     this.main = h('main.desk');
     app.root.append(this.rail, this.main);
     this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
@@ -165,6 +167,7 @@ export class PcLayout {
 
   update(why) {
     this.wallet.update();
+    this.trial.update();
     const n = this.app.store.pending;
     this.badge.textContent = n || '';
     this.badge.hidden = !n;

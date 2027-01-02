@@ -51,6 +51,10 @@ export function drawCard(app, i, canvas = document.createElement('canvas')) {
   x.textAlign = 'left';
   x.fillStyle = '#0a2342'; x.font = num(700, 38); x.fillText('PRIME', 64, 92);
   x.fillStyle = '#0f4fd6'; x.font = num(600, 24); x.fillText('G A C H A', 64, 124);
+  if (app.trial) { // 기기에 적힌 기록으로 만든 카드
+    x.fillStyle = 'rgba(250,253,255,.92)'; x.beginPath(); x.moveTo(W - 178, 58); x.lineTo(W - 64, 58); x.lineTo(W - 64, 104); x.lineTo(W - 78, 118); x.lineTo(W - 178, 118); x.fill();
+    x.textAlign = 'center'; x.fillStyle = '#0f4fd6'; x.font = text(600, 32); x.fillText('체험', W - 121, 99); x.textAlign = 'left';
+  }
 
   gem(x, 104, 752, 44, G.sides, G.color);
   x.fillStyle = '#3c5c81'; x.font = num(600, 22); x.fillText(G.en, 168, 738);
