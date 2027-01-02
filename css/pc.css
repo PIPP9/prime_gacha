@@ -168,7 +168,8 @@ body { font-size: 15px; }
 @media (max-width: 1400px) { .draw-dock { left: 44px; right: 330px; bottom: 44px; } .have { bottom: auto; top: 190px; } }
 @media (max-width: 1240px) { .s-codex { grid-template-columns: 206px minmax(0, 1fr) 310px; } .s-traits { grid-template-columns: 1fr; } .how-side { display: none; } .btn.draw { padding: 0 18px; gap: 12px; } .btn.draw.main { padding: 0 22px; } }
 @media (max-width: 1000px) { :root { --rail: 176px; } .have { display: none; } .s-codex { grid-template-columns: minmax(0, 1fr) 290px; } .col-filter { display: none; } .draw-side { width: 232px; } .draw-dock { left: 20px; right: 280px; } .btn.draw kbd { display: none; } .stats { grid-template-columns: 1fr 1fr; } }
-@media (max-height: 720px) { .hero-title { top: 30px; } .have-g { display: none; } .rail { padding-top: 22px; } .brand { padding-bottom: 20px; } .draw-dock, .have, .draw-side { bottom: 28px; } .plate { height: 150px; } }
+@media (max-height: 720px) { .hero-title { top: 30px; } .have-g { display: none; } .rail { padding-top: 22px; } .brand { padding-bottom: 20px; } .draw-dock, .draw-side { bottom: 28px; } .plate { height: 150px; } }
+@media (max-height: 720px) and (min-width: 1401px) { .have { bottom: 28px; } }
 /* 창을 좁게 줄여 쓸 때는 결과를 위아래로 쌓습니다. */
 @media (max-width: 860px) { .reveal { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 120px 28px 28px; } .rv-info { grid-row: 2; grid-column: 1; } .rv-foot { grid-row: 3; } }
 /* 숫자판 위에 놓이는 판은 글자가 비치지 않게 더 불투명하게 */
