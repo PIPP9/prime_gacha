@@ -3,7 +3,7 @@
 //   겹침(0~5단계)은 결: 가운데 면 안에 같은 모양의 면이 한 겹씩 더 새겨집니다.
 // 모양은 shapes() 한 곳에서 나오고, 화면의 문양(SVG), 소수 카드와 2D 필드(캔버스)가 함께 씁니다. 3D 필드(gfx.js)는 look()의 값을 셰이더에 넘깁니다.
 import { h, svg } from './dom.js';
-import { emblem } from './parts.js';
+import { emblem, spectrum } from './parts.js';
 import { GRADES } from '../../core/grades.js';
 
 /** 레벨마다 새로 더해지는 것. 차례가 곧 레벨입니다(첫 줄이 레벨 2). 레벨을 늘리면 줄을 더 적습니다. */
@@ -51,7 +51,7 @@ export function shapes(sides, L, t = 0) {
     back.push({ d: [at(a - w, 1.0), at(a - w * 0.3, far), at(a + w * 0.3, far), at(a + w, 1.0)], fill: 'ink', a: k % 2 ? 0.28 : 0.46, hue: tone(k / L.rays) });
   }
   const shade = (k) => (sides === 2 ? [0.95, 0.55, 0.35, 0.7][k] : 0.28 + 0.62 * (0.5 + 0.5 * Math.cos((k / n) * Math.PI * 2 + 0.9)));
-  out.forEach((p, k) => { const q = (k + 1) % n; body.push({ d: sides === 2 ? [p, out[q], [0, 0]] : [p, out[q], mid[q], mid[k]], fill: 'ink', a: shade(k), hue: tone(k / n) }); });
+  out.forEach((p, k) => { const q = (k + 1) % n; body.push({ d: sides === 2 ? [p, out[q], [0, 0]] : [p, out[q], mid[q], mid[k]], fill: 'ink', a: sides === 17 ? 0.5 + shade(k) * 0.55 : shade(k), hue: tone(k / n), own: sides === 17 ? spectrum(k / n) : undefined }); });
   if (sides !== 2) body.push({ d: mid, fill: 'ink', a: 0.16 }, { d: mid, line: 'ink', w: 0.042, a: 0.9 });
   // 겹침: 안쪽으로 갈수록 작아지는 같은 모양의 면
   const big = sides === 2 ? 0.8 : 0.42;
@@ -72,7 +72,7 @@ export function shapes(sides, L, t = 0) {
   return { back, body, front, spin };
 }
 const HUES = ['#38d6ff', '#4f8bff', '#8a6bff', '#d46bff', '#ff7fc8', '#7ff0e0'];
-const tint = (o, ink) => (o.hue !== undefined ? HUES[Math.floor(o.hue * HUES.length) % HUES.length] : (o.fill || o.line) === 'white' ? '#fff' : ink);
+const tint = (o, ink) => (o.own && o.hue === undefined ? o.own : o.hue !== undefined ? HUES[Math.floor(o.hue * HUES.length) % HUES.length] : (o.fill || o.line) === 'white' ? '#fff' : ink);
 
 /** 화면의 문양. big이면 고리가 돕니다. 꾸밈이 없으면 등급 문양 그대로입니다. */
 export function grown(g, lv, st, cls = '') {

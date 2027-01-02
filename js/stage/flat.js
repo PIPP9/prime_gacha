@@ -94,6 +94,7 @@ export class FlatStage {
     if (v.rays > 0) { const r = x.createRadialGradient(c[0], c[1], 0, c[0], c[1], H * 0.5); r.addColorStop(0, `rgba(255,255,255,${clamp(v.rays)})`); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H); }
     if (v.scale > 0.01) {
       const d = (this.mesh[v.sides] ??= crystal(v.sides));
+      const prism = clamp((v.iri - 0.5) * 1.3);   // 높은 등급은 면마다 빛깔이 달라집니다.
       const M = model([0, v.y + Math.sin(t * 0.8) * 0.04, 0], v.scale * 0.92, this.angle, 0.05);
       const m = mul(VP, M);
       const T = [];
@@ -105,10 +106,19 @@ export class FlatStage {
       T.sort((a, b) => b[2] - a[2]);
       for (const [q, n] of T) {
         const l = clamp(0.5 + 0.5 * (n[0] * -0.45 + n[1] * 0.75 + n[2] * 0.5));
-        x.fillStyle = col(0.5, 0.55 + l * 0.9); x.strokeStyle = 'rgba(255,255,255,.75)';
+        const k = 0.55 + l * 0.9, a = (n[0] + n[1] * 0.7 - n[2] * 0.4) * 2.4 + t * 0.2;
+        x.fillStyle = prism ? `rgba(${v.tint.map((c, j) => Math.round(255 * clamp(lerp(c, [0.1, 0.3, 0.55][j] + [0.75, 0.6, 0.45][j] * (0.5 + 0.5 * Math.cos(a - j * 1.05)), prism * 0.75) * k))).join()},.56)` : col(0.5, k); x.strokeStyle = 'rgba(255,255,255,.75)';
         x.beginPath(); q.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill(); x.stroke();
         if (l > 0.82) { x.fillStyle = `rgba(255,255,255,${(l - 0.82) * 3})`; x.fill(); }
       }
+    }
+    if (v.loop > 0.01) {       // 무한의 ∞ 모양 빛
+      const m = mul(VP, model([0, v.y, 0], 2.35 * v.loop, Math.sin(t * 0.35) * 0.32, 1.12 + Math.sin(t * 0.27) * 0.08));
+      const q = Array.from({ length: 69 }, (_, i) => { const a = (i / 68) * 6.2832, k = 1 + Math.sin(a) ** 2; return pj(m, [Math.cos(a) / k, 0, (Math.sin(a) * Math.cos(a) * 1.25) / k]); });
+      const line = (from, n) => { x.beginPath(); for (let i = 0; i <= n; i++) { const p = q[(from + i) % 68]; i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); } x.stroke(); };
+      x.lineJoin = 'miter';
+      x.strokeStyle = 'rgba(120,190,255,.55)'; x.lineWidth = 2.4 * this.d; line(0, 68);
+      for (const way of [0, 34]) [['rgba(255,170,240,.7)', 15], ['rgba(140,130,255,.8)', 11], ['#fff', 7]].forEach(([c, n]) => { x.strokeStyle = c; x.lineWidth = 2.8 * this.d; line(Math.floor(t * 10.9 + way) % 68, n); });
     }
     if (v.burst > 0) for (let i = 0; i < 60; i++) {
       const a = i * 2.4, r = (1 - Math.exp(-v.burst * 2.5)) * H * (0.15 + (i % 7) * 0.06), s = (8 + (i % 5) * 5) * this.d * clamp(1.5 - v.burst * 0.6);

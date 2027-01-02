@@ -1,5 +1,5 @@
 import { GRADES } from './grades.js';
-import { pull, COST, MULTI, MULTI_COST } from './gacha.js';
+import { pull, COST, MULTI, MULTI_COST, PITY, PITY_OLD } from './gacha.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { factor } from './pool.js';
 
@@ -12,13 +12,22 @@ export const fresh = (now = Date.now()) => ({
   v: 1, rev: 0, created: now, updated: now,
   photon: 5000, at: now,
   own: {},                 // { "7": [획득한 횟수, 처음 획득한 시각] }
-  pity: { 4: 0, 5: 0 },
-  pulls: 0, tally: [0, 0, 0, 0, 0, 0],
+  pity: { 4: 0, 5: 0, 6: 0 }, // 그 등급 이상이 마지막으로 나온 뒤 뽑은 횟수
+  pulls: 0, tally: GRADES.map(() => 0),
   log: [],                 // [[수, 시각, 새로 얻었는지]]
   daily: { day: '', streak: 0, total: 0 },
   done: {},                // { 업적 id: 달성 시각 }
   face: '',                // 첫 화면에 보이는 대표 소수
 });
+
+/**
+ * 무한 등급이 생기기 전(pity에 6이 없음)의 기록은, 특이점까지 남은 횟수가 그대로이도록 옮깁니다.
+ * 그동안 특이점 이상이 나오지 않은 횟수만큼은 무한의 횟수로도 쳐 줍니다.
+ */
+const pityOf = (p = {}) => {
+  const n = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);
+  return Number.isFinite(p?.[6]) ? { 4: n(p[4]), 5: n(p[5]), 6: n(p[6]) } : { 4: n(p?.[4]), 5: n(p?.[5]) + PITY[5] - PITY_OLD[5], 6: n(p?.[5]) };
+};
 
 /** 오래되거나 손상된 저장 데이터를 안전하게 고쳐 씁니다. */
 export function repair(raw) {
@@ -30,7 +39,7 @@ export function repair(raw) {
   return {
     ...f, rev: num(raw.rev, 0), created: num(raw.created, f.created), updated: num(raw.updated, f.updated),
     photon: Math.floor(num(raw.photon, 0)), at: Math.min(num(raw.at, f.at), Date.now()), own,
-    pity: { 4: num(raw.pity?.[4], 0), 5: num(raw.pity?.[5], 0) },
+    pity: pityOf(raw.pity),
     pulls: num(raw.pulls, 0), tally: f.tally.map((_, i) => num(raw.tally?.[i], 0)),
     log: (Array.isArray(raw.log) ? raw.log : []).filter((l) => Array.isArray(l) && /^\d+$/.test(l[0])).slice(-LOG_MAX),
     daily: { day: String(raw.daily?.day || ''), streak: num(raw.daily?.streak, 0), total: num(raw.daily?.total, 0) },
@@ -90,7 +99,8 @@ export class Store extends EventTarget {
   /** 다른 기기에서 한 일까지 다시 받아 옵니다. */
   refresh() { if (!this.synced) return Promise.resolve(); return this.#turn(async () => { const s = this.#account(await this.server('game_state')); const same = s.rev === this.s.rev; this.s = s; this.#tell(same ? 'sync' : 'replace'); }); }
 
-  #account(d) { const s = repair(d); if (!s) throw new Error('계정 데이터를 불러오지 못했어요.'); this.#clock(d); s.at = d.at; return s; }
+  // 서버가 아직 옛 규칙이면 받은 횟수를 그대로 둡니다. 옮기는 일은 서버가 바뀔 때 서버가 합니다.
+  #account(d) { const s = repair(d); if (!s) throw new Error('계정 데이터를 불러오지 못했어요.'); s.pity = d.pity; this.#clock(d); s.at = d.at; return s; }
   #clock(d) { this.skew = d.now - Date.now(); this.synced = Date.now(); }
 
   /** 서버에 부탁하는 일은 한 줄로 세워, 답이 뒤섞이지 않게 합니다. */
@@ -115,6 +125,11 @@ export class Store extends EventTarget {
       return out;
     });
   }
+
+  /** 서버가 아직 무한 등급이 없는 규칙으로 뽑는지 */
+  get dated() { return !!this.server && this.s.pity[6] === undefined; }
+  /** 지금 뽑기에 쓰이는 천장 */
+  get limits() { return this.dated ? PITY_OLD : PITY; }
 
   has(i) { return !!this.s.own[this.pool.nums[i]]; }
   /** 대표 소수의 번호. 정하지 않았으면 -1 */
@@ -160,6 +175,7 @@ export class Store extends EventTarget {
       if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
       const items = r.items.map(({ n: k, ...x }) => ({ ...x, i: this.pool.index.get(k) }));
       if (items.some((x) => x.i === undefined)) throw new Error('새로 추가된 소수가 나왔어요. 새로고침하면 기록에서 볼 수 있어요.');
+      for (const x of items) x.g = this.pool.grade[x.i];   // 서버와 화면의 데이터가 잠시 다를 때에도 도감과 같은 등급으로 보여 줍니다.
       return { items, refund: r.refund, best: Math.max(...items.map((x) => x.g)) };
     });
   }
@@ -236,7 +252,7 @@ export class Store extends EventTarget {
     if (this.cache?.s === this.s && this.cache.rev === this.s.rev) return this.cache.c;
     const own = this.owned;
     const { pool } = this;
-    const grades = [0, 0, 0, 0, 0, 0];
+    const grades = GRADES.map(() => 0);
     const feat = new Map();
     for (const i of own) { grades[pool.grade[i]]++; for (const k of pool.tags[i]) feat.set(pool.features[k].id, (feat.get(pool.features[k].id) || 0) + 1); }
     const c = { s: this.s, own: own.length, grades, feat, stories: [...feat.keys()].filter((id) => id.startsWith('s:')).length, seen: feat.size, has: (n) => !!this.s.own[n], best: own.reduce((m, i) => Math.max(m, pool.score[i]), 0) };

@@ -52,7 +52,7 @@ test('칸의 단단함: 잘게 쪼개지는 수는 무르고 소수는 단단하
 test('큰 소수의 표가 지금의 소수 목록과 같다', () => assert.equal(readFileSync(new URL('../js/battle/rules/big.js', import.meta.url), 'utf8'), build()));
 
 test('모든 소수가 쓸 수 있는 유닛이 되고, 등급이 높을수록 위력의 가운데 값이 높다', () => {
-  const mids = pool.byGrade.map((l) => { const a = l.map((i) => unit(pool, i).power).sort((x, y) => x - y); return a[a.length >> 1]; });
+  const mids = pool.byGrade.map((l) => { const a = l.map((i) => base(pool, i).power).sort((x, y) => x - y); return a[a.length >> 1]; });
   mids.forEach((v, g) => assert.ok(!g || v > mids[g - 1], `${mids}`));
   for (let i = 0; i < pool.size; i++) {
     const u = unit(pool, i);
@@ -73,11 +73,11 @@ test('강화와 겹침은 능력치를 바꾸지 않고, 어떤 모습인지만 
   assert.ok(Math.abs(was.units[0].power / base(pool, at(7)).power - 1.44) < 0.03);
 });
 
-test('특수 능력은 성좌부터이고, 특이점은 단발과 지속을 하나씩 가진다', () => {
+test('특수 능력은 성좌부터이고, 특이점부터는 단발과 지속을 하나씩 가진다', () => {
   const count = {};
   for (let i = 0; i < pool.size; i++) {
     const s = skillsOf(pool, i);
-    assert.equal(s.length, Math.max(0, pool.grade[i] - 3));
+    assert.equal(s.length, Math.min(2, Math.max(0, pool.grade[i] - 3)));
     if (s.length === 2) assert.deepEqual(s.map((k) => SKILLS[k].kind), ['active', 'passive']);
     for (const k of s) count[k] = (count[k] || 0) + 1;
   }

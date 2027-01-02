@@ -151,18 +151,42 @@ it('뽑으면 광자가 줄고 기록이 쌓이며, 같은 열쇠로 다시 부�
   assert.equal((await call(a, 'game_state')).pulls, 11);
 });
 
+it('무한 등급이 없던 데이터베이스에서 올라와도 남은 횟수와 기록이 그대로이고, 두 번 돌려도 한 번만 옮긴다', async () => {
+  const two = new PGlite();
+  await two.exec(SUPABASE); await two.exec(sql);
+  const ids = Array.from({ length: 3 }, () => randomUUID());
+  for (const [i, id] of ids.entries()) {
+    await two.query('insert into auth.users (id) values ($1)', [id]);
+    await two.query('insert into public.players (user_id) values ($1)', [id]);
+    await two.query('insert into public.profiles (user_id, discord_id) values ($1, $2)', [id, `9${i}`]);
+  }
+  await two.exec(`update game.bot set data = '{"guild_id": "1"}' where id; delete from game.outbox where true;
+    alter table public.players drop column pity6; alter table public.players alter column tally set default '{0,0,0,0,0,0}'; update public.players set tally = '{5,4,3,2,1,2}', pulls = 17, pity4 = 9, pity5 = 180 where true;`);
+  await two.query(`insert into public.collection (user_id, n, copies) values ($1, '7', 1), ($1, '997', 1), ($2, '997', 2), ($3, '2', 5)`, ids);          // 셋째는 합성으로도 얻어 뽑은 횟수보다 많습니다.
+  for (let k = 0; k < 250; k++) await two.query(`insert into public.draws (user_id, n, is_new) values ($1, $2, false)`, [ids[0], k === 20 ? '7' : '4']);
+  await two.exec(sql); await two.exec(sql);
+  const r = (await two.query(`select tally, pity4, pity5, pity6 from public.players p join unnest($1::uuid[]) with ordinality x (id, o) on x.id = p.user_id order by o`, [ids])).rows;
+  const d = PITY[5] - 211;
+  assert.deepEqual(r, [
+    { tally: [5, 4, 3, 2, 1, 1, 1], pity4: 9, pity5: 180 + d, pity6: 229 },
+    { tally: [5, 4, 3, 2, 1, 2, 0], pity4: 9, pity5: 180 + d, pity6: 180 },
+    { tally: [5, 4, 3, 2, 1, 0, 2], pity4: 9, pity5: 180 + d, pity6: 180 }]);
+  assert.deepEqual((await two.query('select kind, user_id from game.outbox order by user_id')).rows.map((x) => x.user_id).sort(), [ids[0], ids[2]].sort());
+  await two.close();
+});
+
 it('긴 뽑기에서 천장과 확률을 지키고 기록은 300개까지만 남는다', async () => {
   const a = await person('4000');
   await call(a, 'game_state');
-  const since = { 4: 0, 5: 0 };
-  const c = [0, 0, 0, 0, 0, 0];
+  const since = { 4: 0, 5: 0, 6: 0 };
+  const c = GRADES.map(() => 0);
   const N = 4000;
   await q('update public.players set photon = 100000000 where user_id = $1', [a]);
-  await q('update public.players set pity4 = 0, pity5 = 0 where user_id = $1', [a]);
+  await q('update public.players set pity4 = 0, pity5 = 0, pity6 = 0 where user_id = $1', [a]);
   for (let i = 0; i < N; i++) {
     const { r } = (await q('select game.draw($1, 1, gen_random_uuid()) as r', [a]))[0];
     const g = r.items[0].g; c[g]++;
-    for (const k of [4, 5]) { since[k] = g >= k ? 0 : since[k] + 1; assert.ok(since[k] < PITY[k]); assert.equal(r.pity[k], since[k]); }
+    for (const k of [4, 5, 6]) { since[k] = g >= k ? 0 : since[k] + 1; assert.ok(since[k] < PITY[k]); assert.equal(r.pity[k], since[k]); }
   }
   GRADES.slice(0, 4).forEach((G, g) => assert.ok(Math.abs((100 * c[g]) / N - G.rate) < 4, `${G.name} ${c[g]}`));
   const s = await call(a, 'game_state');

@@ -18,7 +18,7 @@ export class Director {
   /** 연출 도중에 휴대폰을 돌리면, 지금 장면의 구도만 새 방향에 맞춥니다. */
   repose() {
     const { scale, yaw, ...p } = this.app.layout.poses[this.scene] || {};
-    to(this.v, { ...p, ...(this.scene === 'reveal' || this.scene === 'summary' ? { scale } : {}) }, 420);
+    to(this.v, { ...p, ...(this.scene === 'reveal' || this.scene === 'summary' ? { scale, ...(this.v.loop > 0.01 ? { loop: scale } : {}) } : {}) }, 420);
   }
 
   async run(n) {
@@ -83,9 +83,9 @@ export class Director {
   /** 쉬고 있는 결정의 모습: 대표 소수를 정했으면 그 등급의 모양과 빛깔을 띱니다. */
   get #rest() {
     const i = this.app.tab === 'draw' ? this.app.store.face : -1;
-    if (i < 0) return { sides: 7, tint: PALE, tintAmt: 0, iri: 0 };
+    if (i < 0) return { sides: 7, tint: PALE, tintAmt: 0, iri: 0, loop: 0 };
     const G = GRADES[this.app.pool.grade[i]];
-    return { sides: G.sides, tint: [...G.tint], tintAmt: 0.42, iri: G.iri * 0.7 };
+    return { sides: G.sides, tint: [...G.tint], tintAmt: 0.42, iri: G.iri > 1 ? G.iri : G.iri * 0.7, loop: G.iri > 1 ? 0.72 : 0 };
   }
   async dress(ms = 800) {
     const { v } = this;
@@ -123,7 +123,7 @@ export class Director {
     app.root.append(hud);
     play(hud, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 380 });
 
-    Object.assign(v, { burst: 0, sieve: 0, lift: 0, conv: 0, charge: 0, iri: 0 });
+    Object.assign(v, { burst: 0, sieve: 0, lift: 0, conv: 0, charge: 0, iri: 0, loop: 0 });
     if (clock.reduced) {
       count.textContent = ko(REMAIN[REMAIN.length - 1]);
       label.textContent = '소수만 남았어요';
@@ -199,21 +199,32 @@ export class Director {
       if (m < n) { const a = at(r, (m * hop) % n), b = at(r, ((m + 1) * hop) % n), f = p - m; out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
       return out.map((q) => q.map((x) => x.toFixed(1)).join()).join(' ');
     };
-    const line = (w, o) => svg('polyline', { fill: 'none', stroke: '#fff', 'stroke-width': w, 'stroke-opacity': o, 'stroke-linejoin': 'miter' });
-    const sets = [[R, 1, line(7, 0.14), line(1.6, 0.95)], [R * 0.93, g === 5 ? 5 : 3, line(1, 0.5)]];
+    const max = g === GRADES.length - 1;       // 무한: 별이 하나 더 겹치고, 마지막에 ∞가 이어집니다.
+    const line = (w, o, c = '#fff') => svg('polyline', { fill: 'none', stroke: c, 'stroke-width': w, 'stroke-opacity': o, 'stroke-linejoin': 'miter' });
+    const sets = [[R, 1, line(7, 0.14), line(1.6, 0.95)], [R * 0.93, g >= 5 ? 5 : 3, line(1, 0.5)], ...(max ? [[R * 0.97, 7, line(1, 0.4, 'url(#seal-p)')]] : [])];
     const dots = Array.from({ length: n }, (_, k) => { const [x, y] = at(R, k); return svg('path', { d: `M${x} ${y - 6}l4.5 6-4.5 6-4.5-6z`, fill: '#fff', opacity: 0 }); });
     const spin = svg('g', {}, ...sets.flatMap((s) => s.slice(2)), ...dots);
-    const el = svg('svg', { class: 'seal', 'aria-hidden': 'true', style: `left:${((fx + 1) / 2) * 100}%;top:${((1 - fy) / 2) * 100}%` }, spin);
+    const knot = max ? [line(9, 0.22, 'url(#seal-p)'), line(2, 1)] : [];
+    const defs = max && svg('defs', {}, svg('linearGradient', { id: 'seal-p', gradientUnits: 'userSpaceOnUse', x1: -R, y1: 0, x2: R, y2: 0 }, ...[['0', '#4df0ff'], ['.45', '#8f8bff'], ['1', '#ff9df0']].map(([offset, c]) => svg('stop', { offset, 'stop-color': c }))));
+    const el = svg('svg', { class: 'seal', 'aria-hidden': 'true', style: `left:${((fx + 1) / 2) * 100}%;top:${((1 - fy) / 2) * 100}%` }, ...(max ? [defs] : []), spin, ...knot);
     app.root.append(el);
     to(v, { dim: 1, charge: 0.75, ringSpin: 1.2, spin: 0.7, rays: 0.3, scale: v.scale * 0.86 }, 500, ease.out);
     let lit = -1;
-    await tween(n * 92, (_, t) => {
+    await tween(n * (max ? 78 : 92), (_, t) => {
       for (const [r, hop, ...ls] of sets) for (const l of ls) l.setAttribute('points', path(r, hop, t));
       const k = Math.min(n - 1, Math.floor(t * n));
       while (lit < k) { dots[++lit].setAttribute('opacity', 1); if (clock.rate < 10) app.sound.sieve(lit); }
       spin.setAttribute('transform', `rotate(${(t * 24).toFixed(2)})`);
     }, ease.linear);
-    await wait(g === 5 ? 420 : 220);
+    if (max) {
+      // 잇던 선이 멈춘 뒤, 끝없이 이어지는 선 하나가 별을 가로지릅니다.
+      const turn = (k) => { const a = k * Math.PI * 2 + Math.PI / 2, d = 1 + Math.sin(a) ** 2; return [(Math.cos(a) * R * 1.06) / d, (Math.sin(a) * Math.cos(a) * R * 1.18) / d].map((x) => x.toFixed(1)).join(); };
+      to(v, { charge: 1, rays: 0.7, ca: 0.5 }, 720, ease.in);
+      if (clock.rate < 10) app.sound.endless();
+      await tween(760, (t) => { const pts = Array.from({ length: 69 }, (_, i) => turn((i / 68) * t)).join(' '); for (const l of knot) l.setAttribute('points', pts); });
+      tween(330, (t) => { for (const l of knot) l.setAttribute('transform', `scale(${(1 + t * 1.5).toFixed(3)})`); }, ease.in);
+    }
+    await wait(g >= 5 ? 420 : 220);
     tween(330, (t) => { spin.setAttribute('transform', `rotate(${24 + t * 130}) scale(${(1 - t * 0.9).toFixed(3)})`); el.style.opacity = 1 - t ** 4; }, ease.in).then(() => el.remove());
     await wait(60);
   }
@@ -223,8 +234,9 @@ export class Director {
     const { app, v } = this;
     const G = GRADES[g];
     const turn = (this.turn = {});
-    Object.assign(v, { sides: G.sides, tint: [...G.tint], iri: G.iri });
-    if (clock.reduced) { to(v, { ...pose, dim: 0, flash: 0, rays: 0.08, conv: 0, sieve: 0, lift: 0, gather: 0, hot: 0, charge: 0, tintAmt: 0.6, scale: pose.scale }, 300); return; }
+    const max = g === GRADES.length - 1;
+    Object.assign(v, { sides: G.sides, tint: [...G.tint], iri: G.iri, loop: 0 });
+    if (clock.reduced) { to(v, { ...pose, dim: 0, flash: 0, rays: 0.08, conv: 0, sieve: 0, lift: 0, gather: 0, hot: 0, charge: 0, tintAmt: 0.6, scale: pose.scale, loop: max ? pose.scale : 0 }, 300); return; }
     app.sound.burst(g);
     const p = 0.45 + g * 0.11;
     Object.assign(v, { scale: 0, flash: Math.min(0.92, 0.55 + g * 0.08), shock: 0.001, conv: 0, sieve: 0, lift: 0 });
@@ -232,7 +244,13 @@ export class Director {
     tween(1100, (t) => { v.shock = t >= 1 ? 0 : 0.001 + t * 0.998; }, ease.out);
     to(v, { flash: 0 }, 620 + g * 60, ease.out);
     to(v, { dim: 0, ca: 0.1, hot: 0.2, gather: 0, ringSpin: 1, spin: 0.3 }, 900, ease.out);
-    to(v, { rays: 0.10 + p * 0.2, star: 0 }, 1300, ease.out);
+    to(v, { rays: 0.10 + p * 0.2, star: max ? 0.35 : 0 }, 1300, ease.out);
+    if (max) wait(620).then(() => {             // 첫 물결이 지난 자리에서 ∞가 펼쳐지며 한 번 더 퍼집니다.
+      if (this.turn !== turn) return;
+      to(v, { loop: pose.scale }, 1100, ease.back);
+      wait(520).then(() => this.turn === turn && tween(1300, (t) => { v.shock = t >= 1 ? 0 : 0.001 + t * 0.998; }, ease.out));
+      if (clock.rate < 10) app.sound.endless();
+    });
     const { scale, ...rest } = pose;
     to(v, { ...rest, tintAmt: 0.55 + g * 0.06 }, 1000, ease.out);
     wait(480).then(() => this.turn === turn && to(v, { scale, charge: g >= 4 ? 0.16 : 0 }, 900, ease.back));
@@ -286,7 +304,8 @@ export class Director {
           this.front = null;
           this.turn = null;
           this.scene = 'summary';
-          to(this.v, { ...app.layout.poses.summary, charge: 0 }, 620);
+          const pose = app.layout.poses.summary;
+          to(this.v, { ...pose, charge: 0, star: 0, loop: this.v.loop > 0.01 ? pose.scale : 0 }, 620);
         });
         await wait(190);
       },

@@ -7,7 +7,7 @@ import { SKILLS } from './skills.js';
 import { look } from './sight.js';
 
 /** 규칙의 판. 결과가 달라지게 고치면 올립니다. 판이 다른 화면과 서버는 대전을 시작하지 않습니다. */
-export const RULES = '3';
+export const RULES = '4';
 const WALL = 10;                 // 영역의 내구도 = 10 + 저항
 const GONE = -1;                 // 파괴된 칸
 const LEAD = 3, LEAD_TURNS = 5;

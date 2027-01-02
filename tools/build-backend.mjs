@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { GRADES } from '../js/core/grades.js';
-import { COST, MULTI, MULTI_COST, MULTI_FLOOR, PITY } from '../js/core/gacha.js';
+import { COST, MULTI, MULTI_COST, MULTI_FLOOR, PITY, PITY_OLD } from '../js/core/gacha.js';
 import { ACHIEVEMENTS } from '../js/core/achievements.js';
 import { CHARGE, DAILY, LOG_MAX, fresh } from '../js/core/store.js';
 import { LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX } from '../js/core/growth.js';
@@ -29,7 +29,7 @@ export function build() {
 ${q(d.features.map((f) => `${f.id} ${f.w} ${pack(f.m, d.size)}`).join('|'))},
 ${q(GRADES.map((g, i) => `${i} ${g.min} ${g.rate} ${g.refund}`).join('|'))},
 ${q(ACHIEVEMENTS.map((a) => `${a.id} ${a.goal} ${a.reward}`).join('|'))});`;
-  const rules = { PER_SECOND: CHARGE.perSecond, CAP: CHARGE.cap, COST, MULTI, MULTI_COST, MULTI_FLOOR, PITY4: PITY[4], PITY5: PITY[5], DAILY, LOG_MAX, LEDGER_MAX: 500, START: fresh().photon, COLLECT, RARE, TODAY_HOUR, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX };
+  const rules = { PER_SECOND: CHARGE.perSecond, CAP: CHARGE.cap, COST, MULTI, MULTI_COST, MULTI_FLOOR, PITY4: PITY[4], PITY5: PITY[5], PITY6: PITY[6], PITY_MOVED: PITY[5] - PITY_OLD[5], DAILY, LOG_MAX, LEDGER_MAX: 500, START: fresh().photon, COLLECT, RARE, TODAY_HOUR, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX };
   const [tables, functions] = read('backend/battle.src.sql').split(/^--@@.*$/m).map((x) => x.trim());
   const out = read('backend/schema.src.sql').replace('/*@CATALOG@*/', () => catalog).replace('/*@BATTLE_TABLES@*/', () => tables).replace('/*@BATTLE@*/', () => functions).replace(/@([A-Z_0-9]+)@/g, (_, k) => { if (!(k in rules)) throw new Error(`모르는 규칙 ${k}`); return rules[k]; });
   return out;

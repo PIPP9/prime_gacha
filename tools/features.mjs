@@ -1,6 +1,7 @@
 // 소수의 특징 목록. 여기서 정한 특징을 build-data.mjs가 전체 소수에 적용해 개수를 세고,
 // 그 개수로 희소성 가중치를 계산합니다. 가중치를 손으로 적는 곳은 없습니다.
 import { STORIES } from './stories.mjs';
+import { MORE_FEATURES } from './more.mjs';
 import { sieve, isPrimeBig, isSquare, isqrt, isFullReptend, rev, digitsOf, sum } from './math.mjs';
 
 export const POOL_LIMIT = 100_000;
@@ -217,5 +218,8 @@ export const FEATURES = [
   { id: 'e', cat: 'life', name: '자연상수의 앞부분', desc: '자연상수 e의 숫자를 맨 앞부터 이어 쓴 소수예요.', test: (x) => E_DIGITS.startsWith(x.s) },
   { id: 'milestone', cat: 'life', name: '딱 떨어지는 순번', desc: '10번째, 100번째처럼 딱 떨어지는 순번의 소수예요.', test: (x) => x.idx >= 10 && /^10+$/.test(String(x.idx)), note: (x) => `${x.idx.toLocaleString('ko-KR')}번째 소수` },
 ];
+
+// 무리마다 모아 보이도록 같은 갈래의 끝에 끼워 넣습니다.
+for (const f of MORE_FEATURES) FEATURES.splice(FEATURES.findLastIndex((x) => x.cat === f.cat) + 1, 0, f);
 
 export { S, indexOf, nextPrime, prevPrime };
