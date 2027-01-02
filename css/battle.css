@@ -20,7 +20,7 @@
 .b-board > div { background: linear-gradient(170deg, #fff, #e9f4ff); display: grid; align-content: center; padding: 6px 16px 7px; }
 .b-board small { font-size: 11.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b-board b { position: relative; font: 700 24px/1 var(--num); width: fit-content; }
-.b-board b em { position: absolute; left: calc(100% + 5px); top: 4px; font: 700 14px/1 var(--num); color: var(--me); }
+.b-board b em { position: absolute; left: calc(100% + 5px); top: 4px; white-space: nowrap; font: 700 14px/1 var(--num); color: var(--me); }
 .b-board b em.down { color: var(--foe); }
 .b-board .me b { color: var(--me); }
 .b-board .foe b { color: var(--foe); }

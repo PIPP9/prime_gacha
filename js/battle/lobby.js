@@ -9,6 +9,8 @@ import { unit, bond, RELATIONS, ROLES } from './rules/unit.js';
 import { SIZES } from './rules/field.js';
 import { SKILLS } from './rules/skills.js';
 import { LocalMatch, sample } from './session.js';
+import { OnlineMatch, ONLINE } from './online.js';
+import { RULES } from './rules/match.js';
 import { statRow, leaps } from './ui/parts.js';
 
 const LEVELS = [['쉬움', 0], ['보통', 1], ['어려움', 2]];
@@ -78,6 +80,27 @@ class Lobby {
     return out;
   }
 
+  /** 심판 서버가 켜져 있는지 한 번 물어봅니다. 켜져 있을 때만 온라인 대전 단추가 나옵니다. */
+  probe(done) { if (this.judge !== undefined) return; this.judge = null; this.app.cloud.judging().then((r) => { this.judge = r; if (r) done(); }); }
+  /** 온라인 대전은 Discord로 로그인한 사람만 합니다. 서버도 똑같이 확인합니다. */
+  get signed() { return this.app.cloud.state === 'in' && !this.app.cloud.guest && !!this.app.store.server; }
+  async online() {
+    const { app } = this;
+    if (app.director.busy || this.opening) return;
+    if (!this.signed) { app.cloud.signIn().catch((e) => app.toast(e.message)); return; }
+    if (+this.judge.rules > +RULES) { app.toast('새 판이 나왔어요. 새로 고침한 뒤 다시 눌러 주세요'); return; }
+    if (this.judge.rules !== RULES) { app.toast('온라인 대전을 새 규칙에 맞추는 중이에요. 연습 대전은 할 수 있어요'); return; }
+    if (!this.on) { app.toast('소수를 뽑으면 온라인 대전을 할 수 있어요'); return; }
+    this.opening = true;
+    const { k, no } = this;
+    try {
+      const want = this.squad().map(([i]) => i), have = this.growth.deck(no);
+      if (want.some((i) => !have.includes(i))) await this.growth.save(no, [...want, ...have.filter((i) => !want.includes(i))]);
+      const { openBattle } = await import('./index.js');
+      await openBattle(app, { k, make: (gone, say) => OnlineMatch.find(app, { k, deck: no }, gone, say), again: () => this.online() });
+    } catch (e) { console.error(e); app.toast(e.message || '대전을 시작하지 못했어요'); } finally { this.opening = false; }
+  }
+
   async practice() {
     const { app } = this;
     if (app.director.busy || this.opening) return;
@@ -98,6 +121,9 @@ function notice(L) {
   return h('div.account.panel.bt-note', h('div', h('strong', t[0]), h('p', t[1])), L.why === 'out' && h('button.btn.main.sm', { type: 'button', onclick: () => app.cloud.signIn().catch((e) => app.toast(e.message)) }, '로그인'), L.why === 'empty' && h('button.btn.sm', { type: 'button', onclick: () => app.go('draw') }, '뽑으러 가기'));
 }
 
+const app_ = (L) => L.app.store.s.battle || { win: 0, lose: 0, draw: 0 };
+const record = (b) => (b.win + b.lose + b.draw ? `${ko(b.win)}승 ${ko(b.lose)}패${b.draw ? ` ${ko(b.draw)}무` : ''}` : '첫 대전');
+
 const seg = (items, now, pick) => h('div.seg', items.map(([t, v]) => h(`button${v === now ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(v === now), onclick: () => pick(v) }, t)));
 
 /** 필드 크기와 상대 고르기, 시작 단추 */
@@ -106,7 +132,8 @@ function starter(L, paint) {
   return h('div.bt-start.panel',
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
     h('p.set-note', `${S.n} × ${S.n}칸에 소수 ${S.deck}개가 나가고, ${S.turns}턴까지 겨뤄요.`),
-    h('div.bt-go', h('div.bt-foe', h('small', '상대의 실력'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h('button.btn.main', { type: 'button', onclick: () => L.practice() }, '연습 대전')));
+    h('div.bt-go', h('div.bt-foe', h('small', '상대의 실력'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h(`button.btn${L.judge ? '' : '.main'}`, { type: 'button', onclick: () => L.practice() }, '연습 대전')),
+    L.judge && h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', h('small', L.k >= ONLINE ? '이 크기는 연습만 할 수 있어요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))));
 }
 
 /** 덱의 칸들 */
@@ -224,6 +251,7 @@ export function mobileLobby(app, { sheet, close }) {
   let list;
   const refresh = () => { list ??= new Grid({ scroller: scroll, rowH: 96, gap: 7, cols: (w) => Math.max(3, Math.floor((w - 28) / 88)), render: (i) => card(L, i, open) }); const y = scroll.scrollTop; list.set(L.list()); scroll.scrollTop = y; list.paint(); };
   const paint = () => {
+    L.probe(paint);
     top.replaceChildren(...[notice(L), starter(L, paint),
       h('div.sec-head', L.on ? tabs(L, paint) : h('h3', '견본 덱'), L.on ? h('button.pill', { type: 'button', onclick: async (e) => { await L.auto(e.currentTarget); } }, '자동 편성') : null),
       slots(L, open),
@@ -252,6 +280,7 @@ export function pcLobby(app, { modal, close }) {
   let list;
   const refresh = () => { list ??= new Grid({ scroller: scroll, rowH: 104, gap: 8, cols: (w) => Math.max(3, Math.floor(w / 108)), render: (i) => card(L, i, open) }); const y = scroll.scrollTop; list.set(L.list()); scroll.scrollTop = y; list.paint(); };
   const paint = () => {
+    L.probe(paint);
     left.replaceChildren(...[h('div.sec-head', h('h2', '소수 대전')), notice(L), starter(L, paint), h('div.sec-head', L.on ? tabs(L, paint) : h('h3', '견본 덱'), L.on && h('button.pill', { type: 'button', onclick: (e) => L.auto(e.currentTarget) }, '자동 편성')), slots(L, open)].filter(Boolean));
     head.replaceChildren(h('div.sec-head', h('h2', L.on ? '내 소수' : '견본 소수'), h('small', `${ko(L.units.length)}개`)), tools(L, refresh), L.on ? h('button.pill', { type: 'button', onclick: () => fuse(-1) }, '합성') : '');
     refresh();

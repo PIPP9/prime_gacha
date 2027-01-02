@@ -4,7 +4,7 @@ import { h } from '../ui/common/dom.js';
 import { clock, wait, play, tween } from '../ui/common/anim.js';
 import { Shutter } from '../ui/common/shutter.js';
 import { View } from './rules/view.js';
-import { SIZES, PLACE_SEC } from './rules/field.js';
+import { SIZES } from './rules/field.js';
 import { deploy, plan } from './rules/ai.js';
 import { SKILLS } from './rules/skills.js';
 import { Arena } from './arena.js';
@@ -25,6 +25,8 @@ export async function openBattle(app, { k = 0, make, label = '상대를 찾고 �
   const b = new Battle(app, mod.default, { k, again, flat });
   return b.start(make, label);
 }
+
+const match_ = (b) => !!b.match.resume && !b.match.resume.result;
 
 class Battle {
   constructor(app, Layout, { k, again, flat }) {
@@ -52,7 +54,7 @@ class Battle {
     app.sound.start();
     const swept = this.#swept();
     try {
-      const [match] = await Promise.all([make(() => gone || this.closed), swept]);
+      const [match] = await Promise.all([make(() => gone || this.closed, (t) => look.say(t)), swept]);
       if (!match || this.closed) { this.quit(); return; }
       this.match = match;
     } catch (e) { await swept; app.toast(e.message || '대전을 시작하지 못했어요'); this.quit(); return; }
@@ -62,6 +64,7 @@ class Battle {
     this.orders = new Orders(this.view);
     await new Promise((r) => setTimeout(r, 60));
     this.#field();
+    if (match_(this)) { await this.#rejoin(); return; }
     look.found(this.match.foe.name);
     app.sound.reveal(2);
     await this.pause(1500);
@@ -82,6 +85,20 @@ class Battle {
     board.home();
     this.arena.gfx.v.numT = this.arena.gfx.v.rise = this.arena.gfx.v.fall = clock.reduced ? 1 : 0;
   }
+
+  /** 하던 대전으로 돌아왔으면 연출 없이 지금 턴부터 이어 갑니다. */
+  async #rejoin() {
+    const V = this.view, d = this.match.resume, { gfx, board } = this.arena;
+    Object.assign(gfx.v, { rise: 1, fall: 1, numT: 1, seen: 1 });
+    V.meet(d); V.apply(d);
+    board.sync(true);
+    this.pane = pane();
+    this.shutter.go(this.pane, () => {});
+    this.#stand();
+    this.app.toast('하던 대전으로 돌아왔어요');
+    this.#turn();
+  }
+  #stand() { this.arena.free = true; this.ui = new this.Layout(this); this.ui.mount(this.pane.firstElementChild); }
 
   async #intro() {
     const { app, arena } = this;
@@ -104,14 +121,12 @@ class Battle {
   #place() {
     const { view: V } = this;
     this.phase = 'place';
-    this.arena.free = true;
     for (const u of V.units) if (u) u.at = -1;
-    this.ui = new this.Layout(this);
-    this.ui.mount(this.pane.firstElementChild);
+    this.#stand();
     this.sel = V.units.find((u) => u?.side === V.side).id;
     this.#zone();
     this.ui.update();
-    this.#clock(this.match.sec ? PLACE_SEC : 0, () => this.ready());
+    this.#clock(this.match.sec, () => this.ready());
   }
   #zone() {
     const { view: V } = this;
@@ -172,9 +187,8 @@ class Battle {
     if (!this.unit) this.sel = V.team[0]?.id ?? -1;
     this.draw();
     this.#clock(this.match.sec, () => this.done());
-    if (V.turn > 1) return;
     const u = this.unit;
-    if (u) this.arena.look(u.at, { dist: 15, ms: 900 });
+    if (u && (V.turn <= 1 || !this.arena.sees(u.at))) this.arena.look(u.at, { dist: V.turn <= 1 ? 15 : Math.min(this.arena.cam.dist, 20), ms: 900 });
   }
   /** 표시와 화면을 지금 상태에 맞춥니다. */
   draw() {
@@ -245,7 +259,8 @@ class Battle {
     if (!d) return;
     this.phase = 'show';
     this.ui.update();
-    const gaze = async (i) => { const p = arena.cam.project(arena.cam.spot(i)); const [w, hh] = arena.cam.size; if (p && p[0] > w * 0.08 && p[0] < w * 0.92 && p[1] > hh * 0.14 && p[1] < hh * 0.6) return; await arena.look(i, { ms: 380 }); };
+    if (!d.events) { V.meet(d); V.apply(d); arena.board.sync(); this.#turn(); return; }      // 한 턴을 넘게 놓쳤으면 지금 모습만 받습니다.
+    const gaze = async (i) => { if (!arena.sees(i)) await arena.look(i, { ms: 380 }); };
     await playTurn(arena.board, d, { sound: this.app.sound, gaze, float: (at, t, mine, strong) => arena.float(at, t, `${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
     if (this.closed) return;
     this.#turn();
@@ -294,7 +309,7 @@ class Battle {
     const end = () => { this.asking = null; };
     this.asking = ask(this.root, { title: '대전을 그만둘까요?', text: this.match.practice ? '연습이라 기록에는 남지 않아요.' : '그만두면 이 대전은 진 것으로 끝나요.', yes: '그만두기', onyes: () => { end(); this.#give(); }, onno: end });
   }
-  async #give() { try { await this.match.give(); } catch { /* 연결이 끊겨도 시간이 지나면 끝납니다 */ } this.quit(); }
+  async #give() { if (!this.match.practice) { try { await this.match.give(); } catch { /* 연결이 끊겨도 시간이 지나면 끝납니다 */ } } this.quit(); }
 
   async quit() {
     if (this.closed) return;

@@ -182,12 +182,12 @@ export async function versus(host, b) {
   el.remove();
 }
 
-const WHY = { wipe: ['상대 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 땅을 지켰어요', '마지막 턴에 상대의 땅이 더 넓었어요'], lead: ['영역이 세 배 넘게 앞섰어요', '영역이 세 배 넘게 벌어졌어요'], resign: ['상대가 그만뒀어요', '대전을 그만뒀어요'] };
+const WHY = { wipe: ['상대 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 땅을 지켰어요', '마지막 턴에 상대의 땅이 더 넓었어요'], lead: ['영역이 세 배 넘게 앞섰어요', '영역이 세 배 넘게 벌어졌어요'], resign: ['상대가 그만뒀어요', '대전을 그만뒀어요'], gone: ['상대가 자리를 비웠어요', '세 턴 동안 행동하지 않아 졌어요'] };
 /** 결과 */
 export function outcome(b, { again, leave, look }) {
   const R = b.view.result;
   const win = R.win, k = win === 1 ? 0 : 1;
-  const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 함께 파괴했어요' : '영역도 체력도 똑같아요') : WHY[R.why][k];
+  const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 함께 파괴했어요' : R.why === 'gone' ? '둘 다 자리를 비웠어요' : '영역도 체력도 똑같아요') : WHY[R.why][k];
   const line = (t, a, c) => h('div.o-row', h('b', ko(a)), h('span', t), h('b', ko(c)));
   return h(`section.b-over.${win < 0 ? 'draw' : win ? 'win' : 'lose'}`, h('div.o-card',
     h('div.o-t', h('strong', win < 0 ? '무승부' : win ? '승리' : '패배'), h('p', why)),

@@ -32,10 +32,10 @@ export class Cloud extends EventTarget {
     return { id: u.id, name: m.custom_claims?.global_name || m.full_name || m.name || 'Discord 사용자', avatar: /^https:\/\/cdn\.discordapp\.com\//.test(m.avatar_url || '') ? m.avatar_url : '' };
   }
 
-  async #api(path, { method = 'POST', body, auth = true } = {}) {
+  async #api(path, { method = 'POST', body, auth = true, ms = TIMEOUT } = {}) {
     const headers = { apikey: this.key, 'Content-Type': 'application/json' };
     if (auth) headers.Authorization = `Bearer ${await this.#token()}`;
-    const r = await this.fetch(this.url + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
+    const r = await this.fetch(this.url + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(ms) });
     const t = await r.text();
     let d = null;
     try { d = t ? JSON.parse(t) : null; } catch { /* 본문이 JSON이 아닌 오류 */ }
@@ -109,6 +109,10 @@ export class Cloud extends EventTarget {
     try { await this.#api('/auth/v1/logout?scope=local'); } catch { /* 이미 끊긴 로그인 */ }
     this.#drop();
   }
+
+  /** 온라인 대전의 심판(battle/)에게 묻습니다. */
+  judge(body) { return this.#api('/functions/v1/battle', { body, ms: 20000 }); }
+  async judging() { if (this.state === 'off') return null; try { const r = await this.fetch(`${this.url}/functions/v1/battle`, { signal: AbortSignal.timeout(20000) }); return r.ok ? await r.json() : null; } catch { return null; } }
 
   /** 서버의 게임 함수를 부릅니다. 연결이 끊기면 같은 요청을 몇 번 더 보내고, 서버가 안 된다고 하면 그 까닭을 그대로 던집니다. */
   async call(name, args = {}) {

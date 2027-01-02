@@ -113,7 +113,8 @@ export class Arena {
   /** 카메라를 칸 앞으로 옮깁니다. */
   look(i, { dist, ms = 620, pitch, yaw } = {}) {
     const p = this.cam.spot(i), { cam } = this;
-    const m = Math.max(0, this.view.F.n / 2 - 5);
+    const [w, hh] = this.size;
+    const m = Math.max(0, this.view.F.n / 2 - Math.min(5, (dist || cam.dist) * 0.3 * Math.min(1, w / hh)));
     const aim = { x: clamp(p[0], -m, m), z: clamp(p[2], -m, m) };     // 필드 바깥의 빈 곳이 화면을 차지하지 않게
     // 아래쪽 판에 가리지 않도록 조금 위로 올려 봅니다.
     if (dist) aim.dist = Math.min(dist, this.cam.far);
@@ -121,6 +122,8 @@ export class Arena {
     if (yaw !== undefined) aim.yaw = yaw;
     return to(cam, aim, clock.reduced ? 1 : ms, ease.inOut);
   }
+  /** 그 칸이 점수판과 아래쪽 판에 가리지 않고 보이는지 */
+  sees(i) { const p = this.cam.project(this.cam.spot(i)); const [w, hh] = this.cam.size, low = this.board.lift > 0.1 ? 0.6 : 0.78; return !!p && p[0] > w * 0.12 && p[0] < w * 0.88 && p[1] > hh * 0.16 && p[1] < hh * low; }
   home(ms = 700) { const { cam, board } = this; const now = cam.get(); board.home(); const h2 = cam.get(); cam.mix(now, now, 1); const yaw = h2.yaw + Math.round((now.yaw - h2.yaw) / (Math.PI * 2)) * Math.PI * 2; return to(cam, { ...h2, yaw }, clock.reduced ? 1 : ms, ease.inOut); }
   turn(d) { const q = Math.PI / 2; const want = (Math.round(this.cam.yaw / q) + d) * q; return to(this.cam, { yaw: want }, 380, ease.out); }
 

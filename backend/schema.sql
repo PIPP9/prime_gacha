@@ -1393,7 +1393,8 @@ begin
   elsif p_op = 'load' then
     select * into x from public.battles where id = (p ->> 'match')::uuid and me in (a, b);
     if not found then raise exception '대전을 찾지 못했어요.' using errcode = 'P0002'; end if;
-    return to_jsonb(x) - 'log' || jsonb_build_object('side', case when x.a = me then 0 else 1 end, 'late', x.until + interval '2 seconds' <= now(), 'left', greatest(0, extract(epoch from x.until - now())),
+    -- 달라진 것도, 풀 것도 없으면 큰 상태는 싣지 않습니다.
+    return to_jsonb(x) - 'log' - case when (p ->> 'ver')::integer = x.ver and not (x.done_a and x.done_b) and x.until + interval '2 seconds' > now() then 'state' else '' end || jsonb_build_object('side', case when x.a = me then 0 else 1 end, 'late', x.until + interval '2 seconds' <= now(), 'left', greatest(0, extract(epoch from x.until - now())),
       'names', jsonb_build_array((select name from public.profiles where user_id = x.a), (select name from public.profiles where user_id = x.b)));
   elsif p_op = 'submit' then
     -- 한 사람의 행동을 받아 둡니다. 이미 냈거나 지난 턴이면 그대로 둡니다.

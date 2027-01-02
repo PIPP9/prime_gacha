@@ -13,7 +13,7 @@ export const INTRO_SEC = 30;    // 배치 시간에 더하는 시작 연출의 �
 export const SHOW_SEC = 8;      // 턴 시간에 더하는 턴 연출의 길이
 const AWAY = 3;                 // 이만큼 잇달아 아무것도 내지 않으면 집니다.
 const BODY = 60000;
-const GUESTS = false;           // 손님 계정도 온라인 대전을 할 수 있는지
+const ONLINE = 3;               // 온라인으로 겨룰 수 있는 크기: 미니, 미디움, 레귤러
 
 class Refuse extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
 
@@ -66,13 +66,14 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
     const r = await f(`${url}/auth/v1/user`, { headers: { apikey: supabaseKey, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Refuse('로그인이 필요해요.', 401);
     const u = await r.json();
-    if (!u?.id || (u.is_anonymous && !GUESTS)) throw new Refuse('온라인 대전은 Discord로 로그인하면 할 수 있어요.', 401);
+    const discord = !u?.is_anonymous && (u?.identities?.some((x) => x.provider === 'discord') || u?.app_metadata?.providers?.includes('discord'));
+    if (!u?.id || !discord) throw new Refuse('온라인 대전은 Discord로 로그인하면 할 수 있어요.', 401);      // 손님 계정은 연습만 합니다.
     if (known.size > 500) known.clear();
     known.set(token, { id: u.id, until: now() + 60000 });
     return u.id;
   }
 
-  const load = (user, match) => { if (typeof match !== 'string' || !/^[0-9a-f-]{36}$/.test(match)) throw new Refuse('대전을 찾지 못했어요.', 404); return db('load', { user, match }); };
+  const load = (user, match, ver) => { if (typeof match !== 'string' || !/^[0-9a-f-]{36}$/.test(match)) throw new Refuse('대전을 찾지 못했어요.', 404); return db('load', { user, match, ver: int(ver, 0, 1e6) ? ver : null }); };
   const decks = (x) => x.decks.map((d) => d.map(([n, lv, st]) => [pool.index.get(n), lv, st]).filter(([i]) => i !== undefined));
   const revive = (x) => (x.state ? thaw(pool, x, decks(x)) : createMatch({ pool, k: x.size, seed: x.seed, decks: decks(x) }));
 
@@ -113,7 +114,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
 
   const ops = {
     async find(user, p) {
-      if (!int(p.size, 0, SIZES.length - 1) || !int(p.deck, 0, 2)) throw new Refuse('고를 수 없는 대전이에요.');
+      if (!int(p.size, 0, ONLINE - 1) || !int(p.deck, 0, 2)) throw new Refuse('고를 수 없는 대전이에요.');
       if (p.rules !== RULES) throw new Refuse('새 판이 나왔어요. 새로 고침한 뒤 다시 해 주세요.', 409);
       return db('join', { user, size: p.size, deck: p.deck, count: SIZES[p.size].deck, rules: RULES, seed: dice(), wait: PLACE_SEC + INTRO_SEC });
     },
@@ -126,13 +127,13 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
       return { ...tell(x, -1), intro: intro(M, x.side), name: x.names?.[1 - x.side] || '이름 없음' };
     },
     async send(user, p) {
-      const x = await load(user, p.match);
+      const x = await load(user, p.match, p.ver);
       const phase = p.phase === 'place' ? 'place' : 'play';
       if (x.phase === phase && x.turn === p.turn) await db('submit', { user, match: x.id, phase, turn: p.turn, orders: tidy(phase, p.orders, SIZES[x.size]) });
       await loadPool();
-      return tell(await advance(user, await load(user, p.match)), p.ver);
+      return tell(await advance(user, await load(user, p.match, p.ver)), p.ver);
     },
-    async pull(user, p) { await loadPool(); return tell(await advance(user, await load(user, p.match)), p.ver); },
+    async pull(user, p) { await loadPool(); return tell(await advance(user, await load(user, p.match, p.ver)), p.ver); },
     async give(user, p) {
       for (let k = 0; k < 3; k++) {
         const x = await load(user, p.match);
