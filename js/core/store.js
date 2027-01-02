@@ -47,7 +47,7 @@ const SEOUL = 540;   // 서버의 하루는 한국 시각으로 바뀝니다.
 
 /**
  * 게임 상태를 들고 있는 곳. 바뀔 때마다 화면에 알립니다.
- * 손님일 때는 여기서 계산해 기기에 저장하고, 로그인하면(link) 뽑기와 광자를 서버가 계산한 대로 받아 적습니다.
+ * 체험일 때는 여기서 계산해 기기에 저장하고, 게스트이거나 로그인하면(link) 뽑기와 광자를 서버가 계산한 대로 받아 적습니다.
  * 그래서 draw, claimDaily, claim은 로그인 뒤에 Promise를 돌려줍니다. 부르는 쪽은 늘 await 하면 됩니다.
  */
 export class Store extends EventTarget {
@@ -66,18 +66,26 @@ export class Store extends EventTarget {
   async link(call) {
     const d = await call('game_state');
     const s = this.#account(d);
-    this.guest ??= this.s;
+    this.device ??= this.s;
     this.server = call;
     this.s = s;
     this.#tell('replace');
   }
+  /** 아직 서버에 없는 새 게스트. 처음 무언가를 할 때 call이 게스트를 만듭니다. 그 전에는 광자도 차지 않습니다. */
+  begin(call) {
+    this.device ??= this.s;
+    this.server = call;
+    this.synced = 0;
+    this.s = { ...fresh(), rev: 1, at: Infinity, units: {}, decks: Array.from({ length: 3 }, () => []), battle: { win: 0, lose: 0, draw: 0 } };
+    this.#tell('replace');
+  }
   unlink() {
     if (!this.server) return;
-    this.server = null; this.skew = 0; this.open = null; this.s = this.guest; this.guest = null;
+    this.server = null; this.skew = 0; this.open = null; this.s = this.device; this.device = null;
     this.#tell('replace');
   }
   /** 다른 기기에서 한 일까지 다시 받아 옵니다. */
-  refresh() { return this.#turn(async () => { const s = this.#account(await this.server('game_state')); const same = s.rev === this.s.rev; this.s = s; this.#tell(same ? 'sync' : 'replace'); }); }
+  refresh() { if (!this.synced) return Promise.resolve(); return this.#turn(async () => { const s = this.#account(await this.server('game_state')); const same = s.rev === this.s.rev; this.s = s; this.#tell(same ? 'sync' : 'replace'); }); }
 
   #account(d) { const s = repair(d); if (!s) throw new Error('계정 기록을 읽지 못했어요.'); this.#clock(d); s.at = d.at; return s; }
   #clock(d) { this.skew = d.now - Date.now(); this.synced = Date.now(); }

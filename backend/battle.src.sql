@@ -125,7 +125,7 @@ begin
   r := game.head(p) || jsonb_build_object('n', goal.n, 'g', goal.grade, 'isNew', c = 1, 'copies', c, 'time', game.ms(t), 'units', (select jsonb_object_agg(u.n, jsonb_build_array(u.lv, u.st, u.used)) from public.units u where u.user_id = p_user and u.n = any (p_from)));
   insert into game.draw_keys values (p_user, p_key, r, t);
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
-  if c = 1 and exists (select 1 from game.bot where data ? 'guild_id') then insert into game.outbox (kind, user_id) values ('role', p_user); end if;
+  if c = 1 and game.heard(p_user) then insert into game.outbox (kind, user_id) values ('role', p_user); end if;
   return r;
 end $$;
 
@@ -171,6 +171,7 @@ declare
 begin
   if p_op in ('join', 'load', 'submit', 'leave') then perform game.knock(me, 1); end if;
   if p_op = 'join' then
+    perform game.member(me);   -- 온라인은 Discord로 로그인한 사람만
     perform game.allow(game.lock_player(me));
     perform pg_advisory_xact_lock(20270103);
     perform game.battle_sweep();

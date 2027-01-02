@@ -139,12 +139,12 @@ export function pityView(app) {
     h('li', '1부터 961까지의 수를 체로 거르면, 남은 빛이 모여 소수 하나가 나와요.'),
     h('li', '드문 특징을 많이 가진 소수일수록 등급이 높아요.'),
     h('li', `광자 ${ko(fresh().photon)}개를 드렸어요. 11연을 다섯 번 뽑을 수 있어요.`)));
-  const join = h('button.pill', { type: 'button', onclick: () => app.cloud.signIn().catch((e) => app.toast(e.message)) }, icon('user'), 'Discord로 로그인하고 시작');
+  const join = h('button.pill', { type: 'button', onclick: () => app.login() }, icon('user'), 'Discord로 로그인하고 시작');
   hello.append(join);
   const el = h('div', rows.map((r) => r.el));
   el.update = () => {
     const first = !app.store.s.pulls;
-    join.hidden = app.cloud.state !== 'out';
+    join.hidden = app.cloud.state === 'off' || app.cloud.state === 'in';
     if (first !== (el.className === 'greet')) { el.className = first ? 'greet' : 'pities'; el.replaceChildren(...(first ? [hello] : rows.map((r) => r.el))); }
     rows.forEach(({ g, i, b }) => { const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / PITY[g]})`; b.textContent = `${PITY[g] - n}회 남음`; });
   };
@@ -200,7 +200,7 @@ export function photonView(app) {
     if (Math.abs(n - shown) > 20) { const from = shown; tween(600, (k) => { b.textContent = ko(Math.round(from + (n - from) * k)); }); } else b.textContent = ko(n);
     shown = n;
     i.style.transform = `scaleX(${Math.min(1, n / CHARGE.cap)})`;
-    t.textContent = n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
+    t.textContent = app.store.s.at === Infinity ? '첫 뽑기부터 충전' : n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
   };
   return el;
 }
@@ -229,16 +229,19 @@ export function rewardView(app) {
   return el;
 }
 
+const GUEST = '기록은 서버에 남지만 이 브라우저로만 찾을 수 있어서, 방문 기록과 쿠키를 지우면 잃어버려요. Discord로 로그인하면 지금 기록이 그대로 이어지고, 어느 기기에서나 할 수 있어요.';
+const FLEETING = '이 브라우저는 기록을 간직하지 못하게 막혀 있어서, 창을 닫으면 게스트 기록을 잃어버려요. 브라우저 설정에서 쿠키와 사이트 데이터를 허용하면 계속 이어 할 수 있어요.';
+const guestText = (app) => (app.cloud.fleeting ? FLEETING : GUEST);
 const TRIAL = '체험 기록은 이 기기에만 남고, 계정으로 옮길 수 없어요. Discord로 로그인하면 계정에 새 기록이 생기고, 어느 기기에서나 이어 할 수 있어요.';
 
-/** 체험 표시. 로그인하지 않은 기록이 보이는 동안 늘 떠 있고, 누르면 설정의 계정 칸이 열립니다. */
+/** 체험과 게스트 표시. Discord로 로그인하기 전까지 늘 떠 있고, 누르면 설정의 계정 칸이 열립니다. */
 export function trialTag(app, open) {
-  const el = h('button.trial', { type: 'button', hidden: true, 'aria-label': '체험 중. 눌러서 로그인 안내 보기', onclick: open }, '체험');
-  el.update = () => { el.hidden = !app.trial; };
+  const el = h('button.trial', { type: 'button', hidden: true, onclick: open });
+  el.update = () => { const t = app.trial ? '체험' : '게스트'; el.hidden = !app.trial && !app.guest; if (el.textContent !== t) { el.textContent = t; el.setAttribute('aria-label', `${t} 중. 눌러서 로그인 안내 보기`); } };
   return el;
 }
 /** 기록 화면의 안내 줄. 로그인하면 사라집니다. */
-const trialNote = (app) => app.trial && h('div.account.panel.trial-note', h('b.trial', '체험'), h('div', h('p', TRIAL)), app.cloud.state === 'out' && h('button.btn.main.sm', { type: 'button', onclick: () => app.cloud.signIn().catch((e) => app.toast(e.message)) }, '로그인'));
+const trialNote = (app) => (app.trial || app.guest) && h('div.account.panel.trial-note', h('b.trial', app.trial ? '체험' : '게스트'), h('div', h('p', app.trial ? TRIAL : guestText(app))), app.cloud.state !== 'off' && h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, '로그인'));
 
 /** 기록: 통계와 최근 뽑기 */
 export function logView(app, { onopen }) {
@@ -298,9 +301,11 @@ export function settingsView(app) {
     const u = cloud.user;
     const account = cloud.state === 'off'
       ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', 'Discord 계정 저장은 준비하고 있어요. 연결되면 여기에서 로그인할 수 있어요.')))
+      : app.guest
+        ? h('div.account.panel', icon('user'), h('div', h('strong', '게스트로 하는 중'), h('p', cloud.error || guestText(app))), h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, 'Discord로 로그인'))
       : cloud.state === 'out'
-        ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', cloud.error || TRIAL)), h('button.btn.main.sm', { type: 'button', onclick: () => cloud.signIn().catch((e) => app.toast(e.message)) }, 'Discord로 로그인'))
-        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '계정에 연결하지 못해 체험 기록으로 하고 있어요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
+        ? h('div.account.panel', icon('user'), h('div', h('strong', '체험 중'), h('p', cloud.error || TRIAL)), h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, 'Discord로 로그인'))
+        : h('div.account.panel', u?.avatar ? h('img', { src: u.avatar, alt: '', width: 40, height: 40, referrerpolicy: 'no-referrer' }) : icon('user'), h('div', h('strong', u?.name || 'Discord 사용자'), h('p', app.store.server ? '계정에 저장하고 있어요. 어느 기기에서나 이어 할 수 있어요.' : '서버에 연결하지 못해 체험 기록으로 하고 있어요. 연결되면 하던 기록으로 돌아가요.')), !app.store.server && h('button.btn.main.sm', { type: 'button', onclick: () => app.link() }, '다시 연결'), cloud.state === 'in' && h('button.btn.ghost.sm', { type: 'button', onclick: () => app.logout() }, '로그아웃'));
     el.replaceChildren(
       h('h3', '계정'), account,
       ...app.news.rows(),

@@ -40,6 +40,7 @@ test('setup.sql이 기대는 begin과 commit이 한 줄씩만 있고, 긴 줄이
 test('안내에 적힌 짧은 SQL이 setup.sql과 같다', () => {
   const doc = readFileSync(new URL('../docs/DISCORD_LOGIN.md', import.meta.url), 'utf8');
   assert.equal(doc.match(/```sql\n([^]*?)```/)[1], setup);
+  assert.equal(readFileSync(new URL('../docs/GUEST.md', import.meta.url), 'utf8').match(/```sql\n([^]*?)```/)[1], setup);
 });
 
 let db;

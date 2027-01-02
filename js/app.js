@@ -34,6 +34,7 @@ class App {
     this.prefs = { ...PREFS, ...json.get('pg.prefs', {}) };
     this.tab = 'draw';
     this.sound = new Sound(this.prefs.sound);
+    this.ready = new Promise((ok) => { this.open = ok; });      // 누구의 기록인지 정해지면 풀립니다.
   }
 
   async start() {
@@ -56,7 +57,7 @@ class App {
     this.layout = new (kind === 'mobile' ? mod.MobileLayout : mod.PcLayout)(this);
     this.layout.mount();
     this.store.addEventListener('change', (e) => { if (this.director.busy) return; this.layout.update(e.detail); if (e.detail === 'face' || e.detail === 'replace') this.director.dress(); });
-    this.cloud.addEventListener('change', () => { if (this.cloud.state !== 'in') this.store.unlink(); this.layout.body?.update?.(); });
+    this.cloud.addEventListener('change', () => { if (this.cloud.state === 'out') { this.store.unlink(); if (this.settled) queueMicrotask(() => this.#enter()); } this.layout.body?.update?.(); });
     addEventListener('hashchange', () => this.go(location.hash.slice(1), false));
     addEventListener('resize', () => this.resize());
     addEventListener('pointerdown', () => this.sound.wake(), { once: true });
@@ -74,16 +75,67 @@ class App {
     setTimeout(() => boot?.remove(), 900);
     play(this.root, [{ opacity: 0 }, { opacity: 1 }], 700);
     if (new URLSearchParams(location.search).has('meter')) import('./ui/common/meter.js').then((m) => m.meter(this));
-    const signed = await this.cloud.start();
-    if (this.cloud.back) this.toast(signed ? `${this.cloud.user?.name}님, 로그인했어요` : this.cloud.error);
-    if (signed) await this.link();
-    this.settled = true;
-    if (this.trial) this.layout.update('replace');
+    // 다른 탭에서 게스트가 생기거나 로그인이 바뀌면 이 탭도 따라갑니다.
+    addEventListener('storage', (e) => { if (e.key === 'pg.session' && this.settled && this.cloud.follow()) { this.store.unlink(); this.#enter(); } });
+    const { cloud } = this;
+    await cloud.start();
+    if (cloud.back && !cloud.taken) this.toast(cloud.error || (cloud.joined ? '게스트 기록을 그대로 이어 왔어요' : `${cloud.user?.name}님, 로그인했어요`));
+    await this.#enter();
+    if (cloud.taken) this.#taken();
     this.news.check();
   }
 
   /** 지금 보이는 것이 체험 기록인지. 기기에 적힌 기록은 누구나 고칠 수 있으므로, 계정의 기록과 늘 구별해 보여 줍니다. */
   get trial() { return !!this.settled && !this.store.server; }
+  /** 서버에 기록이 있지만 아직 Discord로 로그인하지 않은 사람인지 */
+  get guest() { return !!this.settled && !!this.store.server && this.cloud.state !== 'in'; }
+
+  /** 누구의 기록으로 할지 정합니다: 로그인했거나 게스트이면 서버의 기록, 처음이면 새 게스트, 서버를 쓸 수 없으면 체험. */
+  async #enter() {
+    const { cloud, store } = this;
+    if (cloud.session) await this.link();
+    else if (!store.server && await cloud.open()) {
+      while (this.director.busy) await new Promise((r) => setTimeout(r, 300));
+      const old = store.s.pulls > 0 && !json.get('pg.told');
+      this.born = null;
+      store.begin((name, args) => this.#guest(name, args));
+      if (cloud.lost) this.toast(cloud.lost === 'guest' ? '전에 하던 게스트 기록을 더는 불러올 수 없어 새로 시작해요' : '로그인이 풀렸어요. 다시 로그인하면 기록이 나와요');
+      else if (old) { json.set('pg.told', 1); this.#ask('이제 기록이 서버에 남아요', '로그인하지 않아도 게스트로 기록이 안전하게 남고, 나중에 Discord로 로그인하면 그대로 이어져요. 전에 하던 체험 기록은 이 기기에서만 계산한 것이라 이어지지 않고, 새 기록으로 시작해요.', [['시작하기']]); }
+      cloud.lost = '';
+    }
+    this.settled = true;
+    this.open();
+    if (!store.server || this.guest) this.layout.update('replace');
+    this.layout.body?.update?.();
+  }
+
+  /** 게스트의 서버 함수 부르기. 처음 부를 때 게스트를 만듭니다. 구경만 하고 간 사람은 서버에 남지 않습니다. */
+  async #guest(name, args) {
+    const { cloud, store } = this;
+    this.born ??= (async () => { await cloud.hatch(); await cloud.call('game_state'); })();
+    try { await this.born; } catch (e) {
+      this.born = null;
+      if (e.status === 429) throw e;
+      // 서버에 닿지 않거나 게스트를 받지 않으면, 멈춰 있지 않고 체험으로라도 할 수 있게 합니다.
+      if (!e.status || e.status >= 500 || !cloud.session) { store.unlink(); this.layout.body?.update?.(); throw Object.assign(new Error('서버에 연결하지 못했어요. 지금은 체험으로 할 수 있고, 체험 기록은 이어지지 않아요'), { soft: true }); }
+      throw e;
+    }
+    return cloud.call(name, args);
+  }
+
+  /** Discord로 로그인합니다. 게스트로 모은 기록이 있으면 그대로 이어 가져갑니다. */
+  async login() { try { await this.cloud.signIn(this.cloud.state === 'guest'); } catch (e) { this.toast(e.message); } }
+
+  /** 게스트에 붙이려던 Discord 계정에 이미 기록이 있을 때. 고르기 전에는 아무것도 바뀌지 않습니다. */
+  #taken() {
+    const n = this.store.summary.own, other = () => this.cloud.signIn().catch((e) => this.toast(e.message));
+    if (!this.store.s.pulls && !this.store.s.daily.total) { other(); return; }
+    this.#ask('이 Discord 계정에는 이미 기록이 있어요', `두 기록은 합칠 수 없어요. Discord 계정의 기록으로 바꾸면, 지금 게스트로 모은 소수 ${ko(n)}개는 이 기기에 맡아 두었다가 로그아웃할 때 다시 보여 드려요.`, [['Discord 기록으로 바꾸기', other], ['게스트로 계속하기']]);
+  }
+  #ask(title, text, buttons) {
+    const close = () => { this.layout.closeSheet?.(); this.layout.closeModal?.(); };
+    this.layout.pop(title, h('div.asking', h('p', text), h('div.set-btns', buttons.map(([t, go], k) => h(`button.btn${k ? '.ghost' : '.main'}`, { type: 'button', onclick: () => { close(); go?.(); } }, t)))));
+  }
 
   /** 로그인한 계정의 기록으로 바꿉니다. 뽑는 도중이면 끝난 뒤에 바꿉니다. */
   async link() {
@@ -93,16 +145,16 @@ class App {
       while (this.director.busy) await new Promise((r) => setTimeout(r, 300));
       const had = this.store.s.pulls;
       await this.store.link((name, args) => this.cloud.call(name, args));
-      if (had && !this.store.s.pulls) this.toast('계정은 새 기록으로 시작해요. 체험 기록은 로그아웃하면 다시 나와요');
+      if (had && !this.store.s.pulls && this.cloud.state === 'in') this.toast('계정은 새 기록으로 시작해요. 체험 기록은 이어지지 않아요');
     } catch (e) { this.toast(e.status && e.status < 500 ? e.message : '계정 기록을 불러오지 못했어요. 연결되면 다시 해 볼게요'); } finally { this.linking = false; this.layout.body?.update?.(); }
   }
-  async logout() { this.store.unlink(); await this.cloud.signOut(); }
+  async logout() { await this.cloud.signOut(); this.store.unlink(); await this.#enter(); }
 
   /** 돌아왔을 때 다른 기기에서 한 일을 받아 오거나, 못 한 연결을 다시 해 봅니다. */
   #sync() {
     this.news.check();
-    if (this.cloud.state !== 'in' || this.director.busy) return;
-    if (!this.store.server) this.link(); else if (Date.now() - this.store.synced > 60000) this.store.refresh().catch(() => {});
+    if (this.director.busy || !this.settled || this.cloud.state === 'off') return;
+    if (!this.store.server) { if (Date.now() - (this.tried || 0) > 30000) { this.tried = Date.now(); this.#enter(); } } else if (Date.now() - this.store.synced > 60000) this.store.refresh().catch(() => {});
   }
 
   #stage() {

@@ -24,7 +24,7 @@ end $$;
 
 -- ───────────── 1. 표 ─────────────
 
--- 프로필. discord_id는 Discord가 알려 준 값만 적으므로 남의 것을 흉내 낼 수 없습니다.
+-- 프로필. discord_id는 Discord가 알려 준 값만 적으므로 남의 것을 흉내 낼 수 없습니다. 비어 있으면 게스트입니다.
 create table if not exists public.profiles (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   discord_id text unique,
@@ -116,6 +116,9 @@ create table if not exists game.ledger (id bigint generated always as identity p
 create index if not exists ledger_user on game.ledger (user_id, id);
 -- 브라우저에서 온 요청의 빠르기. level은 지금 쓸 수 있는 만큼이고, used는 오늘 쓴 만큼입니다.
 create table if not exists game.pace (user_id uuid primary key references auth.users (id) on delete cascade, level real not null, at timestamptz not null, day date not null, used integer not null);
+
+-- 하루에 새로 생긴 게스트의 수. who는 'all'이거나, 접속한 주소를 비밀 값과 섞어 알아볼 수 없게 만든 것입니다. 날이 바뀌면 지웁니다.
+create table if not exists game.doors (day date not null, who text not null, n integer not null, primary key (day, who));
 
 create or replace function game.load(p_limit integer, p_big text, p_features text, p_grades text, p_achievements text)
 returns integer language plpgsql set search_path = '' as $$
@@ -800,6 +803,11 @@ begin
   return p_floor;
 end $$;
 
+-- 디스코드 서버에 전할 사람인지: 서버가 이어져 있고, 게스트가 아닐 때
+create or replace function game.heard(p_user uuid) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.bot where data ? 'guild_id') and exists (select 1 from public.profiles where user_id = p_user and discord_id is not null)
+$$;
+
 create or replace function game.draw(p_user uuid, p_count integer, p_key uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
 declare
   p      public.players;
@@ -866,7 +874,7 @@ begin
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
 
   -- 디스코드 서버가 이어져 있으면 소개할 결과와 바뀐 역할을 전할 일로 적어 둡니다.
-  if exists (select 1 from game.bot where data ? 'guild_id') then
+  if game.heard(p_user) then
     insert into game.outbox (kind, user_id, data) select 'rare', p_user, jsonb_build_object('n', x -> 'n', 'g', x -> 'g', 'new', x -> 'isNew') from jsonb_array_elements(items) x where (x ->> 'g')::integer >= 4 and not p.quiet;
     select count(*) into got from public.collection where user_id = p_user;
     had := got - (select count(*) from jsonb_array_elements(items) x where (x ->> 'isNew')::boolean);
@@ -946,25 +954,61 @@ begin
   return game.head(p) || jsonb_build_object('face', p.face);
 end $$;
 
+-- 새 게스트가 마구 생기지 않게 합니다. 한 주소에서 하루 10명, 모두 합쳐 하루 1000명까지.
+create or replace function game.door() returns void language plpgsql volatile set search_path = '' as $$
+declare
+  today date := (clock_timestamp() at time zone 'Asia/Seoul')::date;
+  h     jsonb := nullif(current_setting('request.headers', true), '')::jsonb;
+  ip    text := trim(coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1), ''));
+  c     integer;
+begin
+  delete from game.doors where day < today;
+  insert into game.doors as d values (today, 'all', 1) on conflict (day, who) do update set n = d.n + 1 returning n into c;
+  if c <= 1000 and ip <> '' then
+    begin ip := host(network(set_masklen(ip::inet, case family(ip::inet) when 6 then 64 else 32 end))); exception when others then null; end;   -- IPv6는 한 집이 주소를 아주 많이 쓰므로 앞부분만 봅니다.
+    insert into game.doors as d values (today, md5((select key::text from game.bot) || today || ip), 1) on conflict (day, who) do update set n = d.n + 1 returning n into c;
+    if c <= 10 then return; end if;
+  elsif c <= 1000 then return;
+  end if;
+  raise exception '오늘은 새 게스트가 너무 많이 생겼어요. Discord로 로그인하면 바로 시작할 수 있어요.' using errcode = 'PT429', detail = 'guest';
+end $$;
+
+-- Discord로 로그인한 사람만 할 수 있는 일(온라인 대전)의 문
+create or replace function game.member(p_user uuid) returns void language plpgsql stable set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where user_id = p_user and discord_id is not null) then raise exception '온라인 대전은 Discord로 로그인한 사람만 할 수 있어요.' using errcode = '42501', detail = 'discord'; end if;
+end $$;
+
 -- 처음이면 계정을 만들고, 지금까지의 기록을 모두 돌려줍니다. 모양은 js/core/store.js의 저장 데이터와 같습니다.
 create or replace function game.state(p_user uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
 declare
-  p public.players;
-  d record;
+  p   public.players;
+  d   record;
+  had text;
 begin
   if p_user is null then raise exception '로그인이 필요해요.' using errcode = '42501'; end if;
   -- Discord가 확인해 준 신원만 받습니다. 사람이 스스로 고칠 수 있는 raw_user_meta_data는 쓰지 않습니다.
+  -- 기록 하나에는 Discord 계정 하나가 끝까지 붙어 있고, 게스트가 Discord로 로그인하면 user_id가 그대로라 기록도 그대로입니다.
+  select discord_id into had from public.profiles where user_id = p_user;
   select provider_id as id, coalesce(identity_data -> 'custom_claims' ->> 'global_name', identity_data ->> 'full_name', identity_data ->> 'name', '') as name, coalesce(identity_data ->> 'avatar_url', '') as avatar
-    into d from auth.identities where user_id = p_user and provider = 'discord' order by provider_id limit 1;
-  if not found then raise exception 'Discord로 로그인해 주세요.' using errcode = '42501'; end if;
-  insert into public.profiles as x (user_id, discord_id, name, avatar_url) values (p_user, d.id, left(d.name, 80), left(d.avatar, 300))
-    on conflict (user_id) do update set discord_id = excluded.discord_id, name = excluded.name, avatar_url = excluded.avatar_url
-    where (x.discord_id, x.name, x.avatar_url) is distinct from (excluded.discord_id, excluded.name, excluded.avatar_url);
+    into d from auth.identities where user_id = p_user and provider = 'discord' order by (provider_id = had) desc nulls last, provider_id limit 1;
+  if found then
+    if had <> d.id or exists (select 1 from public.profiles where discord_id = d.id and user_id <> p_user) then raise exception '이 Discord 계정과 이어진 기록이 아니에요. 운영자에게 알려 주세요.' using errcode = '42501', detail = 'discord'; end if;
+    insert into public.profiles as x (user_id, discord_id, name, avatar_url) values (p_user, d.id, left(d.name, 80), left(d.avatar, 300))
+      on conflict (user_id) do update set discord_id = excluded.discord_id, name = excluded.name, avatar_url = excluded.avatar_url
+      where (x.discord_id, x.name, x.avatar_url) is distinct from (excluded.discord_id, excluded.name, excluded.avatar_url);
+    -- 게스트로 모은 기록에 맞는 역할을 디스코드 서버에서도 줍니다.
+    if had is null and game.heard(p_user) and exists (select 1 from public.players where user_id = p_user and pulls > 0) then insert into game.outbox (kind, user_id) values ('role', p_user); end if;
+  elsif had is null and (select is_anonymous from auth.users where id = p_user) then
+    if not exists (select 1 from public.players where user_id = p_user) then perform game.door(); end if;
+    insert into public.profiles (user_id, name) values (p_user, '게스트') on conflict (user_id) do nothing;
+  else raise exception 'Discord로 로그인해 주세요.' using errcode = '42501';
+  end if;
   insert into public.players (user_id, photon) values (p_user, 5000) on conflict (user_id) do nothing;
   p := game.lock_player(p_user);
   return game.head(p) || jsonb_build_object(
     'v', 1, 'created', game.ms(p.created_at), 'updated', game.ms(p.updated_at), 'pity', jsonb_build_object('4', p.pity4, '5', p.pity5), 'pulls', p.pulls, 'tally', to_jsonb(p.tally),
-    'daily', jsonb_build_object('day', p.day, 'streak', p.streak, 'total', p.days), 'done', p.done, 'face', p.face,
+    'daily', jsonb_build_object('day', p.day, 'streak', p.streak, 'total', p.days), 'done', p.done, 'face', p.face, 'guest', d.id is null,
     'own', (select coalesce(jsonb_object_agg(n, jsonb_build_array(copies, game.ms(first_at))), '{}') from public.collection where user_id = p_user),
     'log', (select coalesce(jsonb_agg(jsonb_build_array(n, game.ms(at), is_new::integer) order by id), '[]') from public.draws where user_id = p_user)) || game.grown(p_user);
 end $$;
@@ -1132,7 +1176,7 @@ declare
 begin
   begin execute 'select exists (select 1 from cron.job where jobname = ''prime-gacha-bot'' and active)' into cron; exception when others then cron := false; end;
   return jsonb_build_object(
-    'people', (select count(*) from public.players), 'fresh', (select count(*) from public.players where created_at >= today),
+    'people', (select count(*) from public.players), 'guests', (select count(*) from public.profiles where discord_id is null), 'fresh', (select count(*) from public.players where created_at >= today),
     'today', (select count(*) from public.players where updated_at >= today and pulls + days > 0), 'week', (select count(*) from public.players where updated_at >= now() - interval '7 days' and pulls + days > 0),
     'pulls', (select coalesce(sum(pulls), 0) from public.players), 'drawn', (select count(*) from public.draws where at >= today),
     'rare', (select count(*) from public.draws d join game.primes x using (n) where d.at >= today and x.grade >= 4), 'blocked', (select count(*) from public.players where blocked <> ''),
@@ -1186,7 +1230,7 @@ begin
     when 'ledger' then u := game.who(p ->> 'target'); return jsonb_build_object('name', (select name from public.profiles where user_id = u), 'check', game.check(u), 'ledger', game.trace(u, coalesce((p ->> 'size')::integer, 30)));
     when 'suspects' then
       return (select coalesce(jsonb_agg(jsonb_build_object('discord', f.discord_id, 'name', f.name, 'check', y.c) order by y.updated_at desc), '[]')
-        from (select * from (select s.user_id, s.updated_at, game.check(s.user_id) as c from (select user_id, updated_at from public.players order by updated_at desc limit 1000) s) z where c <> '[]' order by updated_at desc limit 20) y join public.profiles f using (user_id));
+        from (select * from (select s.user_id, s.updated_at, game.check(s.user_id) as c from (select user_id, updated_at from public.players join public.profiles using (user_id) where discord_id is not null order by updated_at desc limit 1000) s) z where c <> '[]' order by updated_at desc limit 20) y join public.profiles f using (user_id));
     when 'grant' then return game.grant_photon(p);
     when 'gift' then return game.grant_all(p);
     when 'block' then return game.restrict(p, true);
@@ -1325,7 +1369,7 @@ begin
   r := game.head(p) || jsonb_build_object('n', goal.n, 'g', goal.grade, 'isNew', c = 1, 'copies', c, 'time', game.ms(t), 'units', (select jsonb_object_agg(u.n, jsonb_build_array(u.lv, u.st, u.used)) from public.units u where u.user_id = p_user and u.n = any (p_from)));
   insert into game.draw_keys values (p_user, p_key, r, t);
   delete from game.draw_keys k where k.user_id = p_user and k.key not in (select e.key from game.draw_keys e where e.user_id = p_user order by e.at desc limit 5);
-  if c = 1 and exists (select 1 from game.bot where data ? 'guild_id') then insert into game.outbox (kind, user_id) values ('role', p_user); end if;
+  if c = 1 and game.heard(p_user) then insert into game.outbox (kind, user_id) values ('role', p_user); end if;
   return r;
 end $$;
 
@@ -1371,6 +1415,7 @@ declare
 begin
   if p_op in ('join', 'load', 'submit', 'leave') then perform game.knock(me, 1); end if;
   if p_op = 'join' then
+    perform game.member(me);   -- 온라인은 Discord로 로그인한 사람만
     perform game.allow(game.lock_player(me));
     perform pg_advisory_xact_lock(20270103);
     perform game.battle_sweep();
@@ -1457,7 +1502,7 @@ create or replace function public.game_face(p_n text) returns jsonb language sql
 
 -- 로그인하지 않아도 볼 수 있는 것: 지금 걸려 있는 공지와 디스코드 서버의 초대 주소
 create or replace function public.site_info() returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('invite', coalesce((select data ->> 'invite' from game.bot), ''),
+  select jsonb_build_object('guest', true, 'invite', coalesce((select data ->> 'invite' from game.bot), ''),
     'notices', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'body', body, 'at', game.ms(at)) order by id desc), '[]') from (select * from game.notices where site and until > now() order by id desc limit 5) x))
 $$;
 

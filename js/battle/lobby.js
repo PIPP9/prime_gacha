@@ -36,8 +36,8 @@ class Lobby {
   get why() {
     const { app } = this;
     if (this.on) return '';
-    if (app.store.server) return this.growth.on ? 'empty' : 'old';      // 손님 계정이든 Discord 계정이든 서버의 기록이면 똑같이 씁니다.
-    return app.cloud.state === 'in' ? 'wait' : 'out';
+    if (app.store.server) return this.growth.on ? 'empty' : 'old';      // 게스트든 Discord 계정이든 서버의 기록이면 똑같이 씁니다.
+    return app.cloud.session ? 'wait' : 'out';
   }
   row(i) { return this.on ? [i, this.growth.level(i), this.growth.stack(i)] : [i, 1, 0]; }
   unit(i) { return unit(this.pool, ...this.row(i)); }
@@ -87,7 +87,7 @@ class Lobby {
   async online() {
     const { app } = this;
     if (app.director.busy || this.opening) return;
-    if (!this.signed) { app.cloud.signIn().catch((e) => app.toast(e.message)); return; }
+    if (!this.signed) { app.login(); return; }
     if (+this.judge.rules > +RULES) { app.toast('새 판이 나왔어요. 새로 고침한 뒤 다시 눌러 주세요'); return; }
     if (this.judge.rules !== RULES) { app.toast('온라인 대전을 새 규칙에 맞추는 중이에요. 연습 대전은 할 수 있어요'); return; }
     if (!this.on) { app.toast('소수를 뽑으면 온라인 대전을 할 수 있어요'); return; }
@@ -118,7 +118,7 @@ function notice(L) {
   const { app } = L;
   const t = { out: ['견본 덱으로 연습할 수 있어요', '로그인하면 내가 뽑은 소수를 키우고, 그 소수로 덱을 짤 수 있어요.'], wait: ['계정을 불러오고 있어요', '그동안 견본 덱으로 연습할 수 있어요.'], empty: ['아직 뽑은 소수가 없어요', '소수를 뽑으면 바로 내 덱이 생겨요. 지금은 견본 덱으로 연습해요.'], old: ['서버를 새 판으로 바꾸는 중이에요', '끝나면 내 소수로 덱을 짤 수 있어요. 지금은 견본 덱으로 연습해요.'] }[L.why];
   if (!t) return null;
-  return h('div.account.panel.bt-note', h('div', h('strong', t[0]), h('p', t[1])), L.why === 'out' && h('button.btn.main.sm', { type: 'button', onclick: () => app.cloud.signIn().catch((e) => app.toast(e.message)) }, '로그인'), L.why === 'empty' && h('button.btn.sm', { type: 'button', onclick: () => app.go('draw') }, '뽑으러 가기'));
+  return h('div.account.panel.bt-note', h('div', h('strong', t[0]), h('p', t[1])), L.why === 'out' && h('button.btn.main.sm', { type: 'button', onclick: () => app.login() }, '로그인'), L.why === 'empty' && h('button.btn.sm', { type: 'button', onclick: () => app.go('draw') }, '뽑으러 가기'));
 }
 
 const app_ = (L) => L.app.store.s.battle || { win: 0, lose: 0, draw: 0 };

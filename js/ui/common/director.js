@@ -19,6 +19,8 @@ export class Director {
   async run(n) {
     const { app } = this;
     if (this.busy) return;
+    if (!app.settled) await Promise.race([app.ready, new Promise((r) => setTimeout(r, 4000))]);      // 서버의 기록을 받는 사이에 누르면, 체험으로 뽑지 않고 잠깐 기다립니다.
+    if (this.busy) return;
     if (!app.store.can(n)) { app.sound.deny(); app.layout.shortage(n); return; }
     this.busy = true;
     let again = 0;
@@ -33,7 +35,7 @@ export class Director {
         await this.#clear();
       }
     } catch (e) {
-      if (!app.store.server) throw e;
+      if (!app.store.server && !e.soft) throw e;
       app.sound.deny();
       app.toast(e.message);
       if (e.status) app.store.refresh().catch(() => {});
