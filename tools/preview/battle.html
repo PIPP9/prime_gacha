@@ -17,7 +17,7 @@ for (const s of (q.get('s') || '412x883').split(',')) {
     const d = f.contentDocument, css = d.createElement('style'), js = d.createElement('script');
     css.textContent = ':root, .battle { ' + ['t', 'r', 'b', 'l'].map((k) => '--safe-' + k + ': ' + n(k) + 'px;').join(' ') + ' }';
     js.type = 'module';
-    js.src = new URL('battle.js', location.href).href + '?z=' + Date.now() + '&at=' + (q.get('at') || '') + '&k=' + n('k') + (q.has('mine') ? '&mine' : '') + (q.has('rich') ? '&rich' : '') + (q.get('few') ? '&few=' + q.get('few') : '') + (q.get('lv') ? '&lv=' + q.get('lv') : '') + (q.get('n') ? '&n=' + q.get('n') : '');
+    js.src = new URL('battle.js', location.href).href + '?z=' + Date.now() + '&at=' + (q.get('at') || '') + '&k=' + n('k') + (q.has('mine') ? '&mine' : '') + (q.has('rich') ? '&rich' : '') + (q.get('few') ? '&few=' + q.get('few') : '') + (q.get('lv') ? '&lv=' + q.get('lv') : '') + (q.get('n') ? '&n=' + q.get('n') : '') + (q.get('do') ? '&do=' + q.get('do') : '') + (q.has('end') ? '&end' : '');
     d.head.append(css, js);
     if (n('turn')) setTimeout(() => size(h, w), n('turn') * 1000);
   };

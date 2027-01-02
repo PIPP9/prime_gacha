@@ -157,3 +157,8 @@
 .b-over .o-b { margin: 0; padding: 12px 20px 22px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
 .b-over .btn, .b-ask .btn { flex: 1; padding: 0 12px; }
 .o-b .btn:not(.main) { background: linear-gradient(112deg, #e3effd 0 46%, #d2e5fb 46.2%); }
+
+/* 한 턴 퍼즐 */
+.b-ui.puz .b-board .foe, .b-ui.puz .b-board .b-pips { visibility: hidden; }
+.b-ui.puz .b-tell { font-size: 14.5px; }
+.o-why { padding: 34px 26px 10px; margin-top: -26px; background: #f4f9ff; font-size: 15px; line-height: 1.6; word-break: keep-all; }

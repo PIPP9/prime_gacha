@@ -49,7 +49,7 @@ export class Growth {
   }
 
   /** 두 재료에 더하면 소수가 되는 세 번째 재료를 좋은 결과부터 찾습니다. */
-  thirds(a, b, limit = 60) {
+  thirds(a, b, limit = Infinity) {
     const need = (i) => 1 + (i === a) + (i === b);
     return this.units.filter((i) => this.spare(i) >= need(i)).map((c) => ({ c, ...fusion(this.pool, [a, b, c]) })).filter((x) => !x.why)
       .sort((x, y) => this.pool.score[y.i] - this.pool.score[x.i] || this.pool.score[x.c] - this.pool.score[y.c]).slice(0, limit);

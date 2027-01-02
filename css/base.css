@@ -486,6 +486,21 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 .bt-slot.fill { background: rgba(228, 240, 252, .8); }
 .bt-slot.fill > :is(.emblem, b) { opacity: .55; }
 .bt-slot.fill small { color: var(--blue2); font-weight: 600; }
+.bt-quiz { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 13px; text-align: left; background: rgba(31, 107, 255, .08); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+.bt-quiz .icon { width: 20px; height: 20px; color: var(--blue); }
+.bt-quiz strong { font-weight: 600; }
+.bt-quiz small { text-align: right; font-size: 12.5px; color: var(--ink2); }
+.bt-puzzles .bt-picks { margin-top: 12px; }
+.bt-puzzle { min-height: 50px; width: 100%; }
+.bt-puzzle b { color: var(--blue); min-width: 16px; }
+.bt-puzzle strong { font-weight: 600; }
+.bt-puzzle.ok em { color: var(--blue2); }
+.bt-fresh h3 { margin-bottom: 7px; }
+.bt-fresh-row { display: grid; grid-auto-flow: column; grid-auto-columns: 72px; gap: 5px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.bt-find { display: flex; gap: 8px; margin: 8px 0; }
+.bt-find > * { flex: 1 1 0; min-width: 0; }
+.bt-find input { min-width: 0; width: 100%; }
+.bt-fuse .btn[hidden], .bt-fuse p[hidden] { display: none; }
 .bt-lent { text-align: center; }
 .bt-slot.sel { background: color-mix(in srgb, var(--g2) 78%, #fff); }
 .bt-card { --glass: color-mix(in srgb, var(--g2) 56%, #fff); gap: 1px; }

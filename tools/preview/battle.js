@@ -14,7 +14,7 @@ async function mine() {
   const list = ['3', '5', '7', '11', '13', '17', '19', '23', '29', '31', '97', '101', '127', '257', '641', '997', '1009', '3571', '8191', '65537'].slice(-(+q.get('few') || 99));
   const S = {
     v: 1, rev: 1, now, at: now, photon: q.has('rich') ? 90000 : 120, pulls: 40, pity: {}, own: Object.fromEntries(list.map((n, i) => [n, [1 + (i % 3), now]])),
-    log: [], tally: [0, 0, 0, 0, 0, 0], done: {}, daily: { day: '', streak: 0, total: 0 }, face: '', units: { 8191: [6, 1, 1], 65537: [+q.get('lv') || 11, 5, 0], 1009: [8, 0, 0], 3571: [10, 3, 0], 97: [3, 0, 0], 127: [1, 2, 0] },
+    log: [['97', now - 9e5, 0], ['1009', now, 1], ['65537', now, 0], ['3571', now, 1]], tally: [0, 0, 0, 0, 0, 0], done: {}, daily: { day: '', streak: 0, total: 0 }, face: '', units: { 8191: [6, 1, 1], 65537: [+q.get('lv') || 11, 5, 0], 1009: [8, 0, 0], 3571: [10, 3, 0], 97: [3, 0, 0], 127: [1, 2, 0] },
     decks: [['8191', '65537', '1009', '3571', '97', '127'].filter((n) => list.includes(n)), [], []], battle: { win: 3, lose: 1, draw: 0 },
   };
   app.cloud.state = 'in';
@@ -46,6 +46,19 @@ const turn = async (n = 1) => {
 const scene = {
   unit: async () => { (await till(() => all('.bt-slots .bt-slot')[1])).click(); },
   fuse: async () => { named('.s-battle .pill', '합성').click(); await nap(500); all('.bt-pick')[0].click(); await nap(100); all('.bt-pick')[1].click(); },
+  // 한 턴 퍼즐. n은 몇 번째 문제, do는 눌러 볼 칸의 수들(쉼표로), end를 붙이면 턴까지 끝냅니다.
+  puzzles: async () => (await till(() => all('.bt-quiz')[0] || named('.s-battle .pill', '한 턴 퍼즐'))).click(),
+  puzzle: async () => {
+    await scene.puzzles(); await nap(400);
+    all('.bt-puzzle')[(+q.get('n') || 1) - 1].click();
+    const b = await till(() => app.field?.phase === 'plan' && app.field);
+    await nap(1500);
+    if (!q.get('do')) return;
+    b.select(b.view.team[0].id, true); await nap(600);
+    for (const v of q.get('do').split(',')) { b.tap(b.view.F.num.findIndex((x, i) => x === +v && !b.view.F.hole[i])); await nap(150); }
+    if (q.has('end')) b.done();
+  },
+  goal: async () => { named('.s-battle .pill', '합성').click(); await nap(500); const i = all('.bt-find input')[0]; i.value = q.get('do') || '5209'; i.dispatchEvent(new Event('input', { bubbles: true })); },
   how: async () => named('.s-battle .pill', '대전 방법').click(),
   find: start, place, turn,
   vs: async () => { await start(); await till(() => app.field?.phase === 'intro'); clock.rate = 30; await till(() => document.querySelector('.b-vs')); clock.rate = 0.02; },

@@ -12,6 +12,7 @@ import { Orders } from './orders.js';
 import { MARK } from './mark.js';
 import { opening } from './view/intro.js';
 import { playTurn } from './view/play.js';
+import { puzzleEnd } from './puzzle/view.js';
 import { matching, versus, outcome, ask, icon, hurt } from './ui/parts.js';
 
 const files = () => JSON.parse(document.getElementById('files')?.textContent || '{}');
@@ -19,10 +20,10 @@ const style = (f) => new Promise((ok) => { if (document.querySelector(`link[data
 const pane = (...kids) => h('div.pane', h('div.hold', kids));
 
 /** make(찾는 동안 그만두었는지 묻는 함수) → 상대. 못 찾으면 null */
-export async function openBattle(app, { k = 0, make, label = '상대를 찾고 있어요', again, flat }) {
+export async function openBattle(app, { k = 0, make, label = '상대를 찾고 있어요', again, flat, size, next, done }) {
   const kind = document.documentElement.dataset.layout;
   const [mod] = await Promise.all([kind === 'mobile' ? import('./ui/mobile.js') : import('./ui/pc.js'), style('css/battle.css'), style(`css/battle-${kind}.css`)]);
-  const b = new Battle(app, mod.default, { k, again, flat });
+  const b = new Battle(app, mod.default, { k, again, flat, size, next, ended: done });
   return b.start(make, label);
 }
 
@@ -30,15 +31,15 @@ const ZOOM = 1.32;                 // 소수를 골랐을 때 얼마나 더 크�
 const match_ = (b) => !!b.match.resume && !b.match.resume.result;
 
 class Battle {
-  constructor(app, Layout, { k, again, flat }) {
-    Object.assign(this, { app, Layout, size: SIZES[k], k, again, flat, phase: 'find', sel: -1, mode: '', focus: -1 });
+  constructor(app, Layout, { k, again, flat, size = SIZES[k], next: onward, ended }) {
+    Object.assign(this, { app, Layout, size, k, again, flat, onward, ended, phase: 'find', sel: -1, mode: '', focus: -1 });
     this.name = app.store.server ? app.cloud.user?.name || '나' : '나';
     this.stage = h('div.b-stage');
     this.host = h('div.b-host');
     this.root = h(`div.battle.b-${document.documentElement.dataset.layout}`, { role: 'application', 'aria-label': '소수 대전' }, this.stage, this.host);
     this.shutter = new Shutter(this.host, 900);
     this.keys = (e) => this.#key(e);
-    this.size_ = () => { const { arena } = this; if (!arena) return; arena.resize(); const k = arena.refit(this.Layout.frame(arena.size, this.view.F.k) || {}); if (this.wide) { this.wide.dist *= k; this.wide.fy = arena.board.lift || 0; } };
+    this.size_ = () => { const { arena } = this; if (!arena) return; arena.resize(); const k = arena.refit(this.#frame(arena.size)); if (this.wide) { this.wide.dist *= k; this.wide.fy = arena.board.lift || 0; } };
   }
 
   async start(make, label) {
@@ -61,8 +62,8 @@ class Battle {
     } catch (e) { await swept; app.toast(e.message || '대전을 시작하지 못했어요'); this.quit(); return; }
     app.field = this;                 // 이제부터 사이트의 무대 대신 필드를 그립니다.
     app.stage.free?.();
-    this.view = new View(app.pool, this.match.intro);
-    this.orders = new Orders(this.view);
+    this.view = this.match.view?.() || new View(app.pool, this.match.intro);
+    this.orders = new Orders(this.view, !!this.match.puzzle);
     await new Promise((r) => setTimeout(r, 60));
     this.#field();
     if (match_(this)) { await this.#rejoin(); return; }
@@ -77,12 +78,20 @@ class Battle {
   /** 연출 사이의 쉼. 건너뛰면 함께 짧아집니다. */
   pause(ms) { return wait(clock.reduced ? Math.min(ms, 700) : ms); }
 
+  /** 필드를 얼마나 크게, 화면의 어디에 둘지. 퍼즐은 작은 필드가 한눈에 들어오도록 맞춥니다. */
+  #frame([w, hh]) {
+    const f = this.Layout.frame([w, hh], this.view.F.k) || {}, { puzzle } = this.match;
+    if (!puzzle) return f;
+    const [l, t, r, b] = f.box || [0.24, 0.12, 0.76, 0.82];
+    return { ...f, cell: Math.min(92, (w * (r - l)) / (this.size.n + 0.4), (hh * (b - t)) / (puzzle.map.length + 0.6)) };
+  }
+
   #field() {
     const { app } = this;
     const q = app.prefs.quality;
     this.arena = new Arena(this.stage, this.view, { flat: this.flat ?? !!app.stage.x, cap: q === 'high' ? 2 : q === 'low' ? 1 : 1.6, low: q === 'low', ontap: (i) => this.tap(i), onhand: (how) => this.#hand(how), onlong: (i) => this.peek(i), onhover: document.documentElement.dataset.layout === 'pc' ? (i) => this.hover(i) : undefined });
     const board = this.arena.board;
-    Object.assign(board, this.Layout.frame(this.arena.size, this.view.F.k) || {}, { size: this.arena.size });
+    Object.assign(board, this.#frame(this.arena.size), { size: this.arena.size });
     board.home();
     this.arena.gfx.v.numT = this.arena.gfx.v.rise = this.arena.gfx.v.fall = clock.reduced ? 1 : 0;
   }
@@ -96,7 +105,7 @@ class Battle {
     this.pane = pane();
     this.shutter.go(this.pane, () => {});
     this.#stand();
-    this.app.toast('진행 중이던 대전으로 돌아왔어요');
+    if (!this.match.puzzle) this.app.toast('진행 중이던 대전으로 돌아왔어요');
     this.#turn();
   }
   #stand() { this.arena.free = true; this.ui = new this.Layout(this); this.ui.mount(this.pane.firstElementChild); }
@@ -273,7 +282,7 @@ class Battle {
   skill(id) { this.mode = this.mode === id ? '' : id; if (this.mode) this.tell(SKILLS[id].desc); else if (this.unit) this.orders.uncast(this.unit); this.app.sound.tap(); this.draw(); }
   hold() { if (this.unit) { const on = this.orders.hold(this.unit); this.app.sound.tap(); if (on) this.tell('이번 턴에는 공격하지 않아요. 따로 정하지 않으면 사거리 안의 적을 자동으로 공격해요.'); this.draw(); } }
   undo() { if (this.unit) { this.orders.drop(this.unit); this.mode = ''; this.app.sound.tap(); this.draw(); } }
-  auto() { if (this.phase !== 'plan') return; this.orders.fill(plan(this.view, 2)); this.mode = ''; this.app.sound.coin(); this.draw(); }
+  auto() { if (this.phase !== 'plan' || this.match.puzzle) return; this.orders.fill(plan(this.view, 2)); this.mode = ''; this.app.sound.coin(); this.draw(); }
   tell(t) { this.ui?.tell(t.replace(/\.$/, '')); }       // 잠깐 떴다 사라지는 알림에는 마침표를 찍지 않습니다.
 
   async done() {
@@ -319,23 +328,35 @@ class Battle {
     tween(900, (t) => { v.dim = t * 0.55; });
     await this.pause(500);
     if (this.closed) return;
-    const el = outcome(this, { again: this.again && (() => this.#again()), leave: () => this.quit(), look: () => { el.remove(); tween(400, (t) => { v.dim = 0.55 * (1 - t); }); this.ui.looking(() => this.quit()); } });
+    const el = this.match.puzzle ? puzzleEnd(this, { leave: () => this.quit(), retry: () => this.#retry(el), next: this.onward && (async () => { const f = this.onward; await this.quit(); f(); }) }) : outcome(this, { again: this.again && (() => this.#again()), leave: () => this.quit(), look: () => { el.remove(); tween(400, (t) => { v.dim = 0.55 * (1 - t); }); this.ui.looking(() => this.quit()); } });
     this.root.append(el);
     const c = el.firstElementChild;
     play(el, [{ opacity: 0 }, { opacity: 1 }], 260);
     play(c, [{ transform: 'translateY(40px) skewY(-2deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 620);
     el.querySelector('button').focus({ preventScroll: true });
   }
+  /** 퍼즐을 그 자리에서 처음으로 되돌립니다. */
+  #retry(el) {
+    const { view: V, arena } = this;
+    el.remove();
+    tween(360, (t) => { arena.gfx.v.dim = 0.55 * (1 - t); });
+    V.apply(this.match.reset());
+    for (const u of V.units) if (u) u.up = undefined;
+    arena.board.sync(true);
+    this.app.sound.move();
+    this.#turn();
+  }
   async #again() { const f = this.again; await this.quit(); f(); }
 
   // ── 나가기 ──
   #back() {
     if (this.asking) { this.asking(); this.asking = null; return; }
-    if (this.phase === 'find' || this.phase === 'over') { this.quit(); return; }
+    if (this.phase === 'find' || this.phase === 'over' || this.match?.puzzle) { this.quit(); return; }
     this.menu();
   }
   menu() {
     if (this.asking || this.closed) return;
+    if (this.match.puzzle) { this.quit(); return; }
     const end = () => { this.asking = null; };
     this.asking = ask(this.root, { title: this.match.practice ? '연습 대전을 끝낼까요?' : '기권하고 나갈까요?', text: this.match.practice ? '연습 대전은 전적에 기록되지 않아요.' : '기권하면 이 대전은 패배로 기록돼요.', yes: this.match.practice ? '끝내기' : '기권하기', onyes: () => { end(); this.#give(); }, onno: end });
   }
@@ -366,6 +387,7 @@ class Battle {
     await this.#swept();
     app.layout.cinema(false);
     this.root.remove();
+    this.ended?.();
   }
 
   /** 사이트의 프레임이 부릅니다. */

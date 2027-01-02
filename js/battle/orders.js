@@ -5,7 +5,8 @@ import { MARK } from './mark.js';
 import { Forecast, SHORT } from './forecast.js';
 
 export class Orders {
-  constructor(view) { this.V = view; this.all = new Map(); }
+  /** plain: 퍼즐에서는 많이 얻는 길을 대신 골라 주지 않고, 누른 칸까지 지름길로만 갑니다. */
+  constructor(view, plain = false) { this.V = view; this.all = new Map(); this.plain = plain; }
   clear() { this.all.clear(); }
   of(u) { return this.all.get(u.id); }
   /** 이동을 마친 자리 */
@@ -44,8 +45,8 @@ export class Orders {
   reach(u, more = false) {
     const f = this.forecast, key = `${u.id} ${more}`;
     if (!this.memo.has(key)) {
-      const op = this.options(u), left = more ? this.left(u) : moves(this.V.F, u), walk = !more ? op.walk : left > SHORT ? op.trail : op.more, o = this.of(u);
-      this.memo.set(key, f.reach(u, more ? this.end(u) : u.at, left, walk, more ? o.path : []));
+      const op = this.options(u), left = more ? this.left(u) : moves(this.V.F, u), plain = this.plain || left > SHORT, walk = !more ? op.walk : plain ? op.trail : op.more, o = this.of(u);
+      this.memo.set(key, f.reach(u, more ? this.end(u) : u.at, plain ? SHORT + 1 : left, walk, more ? o.path : []));
     }
     return this.memo.get(key);
   }
