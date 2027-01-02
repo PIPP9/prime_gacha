@@ -54,21 +54,22 @@ export function rarePost(pool, bot, who, list) {
   return { embeds: [{ ...base, title: `${GRADES[RARE].name} 이상 ${all.length}개 획득`, description: `<@${who}>님이 한꺼번에 획득했어요!\n\n${all.map((x) => `${grade(bot, x.g)} **${num(x.n)}** · ${[value(x), x.new && '첫 획득'].filter(Boolean).join(' · ')}`).join('\n')}` }] };
 }
 
-async function rare(ctx, bot, group) {
+async function rare(ctx, bot, group, { via, from }) {
   const who = group[0].who;
   const list = group.map((x) => x.data).filter((x) => x.g >= RARE);
   if (!who?.discord || who.quiet || !list.length) return;
-  const note = (state) => ctx.db.call('configure', { news: { at: ctx.now(), state } });       // /운영 현황에서 볼 수 있게 남깁니다.
-  if (!(await member(ctx, bot, who.discord))) return note('left');
-  if (!bot.channels?.rare || !(await post(ctx, bot.channels.rare, group[0].id, rarePost(await ctx.pool(), bot, who.discord, list)))) return note('gone');
+  const note = (state) => ctx.db.call('configure', { news: { at: ctx.now(), state, via, took: ctx.now() - from } });       // /운영 현황에서 볼 수 있게 남깁니다.
+  const [here, pool] = await Promise.all([member(ctx, bot, who.discord), ctx.pool()]);
+  if (!here) return note('left');
+  if (!bot.channels?.rare || !(await post(ctx, bot.channels.rare, group[0].id, rarePost(pool, bot, who.discord, list)))) return note('gone');
   await note('sent');
 }
 
-export async function deliver(ctx) {
-  const bot = await ctx.boot(true);
-  if (!bot.guild_id) return 0;
+/** via: 누가 깨웠는지(site, command, tick). from: 깨운 시각 */
+export async function deliver(ctx, via = 'tick', from = ctx.now()) {
   const list = [];
-  for (let k = 0; k < 6; k++) { const part = await ctx.db.call('take'); list.push(...part); if (part.length < 10) break; }
+  const [bot] = await Promise.all([ctx.boot(true), (async () => { for (let k = 0; k < 6; k++) { const part = await ctx.db.call('take'); list.push(...part); if (part.length < 10) break; } })()]);
+  if (!bot.guild_id) return 0;
   const groups = [];
   for (const x of list) {
     const mate = x.kind === 'rare' && groups.find(([y]) => y.kind === 'rare' && y.who?.discord === x.who?.discord);
@@ -77,7 +78,7 @@ export async function deliver(ctx) {
   let n = 0;
   for (const group of groups) {
     const [{ kind }] = group;
-    try { await (kind === 'rare' ? rare(ctx, bot, group) : one(ctx, bot, group[0])); for (const x of group) await ctx.db.call('done', { id: x.id }); n += group.length; } catch (e) {
+    try { await (kind === 'rare' ? rare(ctx, bot, group, { via, from }) : one(ctx, bot, group[0])); for (const x of group) await ctx.db.call('done', { id: x.id }); n += group.length; } catch (e) {
       console.error('전하지 못함:', kind, e.message);
       for (const x of group) await ctx.db.call('fail', { id: x.id, error: `${kind}: ${e.message}` });
     }

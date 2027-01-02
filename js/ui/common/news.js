@@ -36,11 +36,16 @@ export class News {
     this.app.layout.pop('공지', newsView(fresh));
   }
 
-  /** 공개 연출이 끝난 뒤에 부릅니다. 서버에 소개할 만한 것이 나왔으면 봇을 깨우고, 소개할 수 없는 상태면 까닭을 알려 줍니다. */
+  get #can() { return this.app.cloud.state === 'in' && !!this.app.store.server; }
+
+  /** 결과를 받은 직후에 부릅니다. 연출이 나오는 동안 쉬던 봇을 미리 깨워 두어, 공개되자마자 올라가게 합니다. */
+  ready(best) { if (this.invite && best >= RARE && this.#can) this.app.cloud.wake('warm'); }
+
+  /** 결과가 공개되면 부릅니다. 서버에 소개할 만한 것이 나왔으면 봇을 깨우고, 소개할 수 없는 상태면 까닭을 알려 줍니다. */
   drawn(best) {
     const { app, invite } = this;
     if (!invite || best < RARE) return;
-    if (app.cloud.state === 'in' && app.store.server) app.cloud.wake();
+    if (this.#can) app.cloud.wake();
     else app.toast(`Discord로 로그인하면 ${GRADES[RARE].name} 이상 획득 소식이 서버에 올라가요`);
   }
 
