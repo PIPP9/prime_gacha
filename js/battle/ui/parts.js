@@ -16,7 +16,7 @@ export const sup = (k) => [...String(k)].map((c) => SUP[+c]).join('');
 export function leaps(F, u) {
   const out = [];
   const v = leapOf(F, u);
-  if (v) out.push(`제곱합 도약 ${v[0]}칸 × ${v[1]}칸`);
+  if (v) out.push(v[0] ? `제곱합 도약 ${v[0]}칸 × ${v[1]}칸` : `제곱합 도약 곧게 ${v[1]}칸`);
   if (u.key) out.push(`${KINDS[u.key.kind].name} 칸으로 도약`);
   return out;
 }
@@ -165,8 +165,8 @@ export async function versus(host, b) {
   const { view: V } = b;
   const list = V.units.filter((u) => u && u.side === V.side);
   const row = (kids) => h('div.v-row', kids);
-  const me = h('div.v-side.me', h('small', '나'), h('strong', b.name), row(list.slice(0, 8).map((u) => h(`span.g${u.grade}`, emblem(u.grade), h('b', short(u.n, 7))))));
-  const you = h('div.v-side.foe', h('small', '상대'), h('strong', b.match.foe.name), row(Array.from({ length: Math.min(8, V.foes) }, () => h('span.hid', h('i'), h('b', '?')))));
+  const me = h('div.v-side.me', b.name === '나' ? null : h('small', '나'), h('strong', b.name), row(list.slice(0, 8).map((u) => h(`span.g${u.grade}`, emblem(u.grade), h('b', short(u.n, 7))))));
+  const you = h('div.v-side.foe', b.match.practice ? null : h('small', '상대'), h('strong', b.match.foe.name), row(Array.from({ length: Math.min(8, V.foes) }, () => h('span.hid', h('i'), h('b', '?')))));
   const mid = h('div.v-mid', h('b', 'VS'), h('span', `${V.F.size.name} ${V.F.n} × ${V.F.n} · ${V.F.size.turns}턴`));
   const el = h('div.b-vs', you, me, mid);
   host.append(el);

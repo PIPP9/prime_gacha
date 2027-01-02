@@ -113,7 +113,8 @@ export class Arena {
   /** 카메라를 칸 앞으로 옮깁니다. */
   look(i, { dist, ms = 620, pitch, yaw } = {}) {
     const p = this.cam.spot(i), { cam } = this;
-    const aim = { x: p[0], z: p[2] };
+    const m = Math.max(0, this.view.F.n / 2 - 5);
+    const aim = { x: clamp(p[0], -m, m), z: clamp(p[2], -m, m) };     // 필드 바깥의 빈 곳이 화면을 차지하지 않게
     // 아래쪽 판에 가리지 않도록 조금 위로 올려 봅니다.
     if (dist) aim.dist = Math.min(dist, this.cam.far);
     if (pitch) aim.pitch = pitch;

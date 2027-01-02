@@ -119,8 +119,8 @@
 /* 대전 정보 */
 .b-vs { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; display: grid; align-content: center; gap: 12px; }
 .v-side { display: grid; gap: 3px; color: #fff; width: 104%; }
-.v-side.me { padding: 20px 60px 22px 30px; background: linear-gradient(104deg, #0e3fc0 0 32%, #1a62f5 32.3% 70%, #18a7ee 70.3%); clip-path: polygon(0 0, 100% 0, calc(100% - 46px) 100%, 0 100%); }
-.v-side.foe { padding: 20px 46px 22px 60px; margin-left: -4%; justify-items: end; text-align: right; background: linear-gradient(104deg, #ff71b4 0 30%, #d92c86 30.3% 68%, #8a1f8f 68.3%); clip-path: polygon(46px 0, 100% 0, 100% 100%, 0 100%); }
+.v-side.me { padding: 46px 60px 22px 30px; background: linear-gradient(104deg, #0e3fc0 0 32%, #1a62f5 32.3% 70%, #18a7ee 70.3%); clip-path: polygon(0 0, 100% 0, calc(100% - 46px) 100%, 0 100%); }
+.v-side.foe { padding: 20px 46px 46px 60px; margin-left: -4%; justify-items: end; text-align: right; background: linear-gradient(104deg, #ff71b4 0 30%, #d92c86 30.3% 68%, #8a1f8f 68.3%); clip-path: polygon(46px 0, 100% 0, 100% 100%, 0 100%); }
 .v-side small { font-size: 13px; opacity: .9; }
 .v-side strong { font-size: 27px; font-weight: 600; line-height: 1.2; }
 .v-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
