@@ -45,7 +45,7 @@ select '준비가 끝났어요' as "결과",
 2. 편집 칸에 미리 적혀 있는 내용을 **모두 지우고** 아래 한 줄만 붙여 넣습니다.
 
 ```ts
-import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/7cd123fa515a4d618a52767b63af1b62b5375a94/bot/main.js';
+import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/73c4f259a7b0ee0a90e67e4339725193931acb98/bot/main.js';
 ```
 
 3. 함수 이름을 `bot`으로 바꾸고 **Deploy function**을 누릅니다. 30초쯤 걸립니다.
