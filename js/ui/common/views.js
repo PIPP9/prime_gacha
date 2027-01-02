@@ -213,7 +213,7 @@ export function photonView(app) {
     if (Math.abs(n - shown) > 20) { const from = shown; tween(600, (k) => { b.textContent = ko(Math.round(from + (n - from) * k)); }); } else b.textContent = ko(n);
     shown = n;
     i.style.transform = `scaleX(${Math.min(1, n / CHARGE.cap)})`;
-    t.textContent = app.store.s.at === Infinity ? '첫 뽑기 후 충전 시작' : n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
+    t.textContent = app.store.s.at === Infinity ? '뽑으면 충전 시작' : n >= CHARGE.cap ? '가득 참' : `1초에 ${CHARGE.perSecond}씩 충전`;
   };
   return el;
 }
