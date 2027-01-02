@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { Pool } from '../js/core/pool.js';
 import { Store, fresh } from '../js/core/store.js';
-import { Growth, fusion, growth, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECK_MAX } from '../js/core/growth.js';
+import { Growth, fusion, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECK_MAX } from '../js/core/growth.js';
 import { SUPABASE } from './supabase.mjs';
 
 const { PGlite } = await import('@electric-sql/pglite').catch(() => ({}));
@@ -22,7 +22,6 @@ test('합성은 더한 값이 소수이고 재료의 희소성이 넉넉할 때�
   assert.ok(r.some((x) => !x.why) && r.every((x) => !!x.why === x.worth < pool.score[x.i]));
   assert.ok(r.filter((x) => !x.why).every((x) => pool.grade[x.i] <= 1));       // 파편 셋으로는 결정까지
 });
-test('끝까지 키우면 1.44배', () => { assert.ok(Math.abs(growth(LEVEL_MAX, STACK_MAX) - 1.44) < 1e-9); assert.equal(growth(), 1); });
 
 let db, me, foe, store, grow;
 const q = async (s, p) => (await db.query(s, p)).rows;
@@ -124,8 +123,10 @@ it('표와 판정 함수는 브라우저에서 만질 수 없다', async () => {
 });
 
 it('둘이 만나 대전을 시작하고, 행동을 받고, 결과를 한 번만 적는다', async () => {
-  const join = (user, extra) => api('join', { user, size: 31, deck: 0, count: 5, rules: 'r1', seed: 7, wait: 60, ...extra });
-  await assert.rejects(join(foe), /덱이 비어/);
+  const join = (user, extra) => api('join', { user, size: 31, deck: 0, count: 2, rules: 'r1', seed: 7, wait: 60, ...extra });
+  await assert.rejects(join(foe), /2개 부족/);
+  await rpc(foe)('game_deck', { p_k: 0, p_list: ['17'] });
+  await assert.rejects(join(foe), /1개 부족/);           // 정원이 차지 않은 덱은 받지 않습니다.
   await rpc(foe)('game_deck', { p_k: 0, p_list: ['17', '19'] });
   assert.deepEqual(await join(me), { waiting: 1 });
   assert.deepEqual(await join(me), { waiting: 1 });
@@ -134,7 +135,7 @@ it('둘이 만나 대전을 시작하고, 행동을 받고, 결과를 한 번만
   const { match } = await join(foe);
   assert.equal((await rpc(me)('battle_peek')).match, match);
   const m = await api('load', { user: me, match });
-  assert.equal(m.side, 0); assert.deepEqual(m.decks, [[['2', 1, 0], ['13', 1, 0], ['7', 1, 5]], [['17', 1, 0], ['19', 1, 0]]]); assert.equal('log' in m, false);
+  assert.equal(m.side, 0); assert.deepEqual(m.decks, [[['2', 1, 0], ['13', 1, 0]], [['17', 1, 0], ['19', 1, 0]]]); assert.equal('log' in m, false);
   const sub = (user, orders, turn = 0, phase = 'place') => api('submit', { user, match, phase, turn, orders });
   assert.deepEqual(await sub(me, [1]), { taken: true });
   assert.deepEqual(await sub(me, [2]), { taken: false });             // 처음 낸 것을 지킵니다.

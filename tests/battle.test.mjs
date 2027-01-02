@@ -61,8 +61,16 @@ test('모든 소수가 쓸 수 있는 유닛이 되고, 등급이 높을수록 �
     if (u.leap && +u.n < 1e5) assert.equal(u.leap[0] ** 2 + u.leap[1] ** 2, +u.n);
     assert.equal(!!u.leap, u.n !== '2' && +u.n.slice(-2) % 4 === 1);
   }
-  const u = unit(pool, at(7), 11, 5);
-  assert.ok(Math.abs(u.power / base(pool, at(7)).power - 1.44) < 0.03);
+});
+
+test('강화와 겹침은 능력치를 바꾸지 않고, 어떤 모습인지만 함께 전한다', () => {
+  for (const n of [7, 613, 8191]) { const a = unit(pool, at(n)), b = unit(pool, at(n), 11, 5); assert.deepEqual({ ...b, lv: 1, st: 0 }, a); assert.deepEqual([b.lv, b.st], [11, 5]); }
+  const M = createMatch({ pool, k: 0, seed: 1, decks: [[[at(7), 11, 5]], [[at(7), 1, 0]]] });
+  assert.deepEqual([M.units[0].power, M.units[0].atk, M.units[0].full], [M.units[1].power, M.units[1].atk, M.units[1].full]);
+  // 심판이 아직 옛 판(규칙 2)이면 판을 적어 보내지 않고, 화면은 그때의 비율로 셉니다.
+  const now = new View(pool, intro(M, 0)), { v, ...old } = intro(M, 0), was = new View(pool, old);
+  assert.ok(v && now.units[0].power === M.units[0].power);
+  assert.ok(Math.abs(was.units[0].power / base(pool, at(7)).power - 1.44) < 0.03);
 });
 
 test('특수 능력은 성좌부터이고, 특이점은 단발과 지속을 하나씩 가진다', () => {
@@ -326,6 +334,16 @@ test('결과에 적는 수는 어느 편이든 내 것이 앞이고, 이긴 쪽 
   resign(M, 0);
   const seen = [0, 1].map((side) => { const V = new View(pool, intro(M, side)); V.apply(report(M, side)); return V; });
   for (const V of seen) { const [area, left] = tally(V); assert.deepEqual(area, V.score); assert.deepEqual(left, V.side ? [1, 2] : [2, 1]); assert.equal(V.result.win, V.side); }
+});
+
+test('결과 화면은 승패를 가른 까닭을 말한다', async () => {
+  const { reason } = await import('../js/battle/ui/parts.js');
+  const of = (result, side = 0) => reason({ side, result });
+  assert.match(of({ win: 1, why: 'time', score: [120, 80], left: [3, 3], hp: [50, 60] }), /40점 높았/);
+  assert.match(of({ win: 1, why: 'time', score: [80, 80], left: [3, 3], hp: [50, 60] }, 1), /체력이 상대보다 많았/);
+  assert.match(of({ win: 0, why: 'time', score: [80, 80], left: [3, 3], hp: [50, 60] }), /체력이 상대보다 적었/);
+  assert.match(of({ win: -1, why: 'time', score: [80, 80], left: [3, 3], hp: [60, 60] }), /모두 같았/);
+  for (const why of ['wipe', 'lead', 'resign', 'gone']) for (const win of [0, 1]) assert.ok(of({ win, why, score: [9, 3], left: [1, 1] }).endsWith('요.') || win === 0);
 });
 
 test('공격은 움직이기 전에: 붙은 적은 맞기 전에 달아나지 못하고, 쓰러지면 움직이지 못합니다', () => {

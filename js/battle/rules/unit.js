@@ -2,7 +2,6 @@
 import { MAX, KINDS, lg, factor, isPrime, digitSum, share, rarity } from './num.js';
 import { BIG } from './big.js';
 import { skillsOf } from './skills.js';
-import { growth } from '../../core/growth.js';
 
 // 수 도약의 열쇠: 이 특징을 가진 소수는, 알맞은 수가 적힌 칸으로 멀리 뛰어오릅니다. 드문 특징부터 봅니다.
 const KEYS = {
@@ -62,23 +61,21 @@ export function base(pool, i) {
   return u;
 }
 
-/** 대전에 나가는 유닛의 능력치 */
-export function unit(pool, i, lv = 1, st = 0) {
+// 강화(레벨)와 겹침이 위력, 공격, 체력에 더하는 비율. 지금은 모습만 바꾸므로 0입니다. 능력치도 오르게 하려면 여기만 고치고 RULES를 올립니다.
+const GROW = [0, 0];
+/** 규칙 2까지의 비율. 심판이 아직 옛 판일 때 화면이 심판과 같은 값을 보여 주려고 남겨 두었습니다. */
+export const GROW_2 = [0.02, 0.04];
+/** 대전에 나가는 유닛의 능력치. lv와 st는 어떤 모습으로 그릴지에 쓰입니다. */
+export function unit(pool, i, lv = 1, st = 0, [a, c] = GROW) {
   const b = base(pool, i);
-  const g = growth(lv, st);
+  const g = (1 + a * (lv - 1)) * (1 + c * st);
   return { ...b, lv, st, power: Math.round(b.power * g), atk: Math.round(b.atk * g), hp: Math.round(b.hp * g) };
 }
 
 // ── 연관성 ──
-// 칸의 수와 소수 사이의 다섯 가지 관계. 그 관계가 드물수록 큰 공명을 줍니다.
-export const RELATIONS = {
-  multiple: { name: '배수', desc: '칸의 수가 이 소수의 배수예요.' },
-  divisor: { name: '이웃수의 약수', desc: '이 소수에서 1을 빼거나 더한 수를 나누어떨어지게 해요.' },
-  digits: { name: '숫자 품기', desc: '한 수의 숫자가 다른 수 안에 그대로 이어져 있어요.' },
-  blood: { name: '같은 혈통', desc: '칸의 수도 소수이고, 드문 특징을 함께 가지고 있어요.' },
-  sum: { name: '같은 자릿수 합', desc: '자릿수를 모두 더한 값이 같아요.' },
-  end: { name: '같은 끝자리', desc: '끝자리 숫자가 같아요.' },
-};
+// 칸의 수와 소수 사이의 여섯 가지 관계. 그 관계가 드물수록 큰 공명을 줍니다. 화면에 적는 이름은 js/battle/words.js에 있습니다.
+//   multiple 그 소수의 배수, divisor p-1이나 p+1의 약수, digits 한 수의 숫자가 다른 수에 그대로 들어 있음,
+//   blood 칸의 수도 소수이고 드문 특징을 함께 가짐, sum 자릿수 합이 같음, end 끝자리가 같음
 const ties = new WeakMap();
 /** 그 소수가 1부터 9,999까지의 수와 맺는 관계. bits[수]는 공명(10배로 적은 정수) */
 export function bond(pool, i) {

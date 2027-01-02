@@ -186,7 +186,7 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(locatio
 uniform mat4 uVP,uM; uniform float uCrack; out vec3 vW,vN,vB; out float vR;
 void main(){vec4 w=uM*vec4(aPos+aNor*uCrack*(.3+aRnd*2.),1.);vW=w.xyz;vN=normalize(mat3(uM)*aNor);vB=aBar;vR=aRnd;gl_Position=uVP*w;}`;
 export const UNIT_FS = `${HEAD}${ENV}
-in vec3 vW,vN,vB; in float vR; out vec4 o; uniform vec3 uEye,uTeam; uniform float uTime,uHot,uIri,uAlpha,uPick;
+in vec3 vW,vN,vB; in float vR; out vec4 o; uniform vec3 uEye,uTeam; uniform float uTime,uHot,uIri,uAlpha,uPick,uEdge,uStar;
 void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vW); if(dot(N,V)<0.)N=-N;
   float ndv=clamp(dot(N,V),0.,1.),F=.06+.94*fres(ndv,3.5);
@@ -201,6 +201,10 @@ void main(){
   vec3 col=mix(inner,min(env(R),vec3(1.4)),.10+F*.48);
   col+=vec3(1.4,1.5,1.6)*pow(max(dot(R,normalize(vec3(-.52,.78,.36))),0.),70.);
   col=mix(col,vec3(1.05,1.08,1.12),edge*.7);
+  // 강화: 모서리의 빛과 속의 별빛
+  col+=edge*uEdge*mix(uTint,vec3(1.),.35)*.42;
+  float core=pow(ndv,9.)*(.85+.15*sin(uTime*2.2));
+  col=mix(col,mix(uTint*1.25,vec3(1.25),core),min(uStar*core,.85));
   col+=mix(uTeam,vec3(1.),.5)*(uHot*1.3+uPick*(.16+.10*sin(uTime*5.)));
   o=vec4(col,uAlpha);
 }`;
@@ -217,6 +221,15 @@ void main(){
   if(uKind<.5){float d=gon(vP,n,uSpin);float w=fwidth(d);float ring=smoothstep(.70-w,.70,d)*(1.-smoothstep(.80,.80+w,d));float a=atan(vP.y,vP.x+1e-5)/6.28318+.5;float on=step(a,uFill);float inner=(1.-smoothstep(.3,.72,d))*.22;
     o=vec4(mix(uCol.rgb,vec3(1.),.25*on),uCol.a*(ring*(.28+.72*on)+inner));}
   else if(uKind<1.5){float d=gon(vP,n,uSpin);float r=mix(.15,.92,uFill);float w=.16*(1.-uFill)+.02;o=vec4(uCol.rgb*1.5,uCol.a*(1.-uFill)*(1.-smoothstep(0.,w,abs(d-r))));}
+  // 강화의 고리: 세 토막으로 끊긴 원과, 그 위를 달리는 빛. uSides는 빛의 수
+  else if(uKind>2.5&&uKind<3.5){float r=length(vP),w=fwidth(r),a=atan(vP.y,vP.x+1e-5)/6.28318+.5;
+    float cut=fract(a*3.-uSpin*.4775);float ln=(1.-smoothstep(.016,.016+w,abs(r-.9)))*smoothstep(.0,.03,cut)*(1.-smoothstep(.86,.9,cut));
+    float q=uSides>.5?fract(a*uSides-uSpin*.3183):0.;float run=uSides>.5?pow(q,7.)*(1.-smoothstep(.03,.05+w,abs(r-.9))):0.;
+    o=vec4(mix(uCol.rgb,vec3(1.3),run),uCol.a*max(ln*.85,run));}
+  // 겹침: 바닥에 한 겹씩 더해지는 같은 모양의 선. uFill은 겹의 수
+  else if(uKind>3.5&&uKind<4.5){float d=gon(vP,n,uSpin),w=fwidth(d),k=0.;for(int i=0;i<5;i++){if(float(i)>=uFill)break;k=max(k,1.-smoothstep(.016,.016+w,abs(d-(.60-.11*float(i)))));}o=vec4(mix(uCol.rgb,vec3(1.),.45),uCol.a*k);}
+  // 강화의 빛줄기
+  else if(uKind>4.5){float r=length(vP),a=atan(vP.y,vP.x+1e-5)/6.28318+uSpin*.02;float f=fract(a*14.),far=mix(.82,1.,step(.5,fract(a*7.)));float ray=smoothstep(.32,.5,f)*(1.-smoothstep(.5,.68,f));o=vec4(mix(uCol.rgb,vec3(1.2),.5),uCol.a*ray*smoothstep(.34,.5,r)*(1.-smoothstep(.6*far,far,r)));}
   else{float d=length(vP);o=vec4(.10,.22,.50,uCol.a*(1.-smoothstep(.1,1.,d)));}
 }`;
 

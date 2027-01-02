@@ -12,6 +12,16 @@ const ME = 1;      // 연습에서는 늘 아래쪽에서 시작합니다.
 export const SAMPLE = ['8191', '31337', '233', '65537', '1009', '104729', '2', '97', '7919', '127', '1597', '4649', '10007', '99991', '257', '3571', '17', '919', '641', '37', '5039', '6997', '211'];
 export const sample = (pool) => SAMPLE.map((n) => pool.index.get(n)).filter((i) => i !== undefined);
 
+/** 대전에 나갈 소수를 정원만큼 채웁니다: 덱, 그다음 덱에 없는 내 소수를 위력이 높은 쪽부터, 그래도 모자라면 기본 소수를 빌립니다.
+ *  빌린 소수(lent)는 연습에서만 쓰고 아무 데도 저장하지 않습니다. 온라인은 lent가 비어 있을 때만 할 수 있습니다. */
+export function lineup(pool, { deck, units, count, power }) {
+  const mine = deck.slice(0, count), auto = [], lent = [];
+  for (const i of units.filter((x) => !mine.includes(x)).sort((a, b) => power(b) - power(a))) { if (mine.length + auto.length >= count) break; auto.push(i); }
+  const used = new Set([...mine, ...auto]);
+  for (const i of sample(pool)) { if (used.size >= count) break; if (!used.has(i)) { used.add(i); lent.push(i); } }
+  return { mine, auto, lent, list: [...used] };
+}
+
 /** 내 덱과 비슷한 힘의 덱을 무작위로 짭니다. 같은 등급에서 고르고, 키운 만큼도 따라갑니다. */
 export function rival(pool, deck, count, seed) {
   const r = rng(seed ^ 0x1f83d9ab);

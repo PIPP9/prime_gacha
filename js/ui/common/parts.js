@@ -2,6 +2,7 @@
 import { h, svg, ko, date } from './dom.js';
 import { GRADES } from '../../core/grades.js';
 import { comma } from '../../core/pool.js';
+import { levels, gem as grownGem } from './look.js';
 
 const poly = (n, r, rot = -90) => Array.from({ length: n }, (_, i) => { const a = ((rot + (i * 360) / n) * Math.PI) / 180; return [50 + Math.cos(a) * r, 50 + Math.sin(a) * r]; });
 const pts = (a) => a.map((p) => p.map((v) => v.toFixed(1)).join()).join(' ');
@@ -108,7 +109,7 @@ export function dossier(app, i, { width = 320, max = 84, onfeature } = {}) {
   const tags = pool.tags[i].map((k) => pool.features[k]);
   const facts = [ord && `${ko(ord)}번째 소수`, pool.nums[i].length > 5 && `${pool.nums[i].length}자리`, own ? `${own[0]}번 획득` : '미획득', own && `${date(own[1])} 첫 획득`].filter(Boolean);
   return h(`div.dossier.g${g}${own ? '' : '.unknown'}`,
-    h('header', emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '희소성 값'), h('b', ko(pool.score[i])))),
+    h('header', own ? grownGem(app, i, 'big') : emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '희소성 값'), h('b', ko(pool.score[i])))),
     h('div.dos-num', number(pool.nums[i], width, max)),
     h('ul.dos-facts', facts.map((t) => h('li', t))),
     meter(pool.score[i]),
@@ -177,5 +178,5 @@ export function cell(app, i, onclick, sel = false) {
   const n = store.copies(i);
   const s = pool.nums[i];
   return h(`button.cell.g${g}${n ? '.own' : ''}${sel ? '.sel' : ''}`, { onclick, type: 'button', 'data-i': i, 'aria-label': `${s.length > 20 ? `${s.length}자리 소수` : s}, ${GRADES[g].name}, ${n ? `${n}번 획득` : '미획득'}` },
-    gem(g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), n > 1 && h('small', `×${n}`));
+    levels(app, i).join() === '1,0' ? gem(g) : grownGem(app, i), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), n > 1 && h('small', `×${n}`));
 }

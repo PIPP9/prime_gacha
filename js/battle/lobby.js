@@ -4,17 +4,18 @@ import { priced, lack } from '../ui/common/price.js';
 import { emblem, icon, short, photon, Grid, number } from '../ui/common/parts.js';
 import { play } from '../ui/common/anim.js';
 import { GRADES } from '../core/grades.js';
-import { Growth, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX, growth, fusion } from '../core/growth.js';
+import { Growth, LEVEL_COST, LEVEL_MAX, STACK_MAX, DECKS, DECK_MAX, fusion } from '../core/growth.js';
 import { json } from '../storage/local.js';
 import { wide } from '../ui/mobile/turn.js';
 import { unit, bond, ROLES } from './rules/unit.js';
 import { SIZES } from './rules/field.js';
 import { SKILLS, RELATIONS } from './words.js';
 import { josa } from '../ui/common/josa.js';
-import { LocalMatch, sample } from './session.js';
-import { OnlineMatch, ONLINE } from './online.js';
+import { LocalMatch, sample, lineup } from './session.js';
+import { OnlineMatch, ONLINE, READS } from './online.js';
 import { RULES } from './rules/match.js';
 import { howto } from './howto.js';
+import { gem, preview, STEPS, LAYER } from '../ui/common/look.js';
 import { statRow, leaps } from './ui/parts.js';
 
 const LEVELS = [['쉬움', 0], ['보통', 1], ['어려움', 2]];
@@ -52,12 +53,11 @@ class Lobby {
     const by = { power: (a, b) => b[1].power - a[1].power, atk: (a, b) => b[1].atk - a[1].atk, hp: (a, b) => b[1].hp - a[1].hp, move: (a, b) => b[1].move - a[1].move || b[1].power - a[1].power, num: (a, b) => a[0] - b[0] }[this.sort];
     return l.sort((a, b) => by(a, b) || a[0] - b[0]).map(([i]) => i);
   }
-  /** 대전에 나갈 소수. 덱의 빈 자리는 남은 소수 가운데 위력이 높은 쪽부터 채웁니다. */
-  squad() {
-    const n = SIZES[this.k].deck, l = this.deck.slice(0, n);
-    if (l.length < n) for (const i of this.units.filter((x) => !l.includes(x)).sort((a, b) => this.unit(b).power - this.unit(a).power)) { if (l.length >= n) break; l.push(i); }
-    return l.map((i) => this.row(i));
-  }
+  /** 대전에 나갈 소수. 덱의 빈 자리는 남은 내 소수로, 그래도 모자라면 빌린 소수로 채웁니다. */
+  get line() { return lineup(this.pool, { deck: this.deck, units: this.units, count: SIZES[this.k].deck, power: (i) => this.unit(i).power }); }
+  squad() { return this.line.list.map((i) => (this.units.includes(i) ? this.row(i) : [i, 1, 0])); }
+  /** 온라인 대전을 하려면 더 필요한 소수의 수 */
+  get short() { return this.on ? this.line.lent.length : 0; }
 
   /** 서버에 부탁하고, 안 되면 까닭을 알립니다. */
   async ask(job, at) {
@@ -93,15 +93,16 @@ class Lobby {
     if (app.director.busy || this.opening) return;
     if (!this.signed) { app.login(); return; }
     if (+this.judge.rules > +RULES) { app.toast('새 버전이 나왔어요. 새로고침한 뒤 다시 시도해 주세요'); return; }
-    if (this.judge.rules !== RULES) { app.toast('온라인 대전을 업데이트하고 있어요. 연습 대전은 할 수 있어요'); return; }
+    if (!READS.includes(this.judge.rules)) { app.toast('온라인 대전을 업데이트하고 있어요. 연습 대전은 할 수 있어요'); return; }
     if (!this.on) { app.toast('소수를 뽑으면 온라인 대전을 할 수 있어요'); return; }
+    if (this.short) { app.sound.deny(); app.toast(`${SIZES[this.k].name} 대전에는 소수 ${SIZES[this.k].deck}개가 필요해요. ${this.short}개를 더 획득하거나 연습 대전을 해 보세요`); return; }
     this.opening = true;
     const { k, no } = this;
     try {
       const want = this.squad().map(([i]) => i), have = this.growth.deck(no);
       if (want.some((i) => !have.includes(i))) await this.growth.save(no, [...want, ...have.filter((i) => !want.includes(i))]);
       const { openBattle } = await import('./index.js');
-      await openBattle(app, { k, make: (gone, say) => OnlineMatch.find(app, { k, deck: no }, gone, say), again: () => this.online() });
+      await openBattle(app, { k, make: (gone, say) => OnlineMatch.find(app, { k, deck: no, rules: this.judge.rules }, gone, say), again: () => this.online() });
     } catch (e) { console.error(e); app.toast(e.message || '대전을 시작하지 못했어요'); } finally { this.opening = false; }
   }
 
@@ -137,18 +138,23 @@ function starter(L, paint, note = say(L)) {
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
     note,
     h('div.bt-go', h('div.bt-foe', h('small', '상대 난이도'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h(`button.btn${L.judge ? '' : '.main'}`, { type: 'button', onclick: () => L.practice() }, '연습 대전')),
-    L.judge && h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', h('small', L.k >= ONLINE ? '연습 대전만 가능한 크기예요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))));
+    L.judge && lack(h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', h('small', L.k >= ONLINE ? '연습 대전만 가능한 크기예요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))), L.signed && L.k < ONLINE && L.short ? `소수 ${L.short}개 더 필요` : ''),
+    L.on && L.short ? h('p.set-note.bt-lent', `내 소수 ${SIZES[L.k].deck - L.short}개와 대여 소수 ${L.short}개로 연습해요. 대여 소수는 연습이 끝나면 돌려줘요.`) : null);
 }
 
 /** 덱의 칸들 */
 function slots(L, pick) {
-  const n = SIZES[L.k].deck, deck = L.deck;
+  const n = SIZES[L.k].deck, deck = L.deck, { auto, lent } = L.line;
+  const fill = [...auto.map((i) => [i, '자동']), ...lent.map((i) => [i, '대여'])];
   const size = L.on ? Math.max(n, Math.min(DECK_MAX, deck.length + 1)) : n;
   return h('div.bt-slots', Array.from({ length: size }, (_, k) => {
     const i = deck[k];
+    // 비워 둔 자리에 대신 나가는 소수를 흐리게 미리 보여 줍니다.
+    const [x, tag] = (i === undefined && k < n && fill[k - Math.min(n, deck.length)]) || [];
+    if (x !== undefined) return h(`button.bt-slot.fill.g${L.pool.grade[x]}`, { type: 'button', 'aria-label': `${L.pool.nums[x]}, ${tag === '대여' ? '대여 소수' : '자동으로 출전'}`, onclick: () => (tag === '자동' ? pick(x) : L.app.toast('연습 대전에만 나오는 대여 소수예요. 소수를 더 뽑으면 내 소수로 바뀌어요')) }, emblem(L.pool.grade[x]), h('b', short(L.pool.nums[x], 6)), h('small', tag));
     if (i === undefined) return h(`button.bt-slot.void${k < n ? '' : '.bench'}`, { type: 'button', onclick: () => L.app.toast('내 소수 목록에서 편성할 소수를 골라 주세요') }, h('span', String(k + 1)));
     const [, lv] = L.row(i);
-    return h(`button.bt-slot.g${L.pool.grade[i]}${k < n ? '' : '.bench'}${L.look === i ? '.sel' : ''}`, { type: 'button', 'aria-label': `${L.pool.nums[i]}, ${k + 1}번째 자리`, onclick: () => pick(i) }, emblem(L.pool.grade[i]), h('b', short(L.pool.nums[i], 6)), h('small', lv > 1 ? `레벨 ${lv}` : ROLES[L.unit(i).role]));
+    return h(`button.bt-slot.g${L.pool.grade[i]}${k < n ? '' : '.bench'}${L.look === i ? '.sel' : ''}`, { type: 'button', 'aria-label': `${L.pool.nums[i]}, ${k + 1}번째 자리`, onclick: () => pick(i) }, gem(L.app, i), h('b', short(L.pool.nums[i], 6)), h('small', lv > 1 ? `레벨 ${lv}` : ROLES[L.unit(i).role]));
   }));
 }
 
@@ -156,7 +162,7 @@ function slots(L, pick) {
 function card(L, i, pick) {
   const u = L.unit(i), g = L.pool.grade[i], s = L.pool.nums[i];
   const on = L.on && L.growth.deck(L.no).includes(i);
-  return h(`button.cell.own.bt-card.g${g}${on ? '.in' : ''}${L.look === i ? '.sel' : ''}`, { type: 'button', 'data-i': i, 'aria-label': `${s.length > 20 ? `${s.length}자리 소수` : s}, 위력 ${u.power}${on ? ', 덱에 편성됨' : ''}`, onclick: () => pick(i) }, emblem(g), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('span', `위력 ${u.power}`), h('small', [u.lv > 1 && `Lv ${u.lv}`, u.st > 0 && `+${u.st}`].filter(Boolean).join(' ')));
+  return h(`button.cell.own.bt-card.g${g}${on ? '.in' : ''}${L.look === i ? '.sel' : ''}`, { type: 'button', 'data-i': i, 'aria-label': `${s.length > 20 ? `${s.length}자리 소수` : s}, 위력 ${u.power}${on ? ', 덱에 편성됨' : ''}`, onclick: () => pick(i) }, gem(L.app, i), h(`b${s.length > 6 ? '.s' : ''}`, short(s)), h('span', `위력 ${u.power}`), h('small', [u.lv > 1 && `Lv ${u.lv}`, u.st > 0 && `+${u.st}`].filter(Boolean).join(' ')));
 }
 
 const SORTS = [['power', '위력순'], ['atk', '공격력순'], ['hp', '체력순'], ['move', '이동력순'], ['num', '숫자순']];
@@ -178,14 +184,18 @@ export function unitView(L, i, { width = 300, onfuse } = {}) {
     const seen = new Set();
     for (const n of Array.from({ length: 9999 }, (_, k) => k + 1).sort((a, b) => B.bits[b] - B.bits[a] || a - b)) { const key = B.of(n).map((t) => t.id).join(); if (seen.has(key)) continue; seen.add(key); best.push([n, key.split(',').map((t) => RELATIONS[t])]); if (best.length === 4) break; }
     const inn = L.on && G.deck(L.no).includes(i);
-    const gain = (a, b) => `+${Math.round((growth(...a) / growth(...b) - 1) * 1000) / 10}%`;
+    const pips = (n, k, cls = '') => h(`div.bt-pips${cls}`, Array.from({ length: n }, (_, x) => h(`i${x < k ? '.on' : ''}`)));
+    const top = lv >= LEVEL_MAX, full = st >= STACK_MAX, spare = G.free(i) - 1;
     const grow = L.on && h('div.bt-grow',
-      h('div.bt-g', h('div', h('strong', `레벨 ${lv}`), h('small', lv < LEVEL_MAX ? `다음 레벨 능력치 ${gain([lv + 1, st], [lv, st])}` : '최고 레벨이에요')), h('div.bt-pips', Array.from({ length: LEVEL_MAX - 1 }, (_, k) => h(`i${k < lv - 1 ? '.on' : ''}`))),
-        lv < LEVEL_MAX && priced(app, h('button.btn.main.sm', { type: 'button', onclick: (e) => run(e, () => G.enhance(i), '레벨이 올랐어요', '광자가 부족해서 강화할 수 없어요') }, '강화', photon(LEVEL_COST[lv - 1])), LEVEL_COST[lv - 1])),
-      h('div.bt-g', h('div', h('strong', `겹침 ${st}단계`), h('small', st >= STACK_MAX ? '최대 단계예요' : G.free(i) > 1 ? `중복 ${G.free(i) - 1}개 보유 · 겹치면 능력치 ${gain([lv, st + 1], [lv, st])}` : '같은 소수를 하나 더 뽑으면 겹칠 수 있어요')), h('div.bt-pips.p5', Array.from({ length: STACK_MAX }, (_, k) => h(`i${k < st ? '.on' : ''}`))),
-        st < STACK_MAX && lack(h('button.btn.sm', { type: 'button', onclick: (e) => run(e, () => G.pile(i), '겹침 단계가 올랐어요', '같은 소수를 하나 더 뽑으면 겹칠 수 있어요') }, '겹치기'), G.free(i) < 2 ? '같은 소수 1개 부족' : '')));
+      h('p.set-note', '강화와 겹침은 결정의 모습을 바꿔요. 능력치는 그대로예요.'),
+      h('div.bt-g', h('div.bt-gt', h('strong', `강화 레벨 ${lv}`), pips(LEVEL_MAX - 1, lv - 1)),
+        top ? h('p.lk-full', '모든 빛을 얻었어요.') : preview(g, [lv, st], [lv + 1, st], `${STEPS[lv - 1] || '더 화려해져요'}.`),
+        !top && priced(app, h('button.btn.main', { type: 'button', onclick: (e) => run(e, () => G.enhance(i), '레벨이 올랐어요', '광자가 부족해서 강화할 수 없어요') }, '강화', photon(LEVEL_COST[lv - 1])), LEVEL_COST[lv - 1])),
+      h('div.bt-g', h('div.bt-gt', h('strong', `겹침 ${st}단계`), pips(STACK_MAX, st, '.p5')),
+        full ? h('p.lk-full', '최대 단계까지 겹쳤어요.') : preview(g, [lv, st], [lv, st + 1], `${LAYER}.`),
+        !full && lack(h('button.btn', { type: 'button', onclick: (e) => run(e, () => G.pile(i), '겹침 단계가 올랐어요', '같은 소수를 하나 더 획득하면 겹칠 수 있어요') }, '겹치기', h('small', `중복 ${spare}개 보유`)), spare < 1 ? '같은 소수 1개 부족' : '')));
     el.replaceChildren(h(`div.dossier.g${g}`,
-      h('header', emblem(g, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '역할'), h('b', ROLES[u.role]))),
+      h('header', gem(app, i, 'big'), h('div.dos-id', h('small', GRADES[g].en), h('span', GRADES[g].name)), h('div.dos-score', h('small', '역할'), h('b', ROLES[u.role]))),
       h('div.dos-num', number(pool.nums[i], width, () => (wide() ? 52 : 62))),
       statRow(F0, { ...u, full: u.hp, sum: 0 }),
       h('div.bt-acts', L.on && h(`button.btn.sm${inn ? '' : '.main'}`, { type: 'button', onclick: async (e) => { await L.toggle(i, e.currentTarget); el.update(); } }, inn ? `덱 ${L.no + 1}에서 빼기` : `덱 ${L.no + 1}에 넣기`),

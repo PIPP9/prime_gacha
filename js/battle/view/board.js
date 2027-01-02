@@ -6,6 +6,7 @@ import { might } from '../rules/match.js';
 import { Camera, STEP } from './camera.js';
 import { MARK } from '../mark.js';
 import { covers } from '../cover.js';
+import { look } from '../../ui/common/look.js';
 
 const QUARTER = Math.PI / 2;
 
@@ -47,7 +48,7 @@ export class Board {
     if (this.figs.has(id)) return this.figs.get(id);
     const u = this.view.units[id];
     const G = GRADES[u.grade];
-    const f = { id, sides: G.sides, grade: u.grade, team: u.side === this.view.side ? 0 : 1, at: [0, 0, 0], alpha: 0, show: 0, scale: 1, hp: 1, want: 1, guard: 0, cover: 0, hot: 0, crack: 0, lean: 0, tag: -1 };
+    const f = { id, sides: G.sides, grade: u.grade, look: look(u.lv, u.st), team: u.side === this.view.side ? 0 : 1, at: [0, 0, 0], alpha: 0, show: 0, scale: 1, hp: 1, want: 1, guard: 0, cover: 0, hot: 0, crack: 0, lean: 0, tag: -1 };
     this.figs.set(id, f);
     return f;
   }
