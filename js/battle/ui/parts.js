@@ -184,15 +184,18 @@ export async function versus(host, b) {
 }
 
 const WHY = { wipe: ['상대 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 땅을 지켰어요', '마지막 턴에 상대의 땅이 더 넓었어요'], lead: ['영역이 세 배 넘게 앞섰어요', '영역이 세 배 넘게 벌어졌어요'], resign: ['상대가 그만뒀어요', '대전을 그만뒀어요'], gone: ['상대가 자리를 비웠어요', '세 턴 동안 행동하지 않아 졌어요'] };
+/** 결과에 적을 수: [나, 상대]. 판의 결과는 먼저 들어온 쪽부터 적혀 있어서, 내가 둘째 쪽이면 뒤집습니다. */
+export const tally = ({ side, result: R }) => [R.score, R.left].map((a) => [a[side], a[1 - side]]);
+
 /** 결과 */
 export function outcome(b, { again, leave, look }) {
   const R = b.view.result;
-  const win = R.win, k = win === 1 ? 0 : 1;
+  const [area, left] = tally(b.view), win = R.win, k = win === 1 ? 0 : 1;
   const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 함께 파괴했어요' : R.why === 'gone' ? '둘 다 자리를 비웠어요' : '영역도 체력도 똑같아요') : WHY[R.why][k];
   const line = (t, a, c) => h('div.o-row', h('b', ko(a)), h('span', t), h('b', ko(c)));
   return h(`section.b-over.${win < 0 ? 'draw' : win ? 'win' : 'lose'}`, h('div.o-card',
     h('div.o-t', h('strong', win < 0 ? '무승부' : win ? '승리' : '패배'), h('p', why)),
-    h('div.o-vs', h('div.o-row.head', h('b', '나'), h('span'), h('b', b.match.foe.name)), line('영역', R.score[0], R.score[1]), line('남은 소수', R.left[0], R.left[1])),
+    h('div.o-vs', h('div.o-row.head', h('b', '나'), h('span'), h('b', b.match.foe.name)), line('영역', ...area), line('남은 소수', ...left)),
     b.match.practice ? h('p.set-note', '연습 대전이라 기록에는 남지 않아요.') : null,
     h('div.o-b', again && h('button.btn.main', { type: 'button', onclick: again }, '다시 하기'), h('button.btn', { type: 'button', onclick: look }, '필드 보기'), h('button.btn', { type: 'button', onclick: leave }, '나가기'))));
 }

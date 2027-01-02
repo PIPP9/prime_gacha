@@ -1,4 +1,4 @@
-// phone.html이 보고 싶은 장면까지 가게 합니다. 사이트에서는 쓰지 않습니다.
+// battle.html이 보고 싶은 장면까지 가게 합니다. 사이트에서는 쓰지 않습니다.
 import { app } from '../../js/app.js';
 import { clock } from '../../js/ui/common/anim.js';
 

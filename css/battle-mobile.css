@@ -63,6 +63,7 @@
   .b-stats dd { font-size: 14.5px; line-height: 1.1; }
   .b-leap { font-size: 12px; }
   .b-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 0; overflow: visible; }
+  .b-acts:has(> :nth-child(4):last-child), .b-acts:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1fr; }
   .b-act { min-height: 40px; padding: 2px 5px; white-space: normal; word-break: keep-all; text-align: center; }
   .b-act strong { font-size: 12.5px; }
   .b-act.go { position: static; margin: 0; justify-content: center; }
@@ -82,8 +83,10 @@
   .m-txt { justify-items: start; text-align: left; }
   .b-vs { display: block; }
   .v-side { position: absolute; top: 0; bottom: 0; width: 55%; align-content: center; }
-  .v-side.me { left: 0; padding: 20px 76px 20px calc(var(--l) + 18px); clip-path: polygon(0 0, 100% 0, calc(100% - 56px) 100%, 0 100%); }
-  .v-side.foe { right: 0; margin: 0; padding: 20px calc(var(--r) + 18px) 20px 76px; clip-path: polygon(56px 0, 100% 0, 100% 100%, 0 100%); }
+  /* 가운데 이름표(폭 약 180)에 가리지 않게 줄을 바꿉니다. 카메라 구멍이 한쪽에만 있어도 두 편의 폭을 같게 둡니다. */
+  .v-row { max-width: calc(50vw - 104px - max(var(--l), var(--r))); }
+  .v-side.me { left: 0; padding: 20px 76px 20px calc(var(--l) + 10px); clip-path: polygon(0 0, 100% 0, calc(100% - 56px) 100%, 0 100%); }
+  .v-side.foe { right: 0; margin: 0; padding: 20px calc(var(--r) + 10px) 20px 76px; clip-path: polygon(56px 0, 100% 0, 100% 100%, 0 100%); }
   .b-over { padding: 8px calc(var(--r) + 8px) calc(8px + var(--sb)) calc(var(--l) + 8px); }
   .o-card { width: min(100%, 660px); max-height: 100%; grid-template-columns: .82fr 1fr; }
   .o-t { grid-row: 1 / span 3; display: grid; align-content: center; padding: 20px 34px 20px 24px; clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%); margin-right: -24px; z-index: 1; }

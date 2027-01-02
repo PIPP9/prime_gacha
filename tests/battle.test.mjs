@@ -319,3 +319,11 @@ test('손짓: 한 손가락은 이동, 두 손가락은 기울이기와 벌리�
   // 마우스는 왼쪽이 돌리기, 오른쪽이 이동
   for (const [right, want] of [[false, 'orbit'], [true, 'move']]) assert.deepEqual(play([['down', 1, [9, 9], { mouse: true, right }], ['move', 1, [40, 9]], ['move', 1, [60, 9]], ['up', 1]]), [want]);
 });
+
+test('결과에 적는 수는 어느 편이든 내 것이 앞이고, 이긴 쪽 표시와 맞습니다', async () => {
+  const { tally } = await import('../js/battle/ui/parts.js');
+  const M = arena([[5, C(5, 5)], [7, C(6, 6)]], [[11, C(20, 20)]]);
+  resign(M, 0);
+  const seen = [0, 1].map((side) => { const V = new View(pool, intro(M, side)); V.apply(report(M, side)); return V; });
+  for (const V of seen) { const [area, left] = tally(V); assert.deepEqual(area, V.score); assert.deepEqual(left, V.side ? [1, 2] : [2, 1]); assert.equal(V.result.win, V.side); }
+});
