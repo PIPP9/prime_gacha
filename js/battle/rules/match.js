@@ -258,6 +258,14 @@ export function resolve(M, orders) {
   for (const s of [0, 1]) see(M, s);
   judge(M);
   ev.seen = before.map((b, s) => { const v = M.known[s].vis; const o = b; for (let i = 0; i < o.length; i++) o[i] |= v[i] | eyes[s][i]; return o; });
+  // 보이는 칸을 스쳐 지나갔거나 거기서 무언가를 한 상대는 누구인지 알게 됩니다.
+  for (const s of [0, 1]) {
+    const meet = (id, ...l) => { if (M.units[id].side !== s && l.some((i) => i >= 0 && ev.seen[s][i])) M.known[s].met.add(id); };
+    for (const t of ev.ticks) { for (const [id, a, b] of t.moves) meet(id, a, b); for (const [i, id] of t.caps) meet(id, i); for (const id of t.stops) meet(id, M.units[id].at); }
+    for (const p of [...ev.prep, ...ev.cast]) meet(p.u, p.at);
+    for (const h of ev.hits) { meet(h.from, h.a); meet(h.to, h.b); }
+    for (const id of ev.dead) meet(id, M.units[id].at);
+  }
   ev.diff = M.known.map((K, s) => { const d = []; const w = was[s]; for (let i = 0; i < F.N; i++) if (K.own[i] !== w.own[i] || K.res[i] !== w.res[i] || K.dur[i] !== w.dur[i]) d.push(i, K.own[i], K.res[i], K.dur[i]); return d; });
   return ev;
 }

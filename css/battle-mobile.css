@@ -1,0 +1,27 @@
+/* 모바일 대전: 위에는 점수, 오른쪽에 작은 지도, 아래에 조작을 모읍니다. */
+.b-board { position: absolute; z-index: 3; top: calc(8px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px; }
+.b-side { position: absolute; z-index: 2; top: calc(82px + env(safe-area-inset-top, 0px)); right: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 97px; }
+.b-side .b-map { grid-column: 1 / -1; width: 97px; height: 97px; }
+.b-tool { height: 44px; }
+.b-tell { position: absolute; z-index: 2; left: 8px; right: 113px; top: calc(82px + env(safe-area-inset-top, 0px)); text-align: left; padding: 8px 18px; }
+.b-skip { right: 12px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.b-dock { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 6px; }
+.b-dock::before { content: ""; position: absolute; z-index: -1; inset: 24px 0 0; background: linear-gradient(180deg, transparent, rgba(226, 240, 254, .94) 38%); }
+.b-info, .b-unit { padding: 9px 14px 10px; background: rgba(248, 252, 255, .97); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.b-unit { display: grid; gap: 7px; }
+.b-unit .b-stats { grid-template-columns: repeat(7, auto); justify-content: space-between; }
+.b-acts { overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
+.b-strip { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.b-chip { flex: 1 0 74px; grid-template-columns: auto; justify-items: center; gap: 1px; padding: 6px 4px 9px; min-height: 66px; text-align: center; }
+.b-chip .emblem { width: 20px; height: 20px; }
+.b-chip b { font-size: 15px; }
+.b-chip small { max-width: 100%; }
+.b-foot { display: grid; grid-template-columns: 1fr 1.7fr; gap: 6px; min-height: 52px; }
+.b-foot .btn { min-height: 52px; padding: 0 10px; }
+.b-foot .btn:only-child { grid-column: 1 / -1; }
+@media (orientation: landscape) {
+  .b-board { right: auto; width: 46vw; }
+  .b-tell { top: auto; bottom: 10px; right: auto; max-width: 46vw; }
+  .b-side { top: 8px; right: 46vw; }
+  .b-dock { left: auto; width: 45vw; top: 0; align-content: end; overflow: auto; }
+}

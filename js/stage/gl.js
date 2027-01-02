@@ -43,6 +43,7 @@ export class GL {
     const loc = new Map();
     const at = (n) => { if (!loc.has(n)) loc.set(n, gl.getUniformLocation(p, n)); return loc.get(n); };
     return {
+      id: p,
       use: (u) => { gl.useProgram(p); for (const k in u) this.#set(at(k), u[k]); },
     };
   }
@@ -62,6 +63,7 @@ export class GL {
     else if (v.unit !== undefined) { gl.activeTexture(gl.TEXTURE0 + v.unit); gl.bindTexture(gl.TEXTURE_2D, v.tex); gl.uniform1i(l, v.unit); }
     else if (v.length === 2) gl.uniform2f(l, v[0], v[1]);
     else if (v.length === 3) gl.uniform3f(l, v[0], v[1], v[2]);
+    else if (v.length === 4) gl.uniform4f(l, v[0], v[1], v[2], v[3]);
     else gl.uniformMatrix4fv(l, false, v);
   }
 

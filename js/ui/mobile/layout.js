@@ -6,9 +6,11 @@ import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
 import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
+import { mobileLobby } from '../../battle/lobby.js';
+import { SHOWN } from '../../battle/session.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
-const TABS = [['draw', '뽑기'], ['codex', '도감'], ['traits', '특징'], ['log', '기록'], ['reward', '보상']];
+const TABS = [['draw', '뽑기'], ['battle', '대전'], ['codex', '도감'], ['traits', '특징'], ['log', '기록'], ['reward', '보상']].filter(([id]) => id !== 'battle' || SHOWN);
 
 export class MobileLayout {
   constructor(app) {
@@ -16,7 +18,7 @@ export class MobileLayout {
     const flat = { yaw: 0, pitch: 1.02, dist: 10.5, height: 0, fx: 0, fy: 0.2, scale: 0, y: 0, ring: 0, floorA: 0.42 };
     this.poses = {
       draw: { yaw: 0, pitch: 0.36, dist: 7.9, height: 0, fx: 0, fy: 0.13, scale: 1, y: 0, ring: 1, floorA: 1 },
-      codex: flat, traits: { ...flat, yaw: 0.4 }, log: { ...flat, yaw: 0.8 }, reward: { ...flat, yaw: 1.2 },
+      battle: { ...flat, yaw: 0.2 }, codex: flat, traits: { ...flat, yaw: 0.4 }, log: { ...flat, yaw: 0.8 }, reward: { ...flat, yaw: 1.2 },
       sieve: { pitch: 0.70, dist: 9.6, height: 0.1, fx: 0, fy: 0.02, y: 0.75, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.42, dist: 8.2, fy: 0.08, y: 0.2 },
       reveal: { yaw: 0, pitch: 0.22, dist: 8.8, height: 0, fx: 0, fy: 0.46, scale: 0.62, y: 0, ring: 0.9, floorA: 0.3 },
@@ -36,7 +38,7 @@ export class MobileLayout {
     this.main = h('main.stage-ui');
     this.nav = h('nav.tabs', { 'aria-label': '메뉴' }, TABS.map(([id, t]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { app.sound.move(); app.go(id); } }, icon(id), h('span', t), id === 'reward' && this.badge)), h('i.tab-mark'));
     app.root.append(this.top, this.main, this.nav);
-    this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
+    this.screens = { draw: this.#draw(), battle: mobileLobby(app, { sheet: (t, x) => this.sheet(t, x), close: () => this.closeSheet(true) }), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
     this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', h('div.hold', x.el))]));
     this.shutter = new Shutter(this.main, 820);
   }

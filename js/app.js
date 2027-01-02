@@ -15,7 +15,7 @@ import { Director } from './ui/common/director.js';
 import { News } from './ui/common/news.js';
 
 const PREFS = { sound: true, quality: 'auto', motion: 'auto', layout: 'auto' };
-const TABS = ['draw', 'codex', 'traits', 'log', 'reward'];
+const TABS = ['draw', 'battle', 'codex', 'traits', 'log', 'reward'];
 const FONT = { font: '"PG Num", sans-serif' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -174,6 +174,7 @@ class App {
     this.mark = performance.now();
     tick(ms);
     this.last = t;
+    if (this.field) { this.field.frame(ms); this.acc = 0; return; } // 대전 중에는 필드만 그립니다.
     this.acc = (this.acc || 0) + ms;
     // 무대를 그리는 간격: 뽑기 화면이 아니면 초당 30번으로 배터리를 아끼고, 화면이 바뀌는 동안은 막에 힘을 몰아줍니다.
     // 주사율이 높은 화면에서 제때 못 그리는 일이 잦으면, 들쭉날쭉하지 않게 초당 60번으로 고르게 그립니다.

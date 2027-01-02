@@ -10,13 +10,13 @@
 .tabs.away { transform: translateY(110%); opacity: 0; }
 .stage-ui.away { opacity: 0; transform: translateY(26px); pointer-events: none; }
 
-.tabs { position: absolute; z-index: 10; inset: auto 0 0 0; height: var(--nav); padding: 0 8px var(--safe-b); display: grid; grid-template-columns: repeat(5, 1fr); background: linear-gradient(180deg, rgba(248, 252, 255, .96), rgba(236, 246, 255, .98)); box-shadow: inset 0 1px 0 #fff; }
+.tabs { position: absolute; z-index: 10; inset: auto 0 0 0; height: var(--nav); padding: 0 8px var(--safe-b); display: grid; grid-template-columns: repeat(6, 1fr); background: linear-gradient(180deg, rgba(248, 252, 255, .96), rgba(236, 246, 255, .98)); box-shadow: inset 0 1px 0 #fff; }
 .tabs button { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ink3); transition: color .25s; }
 .tabs button .icon { width: 23px; height: 23px; transition: transform .4s cubic-bezier(.2, 1.4, .3, 1); }
 .tabs button[aria-current=page] { color: var(--blue2); }
 .tabs button[aria-current=page] .icon { transform: translateY(-2px) scale(1.08); }
 .tabs .badge { position: absolute; top: 8px; left: calc(50% + 8px); }
-.tab-mark { position: absolute; top: 0; left: 8px; width: calc((100% - 16px) / 5); height: 3px; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .5s cubic-bezier(.2, 1, .2, 1); background: linear-gradient(90deg, transparent 18%, var(--blue) 18% 60%, var(--cyan) 60% 82%, transparent 82%); }
+.tab-mark { position: absolute; top: 0; left: 8px; width: calc((100% - 16px) / 6); height: 3px; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .5s cubic-bezier(.2, 1, .2, 1); background: linear-gradient(90deg, transparent 18%, var(--blue) 18% 60%, var(--cyan) 60% 82%, transparent 82%); }
 
 .stage-ui { position: absolute; inset: var(--top) 0 var(--nav) 0; }
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 9px; padding: 4px 14px 0; }
@@ -91,3 +91,8 @@
 .modal-card h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
 @media (max-height: 640px) { .reveal::before { height: 84px; } .plate { height: 92px; } .pities { padding-block: 7px 9px; } }
 .s-draw .pill { --glass: rgba(240, 248, 255, .94); --glass2: rgba(255, 255, 255, .97); }
+
+/* 대전 탭 */
+.bt-top { display: grid; gap: 10px; padding-bottom: 10px; }
+.bt-tools select { flex: 1; }
+.s-battle .vgrid { margin: 0; }

@@ -63,6 +63,8 @@ export class View {
     const b = unit(this.pool, i, lv, st);
     return (this.units[id] = { ...b, id, side, full: b.hp, at: -1, alive: true, sum: 0, cool: 0, last: -1, bond: bond(this.pool, i) });
   }
+  /** 이번에 처음 만난 상대를 미리 알아 둡니다. */
+  meet(d) { for (const x of d.units) this.#unit(x.s); }
   apply(d) {
     if (d.full) { this.own.fill(0); this.res.fill(0); this.dur.fill(0); }
     for (let p = 0; p < d.cells.length; p += 4) { const i = d.cells[p]; this.own[i] = d.cells[p + 1]; this.res[i] = d.cells[p + 2]; this.dur[i] = d.cells[p + 3]; }

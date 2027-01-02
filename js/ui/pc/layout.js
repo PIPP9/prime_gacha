@@ -6,9 +6,11 @@ import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, short } f
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
 import { drawButtons, pityView, photonView, revealView, summaryView, faceView, rewardView, logView, ratesView, howView, settingsView, trialTag } from '../common/views.js';
+import { pcLobby } from '../../battle/lobby.js';
+import { SHOWN } from '../../battle/session.js';
 import { select, explain, SORTS } from '../common/filters.js';
 
-const TABS = [['draw', '뽑기', '1'], ['codex', '도감', '2'], ['traits', '특징', '3'], ['log', '기록', '4'], ['reward', '보상', '5']];
+const TABS = [['draw', '뽑기', '1'], ['battle', '대전', '2'], ['codex', '도감', '3'], ['traits', '특징', '4'], ['log', '기록', '5'], ['reward', '보상', '6']].filter(([id]) => id !== 'battle' || SHOWN);
 
 export class PcLayout {
   constructor(app) {
@@ -16,7 +18,7 @@ export class PcLayout {
     const side = { yaw: 0.5, pitch: 0.95, dist: 11, height: 0, fx: 0, fy: 0.1, scale: 0, y: 0, ring: 0, floorA: 0.42 };
     this.poses = {
       draw: { yaw: 0, pitch: 0.33, dist: 7.1, height: 0, fx: -0.06, fy: 0.16, scale: 1, y: 0, ring: 1, floorA: 1 },
-      codex: side, traits: { ...side, yaw: 0.9 }, log: { ...side, yaw: 1.3 }, reward: { ...side, yaw: 1.7 },
+      battle: { ...side, yaw: 0.1 }, codex: side, traits: { ...side, yaw: 0.9 }, log: { ...side, yaw: 1.3 }, reward: { ...side, yaw: 1.7 },
       sieve: { pitch: 0.60, dist: 8.3, height: 0.1, fx: 0, fy: 0.04, y: 0.7, ring: 0.8, floorA: 1 },
       gather: { pitch: 0.36, dist: 7.2, fy: 0.06, y: 0.15 },
       reveal: { yaw: 0, pitch: 0.24, dist: 7.6, height: 0, fx: -0.36, fy: 0.42, scale: 0.66, y: 0, ring: 1, floorA: 0.36 },
@@ -36,7 +38,7 @@ export class PcLayout {
       h('div.rail-foot', this.trial, this.wallet, h('button.rail-set', { type: 'button', onclick: settings }, icon('set'), '설정')));
     this.main = h('main.desk');
     app.root.append(this.rail, this.main);
-    this.screens = { draw: this.#draw(), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
+    this.screens = { draw: this.#draw(), battle: pcLobby(app, { modal: (t, x) => this.modal(t, x), close: () => this.closeModal(true) }), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
     this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', h('div.hold', x.el))]));
     this.shutter = new Shutter(this.main, 880);
     addEventListener('keydown', (e) => this.#key(e));

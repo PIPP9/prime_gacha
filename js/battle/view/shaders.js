@@ -66,6 +66,8 @@ float ink(vec2 p,uint v,out float px){
   float d=float(v%10u);
   return textureGrad(uDigit,vec2((d+fract(g.x))*.1,g.y),dx,dy).r;
 }
+/** 그늘에 쓰는 높이. 지형이 솟는 동안에는 어림으로 충분합니다. */
+float tall(ivec2 c){if(!inside(c))return -7.;uint a=texelFetch(uState,c,0).a;return a==0u?-7.:(float(a)-128.)*H*clamp(uRise*1.5-.4,0.,1.);}
 void main(){
   float half_=float(uN)*.5;
   ivec2 c=vTop>.5?clamp(ivec2(floor(vW.xz+half_)),ivec2(0),ivec2(uN-1)):vC;
@@ -110,10 +112,10 @@ void main(){
       float hurt=1.-float(s.b)/255.;
       if(hurt>.01&&b>-1.){float z=abs(fract((uv.x+uv.y)*3.2+r)-.5)*2.;col=mix(col,vec3(.16,.26,.52),smoothstep(.72,.78,z)*min(.75,hurt*1.1)*fine);}
     }
-    col=mix(col,vec3(1.03,1.05,1.07),(1.-smoothstep(.012,.012+w,ed))*.62*fine);
+    col=mix(col,vec3(1.03,1.05,1.07),(1.-smoothstep(.014,.014+w*1.4,ed))*.55*fine);
     vec3 dark=mix(vec3(.24,.40,.68),vec3(.07,.20,.46),clamp((float(s.g)-16.)/32.,0.,1.));
     if(own>0.)dark=mix(dark,team*.45,.6);
-    if(land){
+    if(land&&nt>=1.){
       vec3 iri=.5+.5*cos(6.283*(vec3(.0,.16,.33)+uv.x*.5+uv.y*.35+dot(V,vec3(.6,.2,.5))*.9+uTime*.05));
       col=mix(col,iri*vec3(.75,.95,1.15)+.28,.42*mix(.45,1.,seen));
       float corner=step(.5,step(ed,.10)*(1.-step(.30,min(abs(uv.x-.5)<.5?min(uv.x,1.-uv.x):1.,1.))*step(.30,min(uv.y,1.-uv.y))));
@@ -140,11 +142,11 @@ void main(){
     if(uShade>.5){
       float ao=0.;
       vec2 nb=vec2(uv.x<.5?-1.:1.,uv.y<.5?-1.:1.);
-      float hx=level(c+ivec2(int(nb.x),0)).x-vW.y,hz=level(c+ivec2(0,int(nb.y))).x-vW.y;
+      float hx=tall(c+ivec2(int(nb.x),0))-vW.y,hz=tall(c+ivec2(0,int(nb.y)))-vW.y;
       ao=clamp(hx*.8,0.,1.)*(1.-smoothstep(0.,.42,e.x))+clamp(hz*.8,0.,1.)*(1.-smoothstep(0.,.42,e.y));
       col*=1.-min(ao,1.)*.26;
       float sh=0.;
-      for(int i=1;i<5;i++){float t=float(i)*.62-.2;vec3 q=vW+L*t*1.5;ivec2 cc=ivec2(floor(q.xz+half_));if(inside(cc)&&texelFetch(uState,cc,0).a!=0u)sh=max(sh,smoothstep(.0,.16,level(cc).x-q.y));}
+      for(int i=1;i<5;i++){float t=float(i)*.62-.2;vec3 q=vW+L*t*1.5;ivec2 cc=ivec2(floor(q.xz+half_));sh=max(sh,smoothstep(.0,.16,tall(cc)-q.y));}
       col*=mix(vec3(1.),vec3(.66,.77,.94),sh*.72);
     }
     float F=.03+.5*fres(max(dot(N,V),0.),5.);
@@ -157,16 +159,17 @@ void main(){
     if(own>0.)col=mix(col,team*.8,.34);
     float top=(float(s.a)-128.)*H-vW.y;
     float seam=fract(top/H+.001); float fw=fwidth(vW.y)/H;
-    col=mix(col,vec3(1.),(1.-smoothstep(.03,.03+fw,min(seam,1.-seam)))*.42*(1.-smoothstep(.15,.5,fw)));
+    col=mix(col,vec3(1.),(1.-smoothstep(.03,.03+fw,min(seam,1.-seam)))*.42*(1.-smoothstep(.15,.5,fw))*(1.-smoothstep(1.5,4.,top)));
     col=mix(col,vec3(1.1),(1.-smoothstep(0.,.045,top))*.55);
   }
   // 날씨
-  for(int i=0;i<14;i++){vec4 k=uCloud[i];if(k.w==0.)continue;float d=length(vW.xz-k.xy)/k.z;float a=1.-smoothstep(.72,1.05,d+.08*sin(atan(vW.z-k.y,vW.x-k.x+1e-4)*5.+uTime*.3));
+  for(int i=0;i<14;i++){vec4 k=uCloud[i];if(k.w==0.)continue;float d=length(vW.xz-k.xy)/k.z;float a=uRise*uRise*(1.-smoothstep(.72,1.05,d+.08*sin(atan(vW.z-k.y,vW.x-k.x+1e-4)*5.+uTime*.3)));
     if(k.w<1.5)col=mix(col,vec3(.90,.95,1.),a*.55);
-    else{col=mix(col,col*vec3(.66,.76,.94),a*.8);vec2 q=fract(vW.xz*2.1+vec2(h21(floor(vW.xz*2.1)),0.))-.5;float t=fract(uTime*1.1+h21(floor(vW.xz*2.1)+7.));col+=a*vTop*(1.-smoothstep(.0,.035,abs(length(q)-t*.45)))*(1.-t)*.35;}}
+    else{col=mix(col,col*vec3(.78,.86,.97),a*.8);vec2 q=fract(vW.xz*2.1+vec2(h21(floor(vW.xz*2.1)),0.))-.5;float t=fract(uTime*1.1+h21(floor(vW.xz*2.1)+7.));col+=a*vTop*(1.-smoothstep(.0,.035,abs(length(q)-t*.45)))*(1.-t)*.35;}}
   // 안 보이는 곳은 마지막으로 본 모습만 흐리게 남습니다.
   float gray=dot(col,vec3(.3,.5,.2));
-  col=mix(mix(vec3(gray),vec3(.42,.55,.78),.62)*.90,col,mix(.12,1.,seen));
+  vec3 veil=mix(vec3(.50,.63,.84),vec3(.76,.86,.98),clamp(gray*1.15-.18,0.,1.));
+  col=mix(veil,col,mix(.10,1.,seen));
   // 아래로 내려갈수록 빛 안개에 잠깁니다.
   float deep=smoothstep(-.9,-5.2,vW.y)*step(vW.y,-.9);
   deep=clamp((-vW.y-1.1)/3.9,0.,1.);
@@ -186,16 +189,17 @@ in vec3 vW,vN,vB; in float vR; out vec4 o; uniform vec3 uEye,uTeam; uniform floa
 void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vW); if(dot(N,V)<0.)N=-N;
   float ndv=clamp(dot(N,V),0.,1.),F=.06+.94*fres(ndv,3.5);
-  vec3 b=vB/max(fwidth(vB),vec3(1e-5)); float edge=1.-smoothstep(.5,1.6,min(b.x,min(b.y,b.z)));
+  vec3 b=vB/max(fwidth(vB),vec3(1e-5)); float size=1./max(length(fwidth(vW)),1e-5);
+  float edge=(1.-smoothstep(.3,1.3,min(b.x,min(b.y,b.z))))*smoothstep(40.,190.,size);
   vec3 R=reflect(-V,N);
   vec3 iri=.5+.5*cos(6.283*(vec3(.0,.16,.33)+ndv*1.1+vR*.4+uTime*.05));
   vec3 t=mix(uTint,iri*vec3(.75,.9,1.15)+.1,uIri*.7);
   float face=.5+.5*sin(vR*37.+uTime*.3);
-  vec3 inner=mix(t*.55,t*1.15+.20,face*.6+ndv*.45);
+  vec3 inner=mix(t*.42,t*1.05+.10,face*.6+ndv*.45);
   inner+=uTeam*.22*(1.-ndv);
-  vec3 col=mix(inner,min(env(R),vec3(1.5)),.18+F*.55);
+  vec3 col=mix(inner,min(env(R),vec3(1.4)),.10+F*.48);
   col+=vec3(1.4,1.5,1.6)*pow(max(dot(R,normalize(vec3(-.52,.78,.36))),0.),70.);
-  col=mix(col,vec3(1.05,1.08,1.12),edge*.75);
+  col=mix(col,vec3(1.05,1.08,1.12),edge*.7);
   col+=mix(uTeam,vec3(1.),.5)*(uHot*1.3+uPick*(.16+.10*sin(uTime*5.)));
   o=vec4(col,uAlpha);
 }`;

@@ -1,0 +1,208 @@
+// 두 레이아웃이 함께 쓰는 대전 화면의 부품. 놓는 자리와 크기는 mobile.js, pc.js와 각자의 CSS가 정합니다.
+import { h, svg, ko } from '../../ui/common/dom.js';
+import { emblem, icon, short } from '../../ui/common/parts.js';
+import { play, clock } from '../../ui/common/anim.js';
+import { GRADES } from '../../core/grades.js';
+import { KINDS, LANDMARKS, factor } from '../rules/num.js';
+import { RELATIONS, ROLES, boost } from '../rules/unit.js';
+import { SKILLS } from '../rules/skills.js';
+import { might, punch, resist, rangeOf, moves, leapOf } from '../rules/match.js';
+import { TEAM } from '../view/gfx.js';
+
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+export const split = (n) => (n === 1 ? '1' : factor(n).map(([p, k]) => (k > 1 ? [p, h('sup', k)] : [p])).reduce((a, x, i) => (i ? [...a, ' × ', ...x] : x), []));
+export const sup = (k) => [...String(k)].map((c) => SUP[+c]).join('');
+/** 그 유닛의 도약을 한 줄로 */
+export function leaps(F, u) {
+  const out = [];
+  const v = leapOf(F, u);
+  if (v) out.push(`제곱합 도약 ${v[0]}칸 × ${v[1]}칸`);
+  if (u.key) out.push(`${KINDS[u.key.kind].name} 칸으로 도약`);
+  return out;
+}
+
+/** 능력치 표. v가 있으면 대전 중의 값, 없으면 바탕 값을 씁니다. */
+export function stats(F, u) {
+  const now = u.bond ? might(u) : u.power;
+  return [
+    ['위력', now, now - u.power], ['공격', punch({ ...u, sum: u.sum || 0 })], ['체력', u.hp === undefined ? u.full : u.hp, 0, u.full || u.hp],
+    ['저항', resist({ ...u, sum: u.sum || 0 })], ['이동', moves(F, u)], ['사정거리', rangeOf(F, u)], ['시야', Math.round(u.vision * F.size.sight)],
+  ];
+}
+export const statRow = (F, u, keys) => h('dl.b-stats', stats(F, u).filter(([k]) => !keys || keys.includes(k)).map(([k, v, up, full]) => h('div', h('dt', k), h('dd', String(v), full && full !== v ? h('small', `/${full}`) : null, up > 0 ? h('em', `+${up}`) : null))));
+
+/** 유닛 하나의 칩 */
+export function chip(b, u, { key } = {}) {
+  const o = b.orders.of(u);
+  const placing = b.phase === 'place';
+  const state = !u.alive ? '파괴됨' : placing ? (u.at >= 0 ? '놓음' : '대기') : o ? [o.leap >= 0 ? '도약' : o.path.length ? '이동' : '', o.skill ? SKILLS[o.skill].name : o.hit >= 0 ? '공격' : '', o.hold ? '공격 안 함' : ''].filter(Boolean).join(' · ') : '행동 없음';
+  return h(`button.b-chip.g${u.grade}${b.sel === u.id ? '.on' : ''}${!u.alive ? '.dead' : o || (placing && u.at >= 0) ? '.set' : ''}`, { type: 'button', disabled: !u.alive, 'aria-pressed': String(b.sel === u.id), onclick: () => b.select(u.id, true) },
+    emblem(u.grade), h('b', short(u.n, 7)), h('small', state), h('i.hp', { style: { transform: `scaleX(${Math.max(0, u.hp / u.full)})` } }), key ? h('kbd', key) : null);
+}
+
+/** 고른 유닛이 할 수 있는 일 */
+export function unitHead(u, extra) { return h(`header.b-uh.g${u.grade}`, emblem(u.grade), h('b', short(u.n, 12)), h('span', `${GRADES[u.grade].name} · ${ROLES[u.role]}`), extra); }
+export function unitActs(b, u) {
+  const o = b.orders.of(u);
+  const on = b.phase === 'plan';
+  const act = u.skills.filter((s) => SKILLS[s].kind === 'active').map((s) => h(`button.b-act.skill${b.mode === s ? '.on' : ''}${o?.skill === s ? '.set' : ''}`, { type: 'button', disabled: !on || u.cool > 0, 'aria-pressed': String(b.mode === s), onclick: () => b.skill(s) }, h('strong', SKILLS[s].name), h('small', u.cool > 0 ? `${u.cool}턴 뒤` : o?.skill === s ? '정함' : '능력')));
+  const calm = u.skills.filter((s) => SKILLS[s].kind === 'passive').map((s) => h('button.b-act.calm', { type: 'button', onclick: () => b.tell(`${SKILLS[s].name}: ${SKILLS[s].desc}`) }, h('strong', SKILLS[s].name), h('small', '늘 켜짐')));
+  return h('div.b-acts', act, calm,
+    h(`button.b-act${o?.hold ? '.set' : ''}`, { type: 'button', disabled: !on, 'aria-pressed': String(!!o?.hold), onclick: () => b.hold() }, h('strong', '공격 안 함')),
+    h('button.b-act', { type: 'button', disabled: !on || !o, onclick: () => b.undo() }, h('strong', '되돌리기')));
+}
+
+/** 칸의 정보 */
+export function cellInfo(b, i) {
+  const { view: V } = b, { F } = V;
+  if (i < 0 || F.hole[i]) return null;
+  const n = F.num[i], u = b.unit;
+  const side = V.sideAt(i);
+  const own = V.gone(i) ? '파괴된 칸' : side < 0 ? '빈 땅' : side === V.side ? '내 영역' : '상대 영역';
+  const need = V.worth(i);
+  const have = u ? V.power(u) : 0;
+  const ties = u?.bond ? u.bond.of(n) : [];
+  const gain = u?.bond ? boost(u.sum + u.bond.bits[n]) - boost(u.sum) : 0;
+  const foe = V.enemies.find((v) => v.at === i);
+  return h('div.b-cell',
+    h('b.n', ko(n)),
+    h('div.c-a', h('p', LANDMARKS[n] ? h('em', LANDMARKS[n]) : null, h('span', factor(n).length === 1 && factor(n)[0][1] === 1 ? '소수' : split(n))),
+      h('p', h('span', own), !V.gone(i) && h('span', '단단함 ', h('strong', need)), F.h[i] ? h('span', `높이 ${F.h[i] > 0 ? '+' : ''}${F.h[i]}`) : null, u && !V.gone(i) && side !== V.side ? h(`span.${have >= need ? 'yes' : 'no'}`, have >= need ? '얻을 수 있어요' : `위력 ${need - have} 모자라요`) : null),
+      u && !V.gone(i) ? h('p.tie', ties.length ? [h('span', ties.map((t) => RELATIONS[t.id].name).join(', ')), gain > 0 && side !== V.side ? h('span.yes', `얻으면 위력 +${gain}`) : null] : h('span', '이어진 관계 없음')) : null,
+      foe ? h('p.foe', h('span', `${short(foe.n, 9)} · 체력 ${foe.hp}/${foe.full} · 위력 ${V.power(foe)} · 공격 ${foe.atk}`)) : null));
+}
+
+/** 작은 지도. 내 진영이 늘 아래에 옵니다. */
+export class Map2 {
+  constructor(b) {
+    this.b = b;
+    const { n } = b.view.F;
+    this.c = h('canvas', { width: n, height: n });
+    this.eye = svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: '', fill: 'rgba(31,107,255,.22)', stroke: '#1f6bff', 'stroke-width': 1.2 }));
+    this.el = h('button.b-map', { type: 'button', 'aria-label': '작은 지도. 누르면 그곳으로 카메라를 옮겨요.', onclick: (e) => this.#go(e) }, this.c, this.eye);
+    if (!b.view.side) this.el.style.rotate = '180deg';
+  }
+  #go(e) { const r = this.el.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (!this.b.view.side) { x = 1 - x; y = 1 - y; } const { n } = this.b.view.F; this.b.arena.look(Math.min(n - 1, Math.floor(y * n)) * n + Math.min(n - 1, Math.floor(x * n))); }
+  update() {
+    const { view: V } = this.b, { F } = V;
+    const x = this.c.getContext('2d');
+    const im = x.createImageData(F.n, F.n);
+    const [A, B] = TEAM.map((c) => c.map((v) => v * 255));
+    for (let i = 0; i < F.N; i++) {
+      const g = V.turn && !V.vis[i] ? 0.72 : 1;
+      let c = F.hole[i] || V.gone(i) ? [96, 128, 178] : [214 + F.h[i] * 5, 230 + F.h[i] * 3, 248];
+      const s = V.sideAt(i);
+      if (s >= 0) c = s === V.side ? A : B; else if (F.land[i]) c = [150, 120, 255];
+      if (b2(this.b, i)) c = [120, 190, 255];
+      im.data.set([c[0] * g, c[1] * g, c[2] * g + (1 - g) * 40, 255], i * 4);
+    }
+    x.putImageData(im, 0, 0);
+    const dot = (u, col) => { const a = u.at % F.n, y = Math.floor(u.at / F.n); const s = Math.max(1, Math.round(F.n / 31)); x.fillStyle = '#fff'; x.fillRect(a - s, y - s, s * 2 + 1, s * 2 + 1); x.fillStyle = col; x.fillRect(a - s + 1, y - s + 1, Math.max(1, s * 2 - 1), Math.max(1, s * 2 - 1)); };
+    for (const u of V.team) dot(u, '#0b3fd0');
+    for (const u of V.enemies) dot(u, '#d0107a');
+  }
+  /** 카메라가 보는 곳 */
+  watch() {
+    const { cam } = this.b.arena, { n } = this.b.view.F;
+    const k = 100 / n, x = (cam.x + n / 2) * k, y = (cam.z + n / 2) * k, r = Math.min(46, cam.dist * 0.75 * k + 6);
+    const a = cam.yaw, w = 0.5;
+    const ex = x + Math.sin(a) * r * 0.7, ey = y + Math.cos(a) * r * 0.7;
+    const P = (d) => `${(ex - Math.sin(a + d) * r * 1.7).toFixed(1)} ${(ey - Math.cos(a + d) * r * 1.7).toFixed(1)}`;
+    this.eye.firstChild.setAttribute('d', `M${ex.toFixed(1)} ${ey.toFixed(1)}L${P(-w)}L${P(w)}Z`);
+  }
+}
+const b2 = (b, i) => b.phase === 'place' && b.view.zone(i);
+
+/** 점수판: 내 땅, 턴, 상대 */
+export function board(b) {
+  const me = h('b', '0'), you = h('b'), turn = h('strong'), of = h('small'), time = h('i');
+  const mine = h('div.b-pips'), foes = h('div.b-pips');
+  let shown = 0;
+  const el = h('div.b-board', h('div.me', h('small', '내 영역'), me, mine), h('div.mid', turn, of, h('div.b-time', time)), h('div.foe', h('small', b.match.foe.name), you, foes));
+  return {
+    el, time,
+    update() {
+      const { view: V } = b;
+      const s = V.score[0];
+      if (s !== shown) { const d = s - shown; shown = s; me.textContent = ko(s); if (d && V.turn > 1) { const t = h(`em${d < 0 ? '.down' : ''}`, `${d > 0 ? '+' : ''}${d}`); me.append(t); play(t, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 1600, easing: 'ease-in', fill: 'forwards' }); } }
+      const S = V.F.size;
+      turn.textContent = b.phase === 'place' || !V.turn ? '배치' : `${Math.min(V.turn, S.turns)}턴`;
+      of.textContent = b.phase === 'place' || !V.turn ? S.name : `${S.turns}턴까지`;
+      const pip = (list) => list.map((a) => h(`i${a ? '' : '.x'}`));
+      mine.replaceChildren(...pip(V.units.filter((u) => u && u.side === V.side).map((u) => u.alive)));
+      const dead = V.units.filter((u) => u && u.side !== V.side && !u.alive).length;
+      foes.replaceChildren(...pip(Array.from({ length: V.foes }, (_, k) => k >= dead)));
+      you.textContent = V.score[1] >= 0 ? ko(V.score[1]) : '?';
+    },
+  };
+}
+
+// ── 연출 ──
+const poly = (n, r, turn = 0) => `M${Array.from({ length: n }, (_, k) => { const a = ((k + turn) / n) * 6.28319 - 1.5708; return `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`; }).join('L')}Z`;
+
+/** 상대를 찾는 화면. found()를 부르면 찾은 연출로 바뀝니다. */
+export function matching(size, label, oncancel) {
+  const ring = (n, r, w, c) => svg('svg', { viewBox: '-110 -110 220 220', class: `m-ring r${n}` }, svg('path', { d: poly(n, r), fill: 'none', stroke: c, 'stroke-width': w }));
+  const core = svg('svg', { viewBox: '-110 -110 220 220', class: 'm-core' }, ['#38b6ff', '#1748c9', '#5b7bff', '#12c9c0', '#1f6bff'].map((f, k) => { const a = (k / 5) * 6.28319 - 1.5708, b = ((k + 1) / 5) * 6.28319 - 1.5708; return svg('path', { d: `M0 0L${Math.cos(a) * 40} ${Math.sin(a) * 40}L${Math.cos(b) * 40} ${Math.sin(b) * 40}Z`, fill: f }); }));
+  const title = h('strong', label), sub = h('span', `${size.name} ${size.n} × ${size.n}`);
+  const stop = oncancel && h('button.btn.sm', { type: 'button', onclick: oncancel }, '그만 찾기');
+  const el = h('section.b-match', h('div.m-bg', h('i'), h('i'), h('i')), h('div.m-gem', ring(11, 104, 1, '#19b8dc'), ring(7, 84, 1.6, '#1f6bff'), ring(5, 62, 2.4, '#7a5cff'), core), h('div.m-txt', title, sub, stop));
+  return {
+    el,
+    say(t) { title.textContent = t; },
+    async found(name) {
+      stop?.remove();
+      el.classList.add('found');
+      title.textContent = '상대를 찾았어요'; sub.textContent = name;
+      play(title, [{ opacity: 0, transform: 'translateX(-60px) skewX(-18deg)' }, { opacity: 1, transform: 'none' }], 620);
+      play(sub, [{ opacity: 0, transform: 'translateX(60px) skewX(-18deg)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 90 });
+    },
+  };
+}
+
+/** 대전 정보. 양쪽에서 비스듬한 판이 들어와 맞물렸다가 지나갑니다. */
+export async function versus(host, b) {
+  const { view: V } = b;
+  const list = V.units.filter((u) => u && u.side === V.side);
+  const row = (kids) => h('div.v-row', kids);
+  const me = h('div.v-side.me', h('small', '나'), h('strong', b.name), row(list.slice(0, 8).map((u) => h(`span.g${u.grade}`, emblem(u.grade), h('b', short(u.n, 7))))));
+  const you = h('div.v-side.foe', h('small', '상대'), h('strong', b.match.foe.name), row(Array.from({ length: Math.min(8, V.foes) }, () => h('span.hid', h('i'), h('b', '?')))));
+  const mid = h('div.v-mid', h('b', 'VS'), h('span', `${V.F.size.name} ${V.F.n} × ${V.F.n} · ${V.F.size.turns}턴`));
+  const el = h('div.b-vs', you, me, mid);
+  host.append(el);
+  const ms = clock.reduced ? 1 : 620;
+  const fly = (x, dir, out) => x.animate([{ transform: `translateX(${out ? 0 : dir * 110}%)` }, { transform: `translateX(${out ? -dir * 110 : 0}%)` }], { duration: ms, easing: out ? 'cubic-bezier(.6,0,.9,.3)' : 'cubic-bezier(.1,1,.2,1)', fill: 'both' }).finished;
+  b.app.sound.move(); b.app.sound.tone(50, { dur: 0.8, gain: 0.14, to: 38, type: 'triangle' });
+  play(mid, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.8)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 420, delay: clock.reduced ? 0 : 260 });
+  await Promise.all([fly(me, -1), fly(you, 1)]);
+  await b.pause(1700);
+  b.app.sound.move();
+  mid.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+  await Promise.all([fly(me, -1, true), fly(you, 1, true)]);
+  el.remove();
+}
+
+const WHY = { wipe: ['상대 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 땅을 지켰어요', '마지막 턴에 상대의 땅이 더 넓었어요'], lead: ['영역이 세 배 넘게 앞섰어요', '영역이 세 배 넘게 벌어졌어요'], resign: ['상대가 그만뒀어요', '대전을 그만뒀어요'] };
+/** 결과 */
+export function outcome(b, { again, leave, look }) {
+  const R = b.view.result;
+  const win = R.win, k = win === 1 ? 0 : 1;
+  const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 함께 파괴했어요' : '영역도 체력도 똑같아요') : WHY[R.why][k];
+  const line = (t, a, c) => h('div.o-row', h('b', ko(a)), h('span', t), h('b', ko(c)));
+  return h(`section.b-over.${win < 0 ? 'draw' : win ? 'win' : 'lose'}`, h('div.o-card',
+    h('div.o-t', h('strong', win < 0 ? '무승부' : win ? '승리' : '패배'), h('p', why)),
+    h('div.o-vs', h('div.o-row.head', h('b', '나'), h('span'), h('b', b.match.foe.name)), line('영역', R.score[0], R.score[1]), line('남은 소수', R.left[0], R.left[1])),
+    b.match.practice ? h('p.set-note', '연습 대전이라 기록에는 남지 않아요.') : null,
+    h('div.o-b', again && h('button.btn.main', { type: 'button', onclick: again }, '다시 하기'), h('button.btn', { type: 'button', onclick: look }, '필드 보기'), h('button.btn', { type: 'button', onclick: leave }, '나가기'))));
+}
+
+/** 묻는 창 */
+export function ask(host, { title, text, yes, no = '계속하기', onyes, onno }) {
+  const end = (f) => () => { el.remove(); f?.(); };
+  const el = h('div.b-ask', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div.panel', h('strong', title), h('p', text), h('div.o-b', h('button.btn.main', { type: 'button', onclick: end(onno) }, no), h('button.btn.danger', { type: 'button', onclick: end(onyes) }, yes))));
+  host.append(el);
+  play(el, [{ opacity: 0 }, { opacity: 1 }], 200);
+  el.querySelector('button').focus();
+  return end(onno);
+}
+export { icon };
