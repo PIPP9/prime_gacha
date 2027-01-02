@@ -36,9 +36,12 @@ export class Director {
       const late = setTimeout(() => app.toast('소수를 뽑고 있어요'), 1500);
       const result = await Promise.resolve(app.store.draw(n)).finally(() => clearTimeout(late));
       if (result) {
+        let told = false;
+        this.tell = () => { if (!told) app.news?.drawn(result.best); told = true; };      // 소식은 결과가 화면에 공개된 뒤에 한 번만 알립니다.
+        app.news?.ready(result.best);
         await this.#sieve(result.best);
         again = n === 1 ? await this.#single(result.items[0]) : await this.#multi(result);
-        app.news?.drawn(result.best);
+        this.tell();
         await this.#clear();
       }
     } catch (e) {
@@ -241,6 +244,7 @@ export class Director {
     this.#burst(item.g, app.layout.poses.reveal);
     await wait(clock.reduced ? 80 : 230);
     app.sound.reveal(item.g);
+    if (!item.demo) this.tell?.();
     return this.#show(app.layout.reveal(item, { single: true }));
   }
 
@@ -259,6 +263,7 @@ export class Director {
     this.scene = 'summary';
     this.#burst(r.best, app.layout.poses.summary);
     await wait(clock.reduced ? 80 : 260);
+    let big = r.items.filter((x) => x.g === r.best).length;
     const view = app.layout.summary(r, {
       // 성좌 이상은 결과판에서 잠시 벗어나 따로 크게 보여 줍니다.
       spotlight: async (item) => {
@@ -270,6 +275,7 @@ export class Director {
           this.#burst(item.g, app.layout.poses.reveal);
           await wait(160);
           app.sound.reveal(item.g);
+          if (item.g === r.best && !--big) this.tell?.();
           const s = app.layout.reveal(item, { single: false });
           this.front = s.el;
           app.root.append(s.el);

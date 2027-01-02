@@ -1,6 +1,8 @@
 // 운영자가 쓰는 명령. 여기에 오기 전에 app.js가 운영자인지 확인합니다.
 import { ACHIEVEMENTS } from '../js/core/achievements.js';
 import { guard } from './guard.js';
+import { desk } from './ask.js';
+import { rulebook } from './rulebook.js';
 import { BLUE, ko, num, safe, when, grade, color, button, row, say, field } from './text.js';
 
 const OPS = { photon: '광자 지급', gift: '전체 선물', block: '이용 제한', unblock: '제한 해제', notice: '공지 올림', notice_off: '공지 내림' };
@@ -56,14 +58,14 @@ async function stats({ ctx }) {
   const mb = Number(s.bytes) / 1048576;
   const sick = [s.job?.status === 'failed' && `예약 작업 오류: ${safe(s.job.error || '알 수 없음')}`,
     s.reply && !(s.reply.status >= 200 && s.reply.status < 300) && `봇을 깨우지 못했어요 (${s.reply.status || (s.reply.late ? '시간 초과' : safe(s.reply.error || '응답 없음'))})${s.reply.status === 401 ? '. Edge Functions의 bot에서 JWT 스위치를 꺼 주세요.' : ''}`].filter(Boolean);
-  const news = bot.news && `최근 획득 소식: ${when(bot.news.at)} ${{ sent: '올림', left: '서버에 없는 유저라서 건너뜀', gone: '빛난-순간 채널이 없어서 건너뜀' }[bot.news.state] || ''}`;
+  const news = bot.news && `최근 획득 소식: ${when(bot.news.at)} ${{ sent: `올림 (${{ site: '사이트가 바로 알림', command: '명령어', tick: '예약 작업' }[bot.news.via] || '자동'}, ${(bot.news.took / 1000).toFixed(1)}초)`, left: '서버에 없는 유저라서 건너뜀', gone: '빛난-순간 채널이 없어서 건너뜀' }[bot.news.state] || ''}`;
   const live = s.tick ? `마지막 실행 ${when(s.tick)}` : '아직 실행된 적이 없어요';
   return { embeds: [{ color: s.cron && !s.failed && !sick.length ? BLUE : AMBER, title: '사이트와 봇 현황', fields: [
     field('유저', `전체 ${ko(s.people)}명${s.guests === undefined ? '' : `\n그중 게스트 ${ko(s.guests)}명`}\n오늘 가입 ${ko(s.fresh)}명`), field('활동한 유저', `오늘 ${ko(s.today)}명\n최근 7일 ${ko(s.week)}명`), field('뽑기', `누적 ${ko(s.pulls)}회\n오늘 ${ko(s.drawn)}회`),
     field('오늘 나온 특이점 이상', `${ko(s.rare)}개`), field('이용 제한', `${ko(s.blocked)}명`), field('사이트 공지', `${ko(s.notices)}개`),
     field('저장 공간', `${mb.toFixed(0)}MB / 500MB`),
     field('자동 소식', [s.cron ? `켜짐 · ${live}` : '꺼짐: 데이터베이스의 예약 작업이 꺼져 있어요. 봇 연결 안내의 1번 SQL을 다시 실행해 주세요.', s.waiting && `보낼 소식 ${ko(s.waiting)}개`, s.failed && `보내지 못한 소식 ${ko(s.failed)}개`, s.error && `마지막 오류: ${safe(s.error)}`, ...sick, news].filter(Boolean).join('\n'), false),
-  ], footer: { text: '오늘 뽑기는 한 명당 최근 300회까지만 집계돼요.' } }] };
+  ], footer: { text: '오늘 뽑기는 한 명당 최근 300회까지만 집계돼요. 소식의 초는 봇이 신호를 받고 올리기까지 걸린 시간이에요.' } }] };
 }
 
 async function person({ ctx, bot, options }) {
@@ -150,12 +152,15 @@ export function staff(call) {
   if (what === 'notice') return { run: () => notice(call, rest) };
   if (what === 'drop') return { update: true, run: () => drop(call, i.data.values?.[0]) };
   if (what === 'gift') return { update: true, run: () => gift(call, rest) };
+  if (what === 'ask') { const r = desk(call, rest); if (r) return r; }
+  if (what === 'rule') return rulebook(call, rest[0]);
   if (what === 'fix' || what === 'pick') return { update: true, run: () => repair(call, rest[0], what === 'pick' ? i.data.values || [] : undefined) };
   if (what === 'no') return { update: true, run: async () => say('취소했어요. 바뀐 것은 없어요.') };
   switch (sub) {
     case '현황': return { run: () => stats(call) };
     case '유저': return { run: () => person(call) };
     case '내역': return { run: () => ledger(call) };
+    case '규칙': return rulebook(call);
     case '서버점검': return { run: () => guard(call) };
     case '점검': return { run: () => inspect(call) };
     case '광자': return { run: () => photon(call) };

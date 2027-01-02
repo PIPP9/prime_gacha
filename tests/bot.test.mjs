@@ -12,6 +12,7 @@ import { COMMANDS } from '../bot/commands.js';
 import { BOT_PERMS, perm, verify } from '../bot/discord.js';
 import { ROLES, AREAS } from '../bot/guild.js';
 import { RARE } from '../js/core/rare.js';
+import { GRADES } from '../js/core/grades.js';
 import { pick, todayPost } from '../bot/feed.js';
 import { wanted } from '../bot/roles.js';
 import { inputs, fit, because } from '../bot/staff.js';
@@ -28,9 +29,10 @@ const pool = new Pool(JSON.parse(file('data/primes.json')));
 const OWNER = '100000000000000001', GUILD = '200000000000000001', APP = '300000000000000001';
 const keys = generateKeyPairSync('ed25519');
 const VERIFY = keys.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex');
-let seq = 400000000000000000n;
+let seq = BigInt(Date.now() - 1420070400000) << 22n;       // 디스코드의 번호에는 만든 시각이 들어 있습니다.
+const aged = (ms) => String((BigInt(Date.now() - ms - 1420070400000) << 22n) + 1n);
 const sid = () => String(++seq);
-const d = { commands: null, endpoint: null, emojis: [], avatar: null, me: 0, guild: null, fail: null, calls: [], replies: new Map(), limited: 0 };
+const d = { commands: null, endpoint: null, emojis: [], avatar: null, me: 0, guild: null, fail: null, calls: [], replies: new Map(), limited: 0, whispers: [], dms: [], closed: new Set() };
 const BOT_ROLE = sid();
 // 새로 만든 서버의 기본값: 모두에게 초대, 전체 멘션, 비공개 스레드 만들기가 켜져 있습니다.
 const LAX = perm('invite', 'view', 'send', 'everyone', 'threads', 'secretThreads', 'threadSend', 'react', 'embed', 'attach', 'history');
@@ -69,6 +71,7 @@ async function discord(method, path, body, headers) {
   d.calls.push(`${method} ${path}`);
   const hook = path.match(/^\/webhooks\/(\d+)\/([^/]+)\/messages\/@original$/);
   if (hook) { assert.equal(headers.Authorization, undefined); if (d.early-- > 0) return 404; checkMessage(body); const l = d.replies.get(hook[2]) || []; l.push(body); d.replies.set(hook[2], l); return {}; }
+  if (/^\/webhooks\/\d+\/[^/]+$/.test(path)) { assert.equal(headers.Authorization, undefined); checkMessage(body); assert.equal(body.flags, 64); d.whispers.push(body.content); return {}; }
   if (path.startsWith('/invites/')) return G.invites.includes(path.slice(9)) ? { code: path.slice(9) } : 404;
   if (headers.Authorization !== 'Bot 진짜토큰') return 401;
   if (d.fail?.(method, path, body)) return 500;
@@ -105,14 +108,17 @@ async function discord(method, path, body, headers) {
   if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)\/roles\/(\d+)$/))) { const l = G.members.get(m[1]); if (!l) return 404; if (d.low) return 403; assert.ok(G.roles.some((r) => r.id === m[2])); const k = l.indexOf(m[2]); if (method === 'PUT' && k < 0) l.push(m[2]); if (method === 'DELETE' && k >= 0) l.splice(k, 1); return null; }
   if ((m = path.match(/^\/channels\/(\d+)$/)) && method === 'PATCH') { const c = G.channels.find((x) => x.id === m[1]); if (!c) return 404; assert.deepEqual(Object.keys(body), ['topic']); return Object.assign(c, body); }
   if ((m = path.match(/^\/channels\/(\d+)\/invites$/))) { const code = `c${sid()}`; G.invites.push(code); return { code }; }
+  if (path === '/users/@me/channels') return { id: `9${body.recipient_id.padStart(18, '0')}` };
+  if ((m = path.match(/^\/channels\/9(\d{18})\/messages$/))) { if (d.closed.has(m[1])) return 403; checkMessage(body); d.dms.push({ to: m[1], ...body }); return { id: sid() }; }
   if ((m = path.match(/^\/channels\/(\d+)\/messages$/))) {
+    if (method === 'GET') return G.messages.filter((x) => x.channel === m[1]).reverse().slice(0, Number(new URLSearchParams(d.query).get('limit')) || 50);
     if (!G.channels.some((c) => c.id === m[1])) return 404;
     checkMessage(body); assert.ok(body.allowed_mentions, '부르기를 막지 않은 글');
     const same = body.enforce_nonce && G.messages.find((x) => x.nonce === body.nonce);
     if (same) return same;
     const x = { id: sid(), channel: m[1], ...body }; G.messages.push(x); return x;
   }
-  if ((m = path.match(/^\/channels\/(\d+)\/messages\/(\d+)$/))) { const x = G.messages.find((y) => y.id === m[2]); if (!x) return 404; checkMessage(body); Object.assign(x, body); return x; }
+  if ((m = path.match(/^\/channels\/(\d+)\/messages\/(\d+)$/))) { const x = G.messages.find((y) => y.id === m[2]); if (!x) return 404; if (method === 'GET') return x; checkMessage(body); Object.assign(x, body); return x; }
   throw new Error(`모르는 주소 ${method} ${path}`);
 }
 function checkCommands(list) {
@@ -136,6 +142,7 @@ async function net(url, { method = 'GET', headers = {}, body } = {}) {
   if (u.pathname === '/rest/v1/rpc/bot_api') return res(...await rpc(b, headers));
   if (u.host === 'pipp9.github.io') return new Response(file(u.pathname.replace('/prime_gacha/', '')));
   assert.equal(u.origin, 'https://discord.com');
+  d.query = u.search;
   try { const r = await discord(method, u.pathname.replace('/api/v10', ''), b, headers); return typeof r === 'number' ? res(r, { message: `${r}` }) : Array.isArray(r) && r[0] === 429 ? res(429, r[1]) : r === null ? res(204) : res(200, r); } catch (e) { if (e.bad) return res(400, { message: e.message }); throw e; }
 }
 let jobs = [], clock = 0;
@@ -255,13 +262,13 @@ it('주소를 열면 모자란 것을 알려 주고, 다 있으면 등록한 뒤
   assert.match(r.headers.get('location'), new RegExp(`client_id=${APP}&scope=bot\\+applications.commands&permissions=${BOT_PERMS}$`));
   assert.equal(d.endpoint, 'https://ref.supabase.co/functions/v1/bot');
   assert.equal(d.commands.length, COMMANDS.length);
-  assert.equal(d.emojis.length, 6);
+  assert.equal(d.emojis.length, GRADES.length);
   assert.ok(d.avatar);
   const n = d.calls.length;
   assert.equal((await open()).status, 302);          // 바로 다시 열면 디스코드를 부르지 않습니다.
   assert.equal(d.calls.length, n);
   await pass(); await open();
-  assert.equal(d.emojis.length, 6);
+  assert.equal(d.emojis.length, GRADES.length);
   assert.ok(!JSON.stringify(await q('select * from game.bot')).includes('토큰'));
 });
 
@@ -344,7 +351,7 @@ it('뽑기는 사이트와 같은 계정과 규칙을 쓰고, 같은 요청이 �
   d.early = 3;                                          // 답이 디스코드에 닿기 전에 고치려고 했을 때
   assert.match((await press('500', { custom_id: 'draw:1' })).text, /님의 뽑기/);
   assert.equal((await s()).pulls, 12);
-  assert.ok(d.guild.members.get('500').some((x) => [0, 1, 2, 3, 4, 5].some((g) => x === role(`g${g}`))));
+  assert.ok(d.guild.members.get('500').some((x) => [...GRADES.keys()].some((g) => x === role(`g${g}`))));
   await q(`update public.players set photon = 5, at = now() where pulls = 12`);
   assert.match((await press('500', cmd('뽑기'))).text, /광자가 부족해요/);
 });
@@ -537,7 +544,7 @@ it('특이점 이상은 서버에 있는 사람만, 숨기지 않았을 때만, 
   assert.equal(now.length, 1); assert.match(JSON.stringify(now), /<@500>님이.*특이점/);
   const best = (await q('select game.card($1) c', [u['500']]))[0].c.best;
   assert.ok(d.guild.members.get('500').includes(role(`g${best}`)), `가장 높은 등급 ${best}, 역할 ${d.guild.members.get('500').map((x) => d.guild.roles.find((r) => r.id === x).name)}`);
-  assert.equal(d.guild.members.get('500').filter((x) => [0, 1, 2, 3, 4, 5].some((g) => x === role(`g${g}`))).length, 1);
+  assert.equal(d.guild.members.get('500').filter((x) => [...GRADES.keys()].some((g) => x === role(`g${g}`))).length, 1);
   assert.equal((await q('select count(*)::int c from game.outbox'))[0].c, 0);
   for (const x of was) await q('update game.grades set rate = $2 where g = $1', [x.g, x.rate]);
 });
@@ -546,6 +553,7 @@ it('예약 작업이 멈춰 있어도 사이트에서 뽑은 특이점이 바로
   await q('delete from game.outbox'); await q('update public.players set photon = 90000, quiet = false');
   const was = await q('select g, rate from game.grades');
   const u = (await q(`select user_id u from public.profiles where discord_id = '500'`))[0].u;
+  assert.equal((await bot(new Request('https://ref.supabase.co/bot', { method: 'POST', body: 'warm' }))).status, 202);
   const wake = async () => { const r = await bot(new Request('https://ref.supabase.co/bot', { method: 'POST', body: 'wake' })); await idle(); return r; };
   await force(RARE - 1);
   await q('select game.draw($1, 1, gen_random_uuid())', [u]);
@@ -559,7 +567,7 @@ it('예약 작업이 멈춰 있어도 사이트에서 뽑은 특이점이 바로
   assert.match(e.title, /특이점 이상 11개 획득/); assert.match(e.description, /<@500>님이/); assert.equal(e.description.match(/희소성 값/g).length, 11);
   assert.equal((await q('select count(*)::int c from game.outbox'))[0].c, 0);
   await wake(); assert.equal(posts('rare').length, n + 1);
-  assert.match((await press('501', ops('현황'))).text, /최근 획득 소식.*올림/);
+  assert.match((await press('501', ops('현황'))).text, /최근 획득 소식.*올림 \(사이트가 바로 알림, \d+\.\d초\)/);
 
   // 명령으로 뽑아도 예약 작업 없이 바로 올라갑니다.
   await press('500', cmd('뽑기')); assert.equal(posts('rare').length, n + 2);
@@ -644,6 +652,80 @@ it('명령을 쓰는 채널 밖에서는 부른 사람에게만 답하고, 운�
   assert.equal(await at('idea', { channel: { parent_id: channel('play') } }), undefined);       // 뽑기 채널의 스레드
   assert.match((await press('501', ops('광자', { 유저: '501', 수량: 100, 이유: 'x' }))).text, /자기 자신에게는/);
   assert.match((await press('501', ops('광자', { 유저: '501', 수량: -1, 이유: 'x' }))).text, /회수했어요/);
+});
+
+const modal = (m) => { assert.equal(m.type, 9); assert.ok(m.data.title.length <= 45 && m.data.components.length <= 5); for (const c of m.data.components) { assert.ok(c.label.length <= 45 && (c.description || '').length <= 100); assert.ok((c.component.value || '').length <= c.component.max_length && c.component.max_length <= 4000); } return m.data; };
+const fill = (id, body, message) => [{ custom_id: id, components: [{ type: 18, component: { type: 4, custom_id: 'body', value: body } }] }, message && { message }];
+const act = (user, id, body, message) => press(user, ...fill(id, body, message).filter(Boolean));
+const drawnOn = (r, m) => Object.assign(m, r.last);      // 버튼을 누른 글이 그 자리에서 고쳐집니다.
+
+it('문의는 운영자 채널에만 가고, 답은 DM으로 간다', async () => {
+  const form = modal((await press('500', cmd('문의', { 종류: 1 }))).first);
+  const n = d.guild.messages.length;
+  const sent = await act('500', form.custom_id, '이 유저가 [여기](https://evil.example)에서 @everyone 도배해요');
+  assert.match(sent.text, /운영자에게 보냈어요/); assert.equal(sent.first.data.flags, 64);
+  assert.equal(d.guild.messages.length, n + 1);
+  const m = posts('ask').at(-1);
+  assert.match(m.embeds[0].title, /새 문의 · 유저 신고/); assert.ok(m.embeds[0].description.includes('\\[여기\\]\\(')); assert.deepEqual(m.allowed_mentions, { roles: [role('staff')] });
+  assert.ok(BigInt(d.guild.channels.find((c) => c.id === channel('ask')).permission_overwrites.find((o) => o.id === GUILD).deny) & perm('view'));
+  // 운영자가 아니면 답할 수 없습니다.
+  const reply = m.components[0].components[0].custom_id;
+  assert.match((await press('500', { custom_id: reply }, { message: m })).text, /운영자만/);
+  const r = modal((await press('501', { custom_id: reply }, { message: m })).first);
+  drawnOn(await act('501', r.custom_id, '확인하고 조치했어요', m), m);
+  assert.equal(d.dms.length, 1); assert.equal(d.dms[0].to, '500'.padStart(18, '0')); assert.match(JSON.stringify(d.dms[0]), /확인하고 조치했어요/);
+  assert.match(JSON.stringify(m.embeds), /답변/);
+  drawnOn(await press('501', { custom_id: m.components[0].components[1].custom_id }, { message: m }), m);
+  assert.match(m.embeds[0].title, /^처리한 문의 · 유저 신고/); assert.match(JSON.stringify(m.components), /다시 열기/);
+  drawnOn(await press('501', { custom_id: m.components[0].components[1].custom_id }, { message: m }), m);
+  assert.match(m.embeds[0].title, /^새 문의/);
+  // DM을 막아 둔 유저, 그리고 도배
+  d.closed.add('500'.padStart(18, '0'));
+  assert.match((await act('501', r.custom_id, '또 답해요', m)).text, /DM을 받지 않아서/);
+  for (let k = 0; k < 2; k++) await act('500', form.custom_id, '문의');
+  assert.match((await act('500', form.custom_id, '문의')).text, /잇달아/);
+  assert.equal(modal((await press('500', { custom_id: 'ask' })).first).custom_id, 'ask:send:3');
+});
+
+it('대전 모집은 알림을 켠 사람만 부르고, 한 명이 참가하면 끝난다', async () => {
+  assert.ok(!d.guild.members.get('501').includes(role('match')));
+  const pref = await press('501', { custom_id: 'bell:match:1' });
+  assert.ok(d.guild.members.get('501').includes(role('match'))); assert.match(pref.text, /대전 알림 끄기/); assert.match(pref.text, /공지 알림 켜기/);
+  const r = await press('500', cmd('대전모집', { 크기: '미디움' }));
+  assert.equal(r.first.data.flags, 64); assert.match(r.text, /모집 글을 올렸어요/);
+  const m = posts('match').at(-1);
+  assert.deepEqual(m.allowed_mentions, { roles: [role('match')] }); assert.match(m.embeds[0].title, /^미디움 대전/);
+  assert.match((await press('500', cmd('대전모집'))).text, /이미 모집하고/);
+  assert.match((await press('501', cmd('대전모집'))).text, /이번에는 알림 없이/);
+  assert.equal(posts('match').at(-1).content, '');
+  assert.match((await press('777', cmd('대전모집'))).text, /로그인하면/);          // 사이트에 로그인한 적이 없는 사람
+  const [join, , end] = m.components[0].components.map((c) => c.custom_id);
+  await press('500', { custom_id: join }, { message: m }); assert.match(d.whispers.at(-1), /직접 올린 모집/);
+  await press('502', { custom_id: end }, { message: m }); assert.match(d.whispers.at(-1), /모집한 사람만/);
+  drawnOn(await press('501', { custom_id: join }, { message: m }), m);
+  assert.match(m.embeds[0].title, /상대를 찾았어요/); assert.equal(m.components.length, 0);
+  const call = posts('match').at(-1); assert.deepEqual(call.allowed_mentions, { users: ['500'] }); assert.match(call.content, /<@501>님이 참가했어요! 지금 \*\*미디움\*\*으로/);
+  const old = posts('match').find((x) => x.components?.[0]?.components?.some((c) => c.custom_id === 'match:end:501'));
+  assert.match((await press('500', { custom_id: 'match:join:501' }, { message: { ...old, id: aged(2 * 3600000) } })).text, /한 시간이 지나서/);
+});
+
+it('규칙은 봇 주인이 미리 보고 눌러야 올라가고, 다시 올리면 같은 글을 고친다', async () => {
+  const n = posts('guide').length;
+  assert.match((await press('501', ops('규칙'))).text, /봇 주인만/);
+  const see = await press(OWNER, ops('규칙'));
+  assert.match(see.text, /아직 올리지 않은/); assert.match(see.text, /서로 존중해/); assert.equal(posts('guide').length, n);
+  const [post, edit] = see.last.components[0].components.map((c) => c.custom_id);
+  const f = modal((await press(OWNER, { custom_id: edit }, { message: see.last })).first);
+  assert.equal(f.components[0].component.value, see.last.embeds[0].description);
+  const draft = await act(OWNER, f.custom_id, `${f.components[0].component.value}\n\n**7. 추가한 규칙**`, see.last);
+  assert.match(draft.text, /추가한 규칙/); assert.equal(posts('guide').length, n);
+  assert.match((await press('501', { custom_id: post }, { message: draft.last })).text, /봇 주인만/); assert.equal(posts('guide').length, n);
+  await press(OWNER, { custom_id: post }, { message: draft.last });
+  assert.equal(posts('guide').length, n + 1); assert.match(posts('guide').at(-1).embeds[0].description, /추가한 규칙/);
+  const again = await press(OWNER, ops('규칙'));
+  assert.match(again.text, /지금 올라가 있는/); assert.match(again.text, /추가한 규칙/);
+  await press(OWNER, { custom_id: post }, { message: again.last }); assert.equal(posts('guide').length, n + 1);
+  await press(OWNER, cmd('설치')); assert.equal(posts('guide').length, n + 1);
 });
 
 it('봇의 역할이 낮아 역할을 못 바꾸면 그 까닭이 남고, 지운 채널에는 올리지 않는다', async () => {
