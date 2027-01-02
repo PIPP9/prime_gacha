@@ -28,8 +28,8 @@ export class Orders {
     const walk = clean(V.walk(u));
     const more = o?.path.length ? clean(V.walk(u, this.end(u), this.left(u))) : null;
     if (more) { more.delete(u.at); for (const i of o.path) more.delete(i); }
-    const at = this.end(u), r = rangeOf(V.F, u);
-    return { walk, more, jumps: new Set(V.jumps(u).filter((i) => !busy.has(i))), foes: V.enemies.filter((v) => V.inReach(at, v.at, r)), reach: r, at };
+    const r = rangeOf(V.F, u);         // 공격은 움직이기 전, 지금 자리에서 먼저 합니다.
+    return { walk, more, jumps: new Set(V.jumps(u).filter((i) => !busy.has(i))), foes: V.enemies.filter((v) => V.inReach(u.at, v.at, r)), reach: r };
   }
 
   /** a에서 b까지, 걸음이 모자라지 않는 길 가운데 가장 많이 얻는 길 */
@@ -71,19 +71,16 @@ export class Orders {
       q.hit = foe.id; q.skill = ''; q.at = -1; q.hold = false;
       return 'hit';
     }
-    if (i === u.at) { const o = this.of(u); if (o && (o.path.length || o.leap >= 0)) { o.path = []; o.leap = -1; this.#aim(u); return 'stay'; } return 'self'; }
+    if (i === u.at) { const o = this.of(u); if (o && (o.path.length || o.leap >= 0)) { o.path = []; o.leap = -1; this.#tidy(u); return 'stay'; } return 'self'; }
     const o = this.of(u);
     const k = o ? o.path.indexOf(i) : -1;
-    if (k >= 0) { o.path = k === o.path.length - 1 ? o.path.slice(0, -1) : o.path.slice(0, k + 1); this.#aim(u); return 'cut'; }
-    if (o?.leap === i) { o.leap = -1; this.#aim(u); return 'stay'; }
-    if (op.more?.has(i)) { o.path.push(...this.route(u, this.end(u), i, this.left(u), op.more)); this.#aim(u); return 'move'; }
-    if (op.walk.has(i)) { const q = this.#make(u); q.leap = -1; q.path = this.route(u, u.at, i, moves(V.F, u), op.walk); this.#aim(u); return 'move'; }
-    if (op.jumps.has(i)) { const q = this.#make(u); q.path = []; q.leap = i; this.#aim(u); return 'leap'; }
+    if (k >= 0) { o.path = k === o.path.length - 1 ? o.path.slice(0, -1) : o.path.slice(0, k + 1); this.#tidy(u); return 'cut'; }
+    if (o?.leap === i) { o.leap = -1; this.#tidy(u); return 'stay'; }
+    if (op.more?.has(i)) { o.path.push(...this.route(u, this.end(u), i, this.left(u), op.more)); this.#tidy(u); return 'move'; }
+    if (op.walk.has(i)) { const q = this.#make(u); q.leap = -1; q.path = this.route(u, u.at, i, moves(V.F, u), op.walk); this.#tidy(u); return 'move'; }
+    if (op.jumps.has(i)) { const q = this.#make(u); q.path = []; q.leap = i; this.#tidy(u); return 'leap'; }
     return 'no';
   }
-  /** 자리가 바뀌어 닿지 않게 된 공격은 지웁니다. */
-  #aim(u) { const o = this.of(u); if (o?.hit >= 0) { const v = this.V.units[o.hit]; if (!v?.alive || v.at < 0 || !this.V.inReach(this.end(u), v.at, rangeOf(this.V.F, u))) o.hit = -1; } this.#tidy(u); }
-
   /** 능력을 쓸 수 있는 칸인지. 능력은 움직이기 전의 자리에서 닿는 곳에 씁니다. */
   canCast(u, id, i) { const { V } = this, n = V.F.n, r = V.skillReach(id); const x = (i % n) - (u.at % n), y = Math.floor(i / n) - Math.floor(u.at / n); return !!V.vis[i] && x * x + y * y <= r * r; }
   cast(u, id, i) { if (!this.canCast(u, id, i)) return false; const o = this.#make(u); o.skill = id; o.at = i; o.hit = -1; o.hold = false; return true; }

@@ -48,8 +48,10 @@ export function plan(V, level = 2) {
     const walk = V.walk(u);
     const reach = rangeOf(F, u);
     const hits = (i) => { let best = 0; for (const v of foes) if (V.inReach(i, v.at, reach)) { const kill = punch(u) >= v.hp ? 9 : 0; best = Math.max(best, punch(u) / 14 + kill); } return best; };
+    // 공격은 턴이 시작된 자리에서 하므로, 다음 턴에 닿을 만한 자리로 다가섭니다. 근거리일수록 바짝 붙습니다.
+    const chase = (i) => { let best = 0; for (const v of foes) { const d = Math.hypot((i % n) - (v.at % n), Math.floor(i / n) - Math.floor(v.at / n)) - reach; best = Math.max(best, (punch(u) / 14) * Math.max(0, 1 - Math.max(0, d) / (left + 3))); } return best * [0.9, 0.4, 0.2][u.role]; };
     const risk = (i) => { let t = 0; for (const v of foes) if (V.inReach(i, v.at, rangeOf(F, v) + moves(F, v))) t += punch(v) / 60; return t * (u.hp < u.full * 0.5 ? 2.5 : 1); };
-    const end = (i) => hits(i) * (level ? 1 : 0.5) - (level > 1 ? risk(i) : 0) - Math.min(60, far[i]) * 0.35 / F.size.step + edge(i) * (V.turn < F.size.turns / 3 ? 1.5 : 0.2) + r.real() * (level ? 0.15 : 2.5);
+    const end = (i) => hits(i) * (level ? 1 : 0.5) + (level ? chase(i) : 0) - (level > 1 ? risk(i) : 0) - Math.min(60, far[i]) * 0.35 / F.size.step + edge(i) * (V.turn < F.size.turns / 3 ? 1.5 : 0.2) + r.real() * (level ? 0.15 : 2.5);
     let best = { s: end(u.at) - 0.4, path: [], leap: -1 };
     if (left <= 6) {
       // 짧은 걸음은 길까지 따져, 지나며 가장 많이 얻는 길을 찾습니다.

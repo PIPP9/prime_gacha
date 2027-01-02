@@ -8,6 +8,7 @@ import { GRADES } from '../../core/grades.js';
 import { clouds } from '../rules/field.js';
 import * as SH from './shaders.js';
 import { STEP } from './camera.js';
+import { layers } from '../cover.js';
 
 const CHUNK = 16;
 export const TEAM = [[0.10, 0.46, 1], [0.92, 0.20, 0.62]];      // 나, 상대
@@ -125,7 +126,7 @@ export class Gfx {
       const size = Math.min(44, (TAG_W - 24) / (s.length * 0.62));
       x.font = `700 ${size}px ${this.font}`;
       x.fillText(s, ((k % 4) + 0.5) * TAG_W, (Math.floor(k / 4) + 0.5) * TAG_H);
-      const w = Math.min(TAG_W, s.length * size * 0.62 + 26);
+      const w = Math.min(TAG_W, Math.max(TAG_H * 2.6, s.length * size * 0.62 + 26));      // 짧은 수도 막대가 보일 만큼 넓게
       return { uv: [((k % 4) * TAG_W + (TAG_W - w) / 2) / c.width, Math.floor(k / 4) / rows, w / c.width, 1 / rows], w: w / TAG_H };
     });
     if (this.tTags) gl.deleteTexture(this.tTags);
@@ -254,7 +255,7 @@ export class Gfx {
       for (const u of [...scene.units].sort((a, b) => (b.far || 0) - (a.far || 0))) {
         const T = this.tagUv[u.tag]; if (!T || u.alpha < 0.3 || u.noTag) continue;
         const h = 21 * k * near * (u.pick ? 1.18 : 1);
-        p.tag.use({ uVP: vp, uAt: [u.at[0], u.at[1] + 1.42 * u.scale, u.at[2]], uSize: [T.w * (h - 5 * k), h], uPxl: [1 / main.w, 1 / main.h], uUv: T.uv, uTags: tex(this.tTags, 0), uTeam: TEAM[u.team], uHp: u.hp, uAlpha: u.alpha, uPick: u.pick ? 1 : 0 });
+        p.tag.use({ uVP: vp, uAt: [u.at[0], u.at[1] + 1.42 * u.scale, u.at[2]], uSize: [T.w * (h - 5 * k), h], uPxl: [1 / main.w, 1 / main.h], uUv: T.uv, uTags: tex(this.tTags, 0), uTeam: TEAM[u.team], uHp: u.hp, uGuard: layers(u.guard).fill, uUnder: layers(u.guard).under, uAlpha: u.alpha, uPick: u.pick ? 1 : 0 });
         gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     }

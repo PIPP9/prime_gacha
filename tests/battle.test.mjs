@@ -327,3 +327,36 @@ test('결과에 적는 수는 어느 편이든 내 것이 앞이고, 이긴 쪽 
   const seen = [0, 1].map((side) => { const V = new View(pool, intro(M, side)); V.apply(report(M, side)); return V; });
   for (const V of seen) { const [area, left] = tally(V); assert.deepEqual(area, V.score); assert.deepEqual(left, V.side ? [1, 2] : [2, 1]); assert.equal(V.result.win, V.side); }
 });
+
+test('공격은 움직이기 전에: 붙은 적은 맞기 전에 달아나지 못하고, 쓰러지면 움직이지 못합니다', () => {
+  const near = () => arena([[5, C(10, 10)]], [[7, C(11, 10)]]);
+  const go = (M, a, b) => resolve(M, [a.map((o) => ({ u: 0, ...o })), b.map((o) => ({ u: 1, ...o }))]);
+  const M = near(), hp = M.units[1].hp;
+  const ev = go(M, [{ hit: 1 }], [{ path: [C(12, 10), C(13, 10)] }]);
+  assert.equal(ev.hits.filter((h) => h.from === 0).length, 1);
+  assert.ok(M.units[1].hp < hp, '달아나는 적도 체력이 줄어야 합니다');
+  assert.equal(M.units[1].at, C(13, 10));
+  // 이동을 마쳐야 닿는 적은 이번 턴에 치지 못합니다.
+  const F = arena([[5, C(10, 10)]], [[7, C(13, 10)]]);
+  assert.equal(go(F, [{ hit: 1, path: [C(11, 10), C(12, 10)] }], [{}]).hits.length, 0);
+  const D = near(); D.units[1].hp = 1;
+  const x = go(D, [{}], [{ path: [C(12, 10)] }]);
+  assert.deepEqual(x.dead, [1]);
+  assert.ok(!x.ticks.some((t) => t.moves.some(([id]) => id === 1)) && D.own[C(12, 10)] === 0);
+  assert.equal(x.hits.length, 2, '같은 순간의 공격은 쓰러지면서도 들어갑니다');
+});
+
+test('보호막은 규칙이 실제로 깎는 내구도이고, 상대의 것은 본 영역만 더합니다', async () => {
+  const { covers, layers, LAYER } = await import('../js/battle/cover.js');
+  const M = arena([[5, C(3, 3)]], [[7, C(4, 3)]]);
+  for (const i of [C(4, 4), C(5, 3), C(28, 28)]) { M.own[i] = 2; M.res[i] = 9; M.dur[i] = 19; M.units[1].cells.add(i); }
+  M.res[C(28, 28)] = 90; M.dur[C(28, 28)] = 100;
+  const ev = resolve(M, [[], []]);
+  const V = [0, 1].map((s) => { const v = new View(pool, intro(M, s)); v.apply(report(M, s)); return v; });
+  const real = [...M.units[1].cells].reduce((t, i) => t + M.dur[i], 0);
+  assert.equal(covers(V[1]).get(1), real);
+  assert.ok(covers(V[0]).get(1) < real, '못 본 땅은 보호막에 드러나지 않습니다');
+  const hit = ev.hits.find((h) => h.to === 1);
+  assert.equal(hit.hp, 0);
+  for (const s of [0, 1, LAYER, LAYER + 1, 612]) { const l = layers(s); assert.ok(Math.abs(l.under * LAYER + l.fill * LAYER - s) < 1e-9 && l.fill <= 1); }
+});

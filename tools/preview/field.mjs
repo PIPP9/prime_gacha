@@ -31,7 +31,8 @@ shot('1-over.png', { cam: { x: 0, z: 0, yaw: 0, pitch: 1.0, dist: view.F.n * 1.1
 shot('2-unit.png', { cam: { x, y, z: z - 2, yaw: 0.35, pitch: 0.82, dist: 13 }, do: () => board.choose(u.id) });
 shot('3-low.png', { cam: { x: 0, z: 0, yaw: 0.6, pitch: 0.42, dist: 15 }, do: () => board.choose(-1) });
 shot('4-numbers.png', { cam: { x: 0, z: 4, yaw: -0.5, pitch: 0.7, dist: 13 }, v: { rise: 0, fall: 0, numT: 0.5, seen: 0 } });
-shot('7-home.png', { do: () => { Object.assign(board, { lift: 0.2, wide: 1.45 }); board.home(); } });
+shot('7-home.png', { do: () => { Object.assign(board, { lift: 0.05, cell: 46, pitch: 1.06, size: [+W, +H] }); board.home(); } });
+shot('8-zoom.png', { do: () => { board.home(); Object.assign(board.cam, { x, z, dist: board.reach() / 1.32 }); board.choose(u.id); } });
 shot('5-rise.png', { cam: { x: 0, z: 0, yaw: 0.5, pitch: 0.6, dist: 26 }, v: { rise: 0.55, fall: 0.6, numT: 1, seen: 0 } });
 shot('6-top.png', { cam: { x: 0, z: 0, yaw: 0, pitch: 1.5, dist: 20 } });
 execFileSync('xvfb-run', ['-a', 'python3', new URL('./paint.py', import.meta.url).pathname, `${out}/log.jsonl`, out], { stdio: 'inherit' });

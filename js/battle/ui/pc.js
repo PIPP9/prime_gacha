@@ -38,7 +38,7 @@ export default class PcBattle {
     const placing = b.phase === 'place', planning = b.phase === 'plan';
     const u = placing ? V.units[b.sel] : b.unit;
     this.unit.hidden = !u;
-    if (u) this.unit.replaceChildren(unitHead(u), statRow(V.F, u), leaps(V.F, u).length ? h('p.b-leap', leaps(V.F, u).join(' · ')) : '', placing ? '' : unitActs(b, u));
+    if (u) this.unit.replaceChildren(unitHead(u), statRow(V.F, u, planning ? b.cover(u) : undefined), leaps(V.F, u).length ? h('p.b-leap', leaps(V.F, u).join(' · ')) : '', placing ? '' : unitActs(b, u));
     this.hover(b.focus);
     if (placing) {
       const left = list.filter((x) => x.at < 0).length;
@@ -52,7 +52,7 @@ export default class PcBattle {
   hover(i) { const { b } = this; const x = b.phase !== 'place' ? cellInfo(b, i) || cellInfo(b, b.focus) : null; this.cell.hidden = !x; if (x) this.cell.replaceChildren(x); }
   guide() {
     const { b } = this;
-    const t = b.phase === 'place' ? '푸르게 빛나는 칸을 눌러 소수를 놓으세요.' : b.phase === 'plan' && !b.mode && b.view.turn <= 3 ? '밝은 칸을 누르면 이동하고, 이어 누르면 길이 이어져요. 적을 누르면 공격할 상대가 돼요.' : '';
+    const t = b.phase === 'place' ? '푸르게 빛나는 칸을 눌러 소수를 놓으세요.' : b.phase === 'plan' && !b.mode && b.view.turn <= 3 ? !b.unit ? '행동을 정할 소수를 누르세요. 빈 곳을 누르면 원래 보던 곳으로 돌아와요.' : '밝은 칸을 누르면 이동하고, 적을 누르면 공격할 상대가 돼요. 공격을 먼저 하고 움직여요.' : '';
     this.line.textContent = t;
     this.line.hidden = !t;
   }

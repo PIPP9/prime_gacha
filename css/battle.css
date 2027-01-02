@@ -45,21 +45,14 @@
 .b-chip b { font: 700 16px/1.1 var(--num); color: var(--gi); }
 .b-chip small { font-size: 11.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b-chip.set small { color: var(--blue2); font-weight: 600; }
-.b-chip .hp { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--me), var(--cyan)); transform-origin: 0 50%; }
+.b-chip .life { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; --s: 0px; }
 .b-chip.on { background: linear-gradient(118deg, #1456e8 0 58%, #1f78ff 58.4%); }
 .b-chip.on b, .b-chip.on small, .b-chip.on .emblem { color: #fff; filter: none; animation: none; }
-.b-chip.on .hp { background: #9be9ff; }
 .b-chip.dead { filter: grayscale(1) opacity(.5); }
 .b-uh { display: flex; align-items: center; gap: 9px; }
 .b-uh .emblem { width: 26px; height: 26px; }
 .b-uh b { font: 700 21px/1.1 var(--num); color: var(--gi); }
 .b-uh span { font-size: 13px; color: var(--ink2); }
-.b-stats { display: grid; margin: 0; }
-.b-stats div { display: grid; }
-.b-stats dt { font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
-.b-stats dd { margin: 0; font: 700 16px/1.15 var(--num); white-space: nowrap; }
-.b-stats dd small { font-size: 11px; font-weight: 600; color: var(--ink3); }
-.b-stats dd em { font: 700 11.5px/1 var(--num); color: #078a83; margin-left: 3px; }
 .b-leap { font-size: 13px; color: var(--ink2); }
 .b-acts { display: flex; gap: 6px; }
 .b-act { display: grid; align-content: center; justify-items: center; min-height: 42px; padding: 2px 12px; background: #e3effd; color: var(--ink2); clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); line-height: 1.2; white-space: nowrap; }

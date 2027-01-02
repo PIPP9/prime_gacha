@@ -56,7 +56,8 @@ in vec3 vW; in vec3 vN; flat in ivec2 vC; in float vGone; in float vTop; out vec
 uniform sampler2D uDigit; uniform vec3 uEye; uniform vec2 uDir; uniform vec4 uCloud[14]; uniform float uShade,uSeen,uHaze; uniform vec3 uMine,uFoe;
 float ink(vec2 p,uint v,out float px){
   int n=v<10u?1:v<100u?2:v<1000u?3:4;
-  float tall=n<3?.50:n==3?.42:.335, w=tall*.64;
+  // 네 자리는 글자를 조금 좁혀, 칸을 거의 채울 만큼 크게 씁니다.
+  float tall=n<3?.62:n==3?.56:.48, w=n==1?.40:n==2?.35:n==3?.295:.236;
   vec2 g=vec2(p.x/w+float(n)*.5,p.y/tall+.5);
   vec2 dx=dFdx(p)/vec2(w*10.,tall), dy=dFdy(p)/vec2(w*10.,tall);
   px=1./max(length(vec2(length(dFdx(p)),length(dFdy(p)))),1e-5);
@@ -98,7 +99,7 @@ void main(){
     uint v=texelFetch(uNum,c,0).r;
     if(nt<1.)v=uint(h21(vec2(c)+floor(uTime*18.))*9998.)+1u;
     float k=ink(p,v,px)*step(.001,nt);
-    float near=smoothstep(9.,17.,px);
+    float near=smoothstep(8.,14.,px);
     float fine=smoothstep(4.,9.,px);
     if(own>0.){
       col=mix(col,team*(.55+.45*col),.44*mix(.6,1.,seen));
@@ -237,16 +238,22 @@ export const TAG_VS = `${HEAD}
 uniform mat4 uVP; uniform vec3 uAt; uniform vec2 uSize,uPxl; uniform vec4 uUv; out vec2 vP,vU;
 void main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));vP=p;vU=uUv.xy+vec2(p.x,1.-p.y)*uUv.zw;vec4 c=uVP*vec4(uAt,1.);c.xy+=(p-vec2(.5,0.))*uSize*uPxl*2.*c.w;gl_Position=c;}`;
 export const TAG_FS = `${HEAD}
-in vec2 vP,vU; out vec4 o; uniform sampler2D uTags; uniform vec3 uTeam; uniform float uHp,uAlpha,uPick; uniform vec2 uSize;
+in vec2 vP,vU; out vec4 o; uniform sampler2D uTags; uniform vec3 uTeam; uniform float uHp,uAlpha,uPick,uGuard,uUnder; uniform vec2 uSize;
 void main(){
   vec2 p=vec2(vP.x,1.-vP.y)*uSize;            // 위에서부터의 픽셀
   float cut=min(min(p.x+p.y-5.,uSize.x-p.x+p.y+100.),min(uSize.x-p.x+uSize.y-p.y-5.,1e3));
   if(cut<0.)discard;
-  float bar=step(uSize.y-5.,p.y);
+  float deep_=max(7.,uSize.y*.26),bar=step(uSize.y-deep_,p.y);
   vec3 bg=mix(vec3(.97,.99,1.),uTeam*.92,uPick);
   float t=texture(uTags,vU).r*(1.-bar);
   vec3 col=mix(bg,mix(uTeam*.55,vec3(1.),uPick),t);
-  col=mix(col,vP.x<uHp?uTeam:vec3(.72,.80,.90),bar);
+  // 막대의 왼쪽 반은 체력, 오른쪽 반은 영역이 만드는 보호막. 겹이 더 있으면 아래 겹이 짙게 비칩니다.
+  float q=vP.x*2.;
+  vec3 none=vec3(.70,.78,.89),shell=vec3(.20,.90,.93),deep=vec3(.07,.50,.72);
+  vec3 b=q<1.?(q<uHp?mix(uTeam,vec3(1.),.6*uPick):none):(q-1.<uGuard?shell:uUnder>.5?deep:none);
+  if(abs(q-1.)*uSize.x<3.)b=vec3(1.);
+  col=mix(col,b,bar);
+  if(bar>.5&&p.y<uSize.y-deep_+1.)col=vec3(1.);
   o=vec4(col,uAlpha*mix(.90,1.,t+bar));
 }`;
 

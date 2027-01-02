@@ -1,14 +1,16 @@
 // 모바일 대전 화면. 세로에서는 조작을 아래에, 가로에서는 양쪽 가장자리에 둡니다. 자리는 css/battle-mobile.css가 정합니다.
 import { h } from '../../ui/common/dom.js';
+import { wide } from '../../ui/mobile/turn.js';
 import { play } from '../../ui/common/anim.js';
 import { board, chip, unitHead, unitActs, statRow, cellInfo, leaps, Map2, icon } from './parts.js';
 
 export default class MobileBattle {
-  /** 판에 가리지 않은 곳의 가운데로 필드를 옮겨 봅니다. box는 가리지 않은 곳의 왼쪽, 위, 오른쪽, 아래(화면에 대한 비율) */
-  static frame([w, hh] = [innerWidth, innerHeight]) {
-    if (hh > w) return { lift: 0.2, shift: 0, wide: 1.45, box: [0.12, 0.16, 0.88, 0.6] };
+  /** 판에 가리지 않은 곳의 가운데로 필드를 옮겨 봅니다. lean은 소수를 골라 정보판이 올라왔을 때의 높이, box는 가리지 않은 곳의 왼쪽, 위, 오른쪽, 아래(화면에 대한 비율) */
+  static frame([w, hh], k) {
+    const cell = [46, 42, 40, 38, 36, 34][k];         // 칸 하나의 폭(px). 평소에는 한 줄에 아홉 칸쯤 보입니다.
+    if (!wide()) return { cell, pitch: 1.06, lift: 0.05, lean: 0.17, shift: 0, box: [0.1, 0.16, 0.9, 0.74] };
     const l = 108 / w, r = 1 - (Math.min(232, Math.max(184, w * 0.25)) + 24) / w;
-    return { lift: 0.04, shift: l + r - 1, wide: 1.1, box: [l + 0.03, 60 / hh, r - 0.03, 1 - 70 / hh] };
+    return { cell, pitch: 1.0, lift: 0.04, shift: l + r - 1, box: [l + 0.03, 60 / hh, r - 0.03, 1 - 70 / hh] };
   }
 
   constructor(b) { this.b = b; }
@@ -47,7 +49,7 @@ export default class MobileBattle {
     this.dock.dataset.phase = b.phase;
     const show = u && (placing || planning);
     this.unit.hidden = !show;
-    if (show) this.unit.replaceChildren(unitHead(u), statRow(V.F, u), ...(planning ? [unitActs(b, u)] : leaps(V.F, u).length ? [h('p.b-leap', leaps(V.F, u).join(' · '))] : []));
+    if (show) this.unit.replaceChildren(unitHead(u), statRow(V.F, u, planning ? b.cover(u) : undefined), ...(planning ? [unitActs(b, u)] : leaps(V.F, u).length ? [h('p.b-leap', leaps(V.F, u).join(' · '))] : []));
     const info = !placing && b.focus >= 0 && (planning || b.phase === 'over') ? cellInfo(b, b.focus) : null;
     this.cell.hidden = !info;
     if (info) this.cell.replaceChildren(info);
@@ -63,7 +65,7 @@ export default class MobileBattle {
   /** 지금 할 일을 한 줄로 */
   guide() {
     const { b } = this;
-    const t = b.phase === 'place' ? '푸른 칸을 눌러 소수를 놓으세요.' : b.phase === 'plan' ? (b.mode ? '' : b.view.turn <= 3 ? '밝은 칸을 눌러 이동하세요. 이어 누르면 길이 이어져요.' : '') : '';
+    const t = b.phase === 'place' ? '푸른 칸을 눌러 소수를 놓으세요.' : b.phase === 'plan' ? (b.mode ? '' : !b.unit ? '소수를 누르면 가까이 다가가요. 빈 곳을 누르면 돌아와요.' : b.view.turn <= 3 ? '밝은 칸을 눌러 이동하세요. 닿는 적이 있으면 먼저 공격하고 움직여요.' : '') : '';
     this.line.textContent = t;
     this.line.hidden = !t;
   }

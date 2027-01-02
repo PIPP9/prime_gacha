@@ -3,6 +3,7 @@ import { lerp, clamp, norm } from '../../stage/math.js';
 import { GRADES } from '../../core/grades.js';
 import { clouds } from '../rules/field.js';
 import { STEP } from './camera.js';
+import { layers } from '../cover.js';
 import { TEAM } from './gfx.js';
 
 const h21 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -110,15 +111,16 @@ export class FlatGfx {
       if (size > 9) { x.strokeStyle = own ? rgb(mix(team, [1, 1, 1], 0.25), 0.9 * (1 - haze)) : `rgba(255,255,255,${0.75 * (1 - haze)})`; x.lineWidth = own ? Math.max(1, size * 0.045) : 1; x.beginPath(); P.forEach((p, k) => (k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.stroke(); }
       if (S & 4) { x.strokeStyle = '#fff'; x.lineWidth = Math.max(1, size * 0.05); x.beginPath(); x.moveTo(P[0][0], P[0][1]); x.lineTo(P[2][0], P[2][1]); x.moveTo(P[1][0], P[1][1]); x.lineTo(P[3][0], P[3][1]); x.stroke(); }
       if (gl > 0.02) { x.globalCompositeOperation = 'lighter'; quad(P, rgb(own ? mix(team, [1, 1, 1], 0.5) : [0.6, 0.85, 1], gl * 0.8)); x.globalCompositeOperation = 'source-over'; }
-      if (L === 1 && size > 17 && nt > 0) {
+      if (L === 1 && size > 15 && nt > 0) {
         // 칸의 기울기에 맞춰 숫자를 눕힙니다.
         const [dx, dz] = this.dir, m = [X + 0.5, Z + 0.5];
         const r1 = pj([m[0] + dx * 0.4, y, m[1] - dz * 0.4]), d1 = pj([m[0] + dz * 0.4, y, m[1] + dx * 0.4]);
         if (r1 && d1) {
           const num = nt < 1 ? Math.floor(h21(cx + Math.floor(t * 18), cy) * 9998) + 1 : F.num[i];
           const len = String(num).length;
-          x.setTransform((r1[0] - c[0]) / 40, (r1[1] - c[1]) / 40, (d1[0] - c[0]) / 40, (d1[1] - c[1]) / 40, c[0], c[1]);
-          x.font = `700 ${[0, 52, 50, 42, 33][len]}px ${this.font}`;
+          const q = [0, 1, 1, 0.92, 0.82][len];
+          x.setTransform((r1[0] - c[0]) / 40 * q, (r1[1] - c[1]) / 40 * q, (d1[0] - c[0]) / 40, (d1[1] - c[1]) / 40, c[0], c[1]);
+          x.font = `700 ${[0, 64, 62, 58, 52][len]}px ${this.font}`;
           const dark = own ? mix(team, [0.03, 0.1, 0.3], 0.6) : mix([0.24, 0.4, 0.68], [0.07, 0.2, 0.46], clamp((F.str[i] - 16) / 32));
           x.fillStyle = rgb(dark, (0.35 + 0.65 * seen) * nt * (1 - haze)); x.fillText(String(num), 0, 2);
           x.setTransform(1, 0, 0, 1, 0, 0);
@@ -158,9 +160,12 @@ export class FlatGfx {
       const p = pj([u.at[0], u.at[1] + 1.42 * u.scale, u.at[2]]); if (!p) continue;
       const h = 19 * k * clamp(26 / cam.dist, 0.62, 1.1) * (u.pick ? 1.18 : 1);
       x.font = `700 ${h * 0.72}px ${this.font}`;
-      const w = x.measureText(s).width + h * 0.8, c = h * 0.28, X = p[0] - w / 2, Y = p[1] - h;
+      const w = Math.max(h * 2.6, x.measureText(s).width + h * 0.8), c = h * 0.28, X = p[0] - w / 2, Y = p[1] - h;
       quad([[X + c, Y], [X + w, Y], [X + w, Y + h - c], [X + w - c, Y + h], [X, Y + h], [X, Y + c]], rgb(u.pick ? TEAM[u.team] : [0.97, 0.99, 1], 0.95));
-      quad([[X, Y + h], [X + w * u.hp, Y + h], [X + w * u.hp, Y + h + 3 * k], [X, Y + h + 3 * k]], rgb(TEAM[u.team]));
+      const L = layers(u.guard), bar = (a, b, col) => quad([[X + w * a, Y + h], [X + w * b, Y + h], [X + w * b, Y + h + 5 * k], [X + w * a, Y + h + 5 * k]], rgb(col));
+      bar(0, 1, [0.7, 0.78, 0.89]); bar(0, u.hp * 0.49, u.pick ? mix(TEAM[u.team], [1, 1, 1], 0.6) : TEAM[u.team]);
+      if (L.under) bar(0.51, 1, [0.07, 0.5, 0.72]);
+      if (L.fill) bar(0.51, 0.51 + L.fill * 0.49, [0.2, 0.9, 0.93]);
       x.fillStyle = u.pick ? '#fff' : rgb(mix(TEAM[u.team], [0.03, 0.1, 0.3], 0.55)); x.fillText(s, p[0], Y + h * 0.54);
     }
     if (v.flash > 0.01) { x.fillStyle = `rgba(255,255,255,${clamp(v.flash)})`; x.fillRect(0, 0, W, H); }

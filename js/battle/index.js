@@ -1,11 +1,10 @@
 // 대전 한 판을 엽니다. 대전 화면은 사이트 위에 한 겹으로 올라오고, 그동안 사이트의 무대는 쉽니다.
 //   상대 찾기 → 유리막 → 시작 연출 → VS → 배치 → 턴마다 행동을 정하고 풀기 → 결과
 import { h } from '../ui/common/dom.js';
-import { clock, wait, play, tween } from '../ui/common/anim.js';
+import { clock, wait, play, tween, to, ease } from '../ui/common/anim.js';
 import { Shutter } from '../ui/common/shutter.js';
 import { View } from './rules/view.js';
 import { SIZES } from './rules/field.js';
-import { moves } from './rules/match.js';
 import { deploy, plan } from './rules/ai.js';
 import { SKILLS } from './rules/skills.js';
 import { Arena } from './arena.js';
@@ -13,7 +12,7 @@ import { Orders } from './orders.js';
 import { MARK } from './mark.js';
 import { opening } from './view/intro.js';
 import { playTurn } from './view/play.js';
-import { matching, versus, outcome, ask, icon } from './ui/parts.js';
+import { matching, versus, outcome, ask, icon, hurt } from './ui/parts.js';
 
 const files = () => JSON.parse(document.getElementById('files')?.textContent || '{}');
 const style = (f) => new Promise((ok) => { if (document.querySelector(`link[data-f="${f}"]`)) { ok(); return; } const l = h('link', { rel: 'stylesheet', href: files()[f] || f, 'data-f': f }); l.onload = l.onerror = ok; document.head.append(l); });
@@ -27,6 +26,7 @@ export async function openBattle(app, { k = 0, make, label = '상대를 찾고 �
   return b.start(make, label);
 }
 
+const ZOOM = 1.32;                 // 소수를 골랐을 때 얼마나 더 크게 볼지
 const match_ = (b) => !!b.match.resume && !b.match.resume.result;
 
 class Battle {
@@ -38,7 +38,7 @@ class Battle {
     this.root = h(`div.battle.b-${document.documentElement.dataset.layout}`, { role: 'application', 'aria-label': '소수 대전' }, this.stage, this.host);
     this.shutter = new Shutter(this.host, 900);
     this.keys = (e) => this.#key(e);
-    this.size_ = () => { const { arena } = this; if (!arena) return; arena.resize(); arena.refit(this.Layout.frame(arena.size) || {}); };
+    this.size_ = () => { const { arena } = this; if (!arena) return; arena.resize(); const k = arena.refit(this.Layout.frame(arena.size, this.view.F.k) || {}); if (this.wide) { this.wide.dist *= k; this.wide.fy = arena.board.lift || 0; } };
   }
 
   async start(make, label) {
@@ -80,9 +80,9 @@ class Battle {
   #field() {
     const { app } = this;
     const q = app.prefs.quality;
-    this.arena = new Arena(this.stage, this.view, { flat: this.flat ?? !!app.stage.x, cap: q === 'high' ? 2 : q === 'low' ? 1 : 1.6, low: q === 'low', ontap: (i) => this.tap(i), onlong: (i) => this.peek(i), onhover: document.documentElement.dataset.layout === 'pc' ? (i) => this.hover(i) : undefined });
+    this.arena = new Arena(this.stage, this.view, { flat: this.flat ?? !!app.stage.x, cap: q === 'high' ? 2 : q === 'low' ? 1 : 1.6, low: q === 'low', ontap: (i) => this.tap(i), onhand: (how) => this.#hand(how), onlong: (i) => this.peek(i), onhover: document.documentElement.dataset.layout === 'pc' ? (i) => this.hover(i) : undefined });
     const board = this.arena.board;
-    Object.assign(board, this.Layout.frame(this.arena.size) || {});
+    Object.assign(board, this.Layout.frame(this.arena.size, this.view.F.k) || {}, { size: this.arena.size });
     board.home();
     this.arena.gfx.v.numT = this.arena.gfx.v.rise = this.arena.gfx.v.fall = clock.reduced ? 1 : 0;
   }
@@ -178,6 +178,9 @@ class Battle {
     this.#turn();
   }
 
+  /** 지금 영역이 만들어 주는 보호막 */
+  cover(u) { return this.arena?.board.cover?.get(u.id) || 0; }
+
   // ── 턴 ──
   get unit() { const u = this.view.units[this.sel]; return u && u.side === this.view.side && u.alive ? u : null; }
   #turn() {
@@ -186,14 +189,31 @@ class Battle {
     this.orders.clear();
     this.mode = '';
     this.phase = 'plan';
-    if (!this.unit) this.sel = V.team[0]?.id ?? -1;
+    this.sel = this.focus = -1;            // 처음에는 아무도 고르지 않고 넓게 봅니다.
     this.draw();
     this.#clock(this.match.sec, () => this.done());
-    const u = this.unit;
-    if (u && (V.turn <= 1 || !this.arena.sees(u.at))) this.arena.look(u.at, { dist: V.turn <= 1 ? this.#near(u) : Math.min(this.arena.cam.dist, this.#near(u) + 5), ms: 900 });
+    if (V.team.length && !V.team.some((u) => this.arena.sees(u.at))) this.arena.look(V.team[0].at, { ms: 900 });
   }
-  /** 갈 수 있는 칸이 한눈에 들어오는 거리. 걸음이 긴 큰 필드에서는 더 멀리서 봅니다. */
-  #near(u) { return Math.min(32, Math.max(15, moves(this.view.F, u) * 2.4)); }
+
+  // ── 고른 소수에게 잠시 다가가기 ──
+  /** 유닛을 고르면 보던 곳을 기억해 두고 다가갑니다. 다른 유닛으로 옮겨도 돌아갈 곳은 처음 그대로입니다. */
+  #near(u) {
+    const { arena } = this, { cam, board } = arena;
+    this.wide ??= this.back || cam.get(['x', 'z', 'yaw', 'pitch', 'dist', 'fy']);
+    this.back = null;
+    arena.look(this.orders.end(u), { dist: Math.min(cam.dist, board.reach() / ZOOM), fy: board.lean ?? board.lift, ms: 420 });
+  }
+  /** 고르기를 그만두면 보던 곳으로 돌아갑니다. 그사이 손으로 옮긴 만큼은 그대로 둡니다. */
+  #far(ms = 460) {
+    const w = this.wide;
+    this.sel = -1; this.mode = ''; this.wide = null;
+    if (!w || !this.arena) return null;
+    this.arena.slide = null;
+    this.back = w;                        // 돌아가는 도중에 다시 고르면 여기를 이어받습니다.
+    return to(this.arena.cam, w, clock.reduced ? 1 : ms, ease.inOut).then(() => { if (this.back === w) this.back = null; });
+  }
+  /** 다가가 있는 동안 손으로 카메라를 움직였을 때: 밀었으면 자리를, 돌리거나 벌렸으면 전부를 그대로 둡니다. */
+  #hand(how) { this.back = null; if (!this.wide) return; if (how === 'move') { delete this.wide.x; delete this.wide.z; } else this.wide = { fy: this.wide.fy }; }
   /** 표시와 화면을 지금 상태에 맞춥니다. */
   draw() {
     const { board } = this.arena, { cam } = board;
@@ -202,10 +222,10 @@ class Battle {
     board.choose(plan_ ? this.sel : -1);
     board.beams = board.beams.filter((x) => x.life);
     if (plan_) for (const o of this.orders.all.values()) {
-      const u = this.view.units[o.u], end = this.orders.end(u), up = (i, y) => { const p = cam.spot(i); return [p[0], p[1] + y, p[2]]; };
+      const u = this.view.units[o.u], up = (i, y) => { const p = cam.spot(i); return [p[0], p[1] + y, p[2]]; };
       if (o.leap >= 0) board.beams.push({ a: up(u.at, 0.5), b: up(o.leap, 0.1), col: [0.5, 0.28, 1, 0.9], w: 0.09, arc: 1, dash: 1 });
       const t = o.skill ? o.at : o.hit >= 0 ? this.view.units[o.hit].at : -1;
-      if (t >= 0) board.beams.push({ a: up(o.skill ? u.at : end, 0.7), b: up(t, 0.5), col: o.skill ? [0.1, 0.75, 0.9, 0.9] : [1, 0.25, 0.55, 0.9], w: 0.08, arc: 0.5, dash: 1 });
+      if (t >= 0) board.beams.push({ a: up(u.at, 0.7), b: up(t, 0.5), col: o.skill ? [0.1, 0.75, 0.9, 0.9] : [1, 0.25, 0.55, 0.9], w: 0.08, arc: 0.5, dash: 1 });
     }
     this.ui.update();
   }
@@ -215,7 +235,7 @@ class Battle {
     this.sel = id; this.mode = '';
     this.app.sound.tap();
     if (this.phase === 'place') { this.#zone(); this.ui.update(); return; }
-    if (go) this.arena.look(this.orders.end(u), { dist: Math.min(this.arena.cam.dist, this.#near(u) + 2) });
+    this.#near(u);
     this.focus = u.at;
     this.draw();
   }
@@ -237,11 +257,13 @@ class Battle {
       return;
     }
     if (own && own !== u) { this.select(own.id, false); return; }
-    if (!u) return;
+    if (!u) { app.sound.tap(); this.draw(); return; }
     const r = orders.tap(u, i);
+    // 할 일이 없는 칸이나 자기 자신을 다시 누르면 고르기를 그만둡니다.
+    if (r === 'no' || r === 'self') { this.#far(); if (r === 'self') this.focus = -1; app.sound.tap(); this.draw(); return; }
     if (r === 'move' || r === 'leap') app.sound.tone(r === 'leap' ? 81 : 76, { dur: 0.16, gain: 0.06, type: 'triangle' });
     else if (r === 'hit') app.sound.tone(64, { dur: 0.25, gain: 0.08, type: 'triangle', to: 57 });
-    else if (r === 'far') { app.sound.deny(); this.tell('이동을 마친 자리에서 사정거리 안에 있는 적만 고를 수 있어요.'); }
+    else if (r === 'far') { app.sound.deny(); this.tell('지금 자리에서 사정거리 안에 있는 적만 공격할 수 있어요. 공격한 다음에 움직여요.'); }
     else app.sound.tap();
     this.draw();
   }
@@ -259,6 +281,7 @@ class Battle {
     this.phase = 'wait';
     this.#clock(0);
     const list = this.orders.send();
+    this.#far(300);
     this.draw();
     this.app.sound.move();
     const d = await this.#ask(() => this.match.send(list));
@@ -267,7 +290,7 @@ class Battle {
     this.ui.update();
     if (!d.events) { V.meet(d); V.apply(d); arena.board.sync(); this.#turn(); return; }      // 한 턴을 넘게 놓쳤으면 지금 모습만 받습니다.
     const gaze = async (i) => { if (!arena.sees(i)) await arena.look(i, { ms: 380 }); };
-    await playTurn(arena.board, d, { sound: this.app.sound, gaze, float: (at, t, mine, strong) => arena.float(at, t, `${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
+    await playTurn(arena.board, d, { sound: this.app.sound, gaze, hurt: (id, hp, cover, by) => hurt(this.root, V.units[id], hp, cover, by), float: (at, t, mine, strong) => arena.float(at, t, `${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
     if (this.closed) return;
     this.#turn();
   }

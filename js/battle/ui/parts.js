@@ -6,6 +6,7 @@ import { GRADES } from '../../core/grades.js';
 import { KINDS, LANDMARKS, factor } from '../rules/num.js';
 import { RELATIONS, ROLES, boost } from '../rules/unit.js';
 import { SKILLS } from '../rules/skills.js';
+import { layers } from '../cover.js';
 import { might, punch, resist, rangeOf, moves, leapOf } from '../rules/match.js';
 import { TEAM } from '../view/gfx.js';
 
@@ -21,23 +22,53 @@ export function leaps(F, u) {
   return out;
 }
 
-/** 능력치 표. v가 있으면 대전 중의 값, 없으면 바탕 값을 씁니다. */
+// 막대의 끝이 뜻하는 값. 모든 소수에 같은 잣대를 써서, 두 소수의 막대를 그대로 견줄 수 있습니다.
+const FULL = { hp: 120, power: 120, atk: 120, move: 5, range: 5, resist: 50, vision: 10 };
+/** 능력치를 중요한 것부터. 체력은 살아남는 것, 위력은 땅을 얻고 지키는 것, 공격은 쓰러뜨리는 것이라 앞에 둡니다. */
 export function stats(F, u) {
-  const now = u.bond ? might(u) : u.power;
+  const v = { ...u, sum: u.sum || 0 }, now = u.bond ? might(u) : u.power;
   return [
-    ['위력', now, now - u.power], ['공격', punch({ ...u, sum: u.sum || 0 })], ['체력', u.hp === undefined ? u.full : u.hp, 0, u.full || u.hp],
-    ['저항', resist({ ...u, sum: u.sum || 0 })], ['이동', moves(F, u)], ['사정거리', rangeOf(F, u)], ['시야', Math.round(u.vision * F.size.sight)],
+    { id: 'power', name: '위력', v: now, up: now - u.power },
+    { id: 'atk', name: '공격', v: punch(v) },
+    { id: 'move', name: '이동', v: moves(F, u), of: FULL.move * F.size.step },
+    { id: 'range', name: '사거리', v: rangeOf(F, u), of: FULL.range * F.size.reach },
+    { id: 'resist', name: '저항', v: resist(v) },
+    { id: 'vision', name: '시야', v: Math.round(u.vision * F.size.sight), of: FULL.vision * F.size.sight },
   ];
 }
-export const statRow = (F, u, keys) => h('dl.b-stats', stats(F, u).filter(([k]) => !keys || keys.includes(k)).map(([k, v, up, full]) => h('div', h('dt', k), h('dd', String(v), full && full !== v ? h('small', `/${full}`) : null, up > 0 ? h('em', `+${up}`) : null))));
+const part = (v, of) => Math.min(1, Math.max(0, v / of)).toFixed(3);
+/** 체력과 보호막을 함께 그리는 막대의 값 (css의 .life) */
+const life = (hp, full, cover) => { const L = layers(cover); return { '--hp': part(hp, full), '--sh': L.fill.toFixed(3), '--un': L.under ? 1 : 0 }; };
+const wall = (cover, foe) => (cover > 0 ? `+${ko(Math.round(cover))}${foe ? '~' : ''}` : '');
+/** 능력치 막대들. cover를 주면 체력 옆에 영역이 만드는 보호막을 붙입니다. */
+export function statRow(F, u, cover) {
+  const hp = u.hp === undefined ? u.full : u.hp, full = u.full || hp;
+  return h('dl.b-stats',
+    h(`div.s-hp${cover === undefined ? '' : '.two'}`, { 'data-life': cover === undefined ? null : u.id }, h('dt', '체력'), cover === undefined ? h('i.bar', { style: { '--v': part(hp, FULL.hp) } }) : h('i.life', { style: life(hp, full, cover) }),
+      h('dd', h('span.n', String(hp)), cover === undefined ? null : h('small', `/${full}`), cover === undefined ? null : h('em.w', { title: '영역이 대신 받아 주는 피해' }, wall(cover)))),
+    stats(F, u).map((s) => h(`div.s-${s.id}`, h('dt', s.name, s.up > 0 ? h('em', `+${s.up}`) : null), h('i.bar', { style: { '--v': part(s.v, s.of || FULL[s.id]), '--u': part(s.up || 0, FULL[s.id]) } }), h('dd', String(s.v)))));
+}
+/** 맞는 순간, 화면에 나와 있는 그 유닛의 막대를 모두 줄입니다. */
+export function hurt(root, u, hp, cover, by) {
+  for (const el of root.querySelectorAll(`[data-life="${u.id}"]`)) {
+    const bar = el.querySelector('.life'), n = el.querySelector('.n'), w = el.querySelector('.w');
+    for (const [k, v] of Object.entries(life(hp, u.full, cover))) bar.style.setProperty(k, v);
+    if (n) n.textContent = hp;
+    if (w) w.textContent = wall(cover);
+    play(el, [{ filter: 'brightness(1.5) saturate(1.6)', transform: 'translateX(-4px)' }, { transform: 'translateX(3px)', offset: 0.4 }, { filter: 'none', transform: 'none' }], 320);
+    const tip = h('b.b-off', `-${by}`);
+    el.append(tip);
+    play(tip, [{ opacity: 1, transform: 'none' }, { opacity: 1, offset: 0.6 }, { opacity: 0, transform: 'translateY(-10px)' }], 900)?.finished?.then(() => tip.remove(), () => tip.remove());
+  }
+}
 
 /** 유닛 하나의 칩 */
 export function chip(b, u, { key } = {}) {
   const o = b.orders.of(u);
   const placing = b.phase === 'place';
   const state = !u.alive ? '파괴됨' : placing ? (u.at >= 0 ? '놓음' : '대기') : o ? [o.leap >= 0 ? '도약' : o.path.length ? '이동' : '', o.skill ? SKILLS[o.skill].name : o.hit >= 0 ? '공격' : '', o.hold ? '공격 안 함' : ''].filter(Boolean).join(' · ') : '행동 없음';
-  return h(`button.b-chip.g${u.grade}${b.sel === u.id ? '.on' : ''}${!u.alive ? '.dead' : o || (placing && u.at >= 0) ? '.set' : ''}`, { type: 'button', disabled: !u.alive, 'aria-pressed': String(b.sel === u.id), onclick: () => b.select(u.id, true) },
-    emblem(u.grade), h('b', short(u.n, 7)), h('small', state), h('i.hp', { style: { transform: `scaleX(${Math.max(0, u.hp / u.full)})` } }), key ? h('kbd', key) : null);
+  return h(`button.b-chip.g${u.grade}${b.sel === u.id ? '.on' : ''}${!u.alive ? '.dead' : o || (placing && u.at >= 0) ? '.set' : ''}`, { type: 'button', 'data-life': u.id, disabled: !u.alive, 'aria-pressed': String(b.sel === u.id), onclick: () => b.select(u.id, true) },
+    emblem(u.grade), h('b', short(u.n, 7)), h('small', state), h('i.life', { style: life(u.hp, u.full, b.cover(u)) }), key ? h('kbd', key) : null);
 }
 
 /** 고른 유닛이 할 수 있는 일 */
@@ -70,7 +101,7 @@ export function cellInfo(b, i) {
     h('div.c-a', h('p', LANDMARKS[n] ? h('em', LANDMARKS[n]) : null, h('span', factor(n).length === 1 && factor(n)[0][1] === 1 ? '소수' : split(n))),
       h('p', h('span', own), !V.gone(i) && h('span', '단단함 ', h('strong', need)), F.h[i] ? h('span', `높이 ${F.h[i] > 0 ? '+' : ''}${F.h[i]}`) : null, u && !V.gone(i) && side !== V.side ? h(`span.${have >= need ? 'yes' : 'no'}`, have >= need ? '얻을 수 있어요' : `위력 ${need - have} 모자라요`) : null),
       u && !V.gone(i) ? h('p.tie', ties.length ? [h('span', ties.map((t) => RELATIONS[t.id].name).join(', ')), gain > 0 && side !== V.side ? h('span.yes', `얻으면 위력 +${gain}`) : null] : h('span', '이어진 관계 없음')) : null,
-      foe ? h('p.foe', h('span', `${short(foe.n, 9)} · 체력 ${foe.hp}/${foe.full} · 위력 ${V.power(foe)} · 공격 ${foe.atk}`)) : null));
+      foe ? h('p.foe', h('span', `${short(foe.n, 9)} · 체력 ${foe.hp}/${foe.full} · 보호막 ${ko(b.cover(foe))} 이상 · 위력 ${V.power(foe)} · 공격 ${foe.atk}`)) : null));
 }
 
 /** 작은 지도. 내 진영이 늘 아래에 옵니다. */
