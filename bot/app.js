@@ -14,7 +14,7 @@ import { connect } from './connect.js';
 
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json' } });
 const plain = (t, status = 200) => new Response(t, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-const WAKE = 5;      // 사이트가 깨우는 것은 이만큼(초) 간격으로만 받습니다.
+const WAKE = 2;      // 사이트가 깨우는 것은 이만큼(초) 간격으로만 받습니다.
 const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d; };
 const HIDDEN = 64;
 const FRESH = 60000;   // 봇의 상태를 이만큼은 다시 묻지 않습니다.
@@ -25,7 +25,7 @@ const OLD = { 사람: '유저', 양: '수량' };   // 명령을 다시 등록하
 export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, fetch: f = (...a) => fetch(...a), now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), pace = 1 }) {
   const ctx = { now, sleep, pace, supabaseUrl, token, site: SITE, db: new Db({ url: supabaseUrl, key: supabaseKey, fetch: f }), discord: new Discord({ token, fetch: f, sleep }) };
   let state = null, at = 0, pool = null;
-  ctx.deliver = () => deliver(ctx);
+  ctx.deliver = (via) => deliver(ctx, via);
 
   /** 봇의 상태 (이어진 서버, 채널과 역할의 번호, 서명을 확인할 공개 키) */
   ctx.boot = async (force) => {
@@ -45,7 +45,11 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
         }
       }
     };
-    try { const out = await job(edit); if (out) await edit(out); } catch (e) {
+    try {
+      const out = await job(edit);
+      if (out?.whisper) await ctx.discord.call('POST', `/webhooks/${i.application_id}/${i.token}`, { content: out.whisper, flags: HIDDEN, allowed_mentions: { parse: [] } }, { auth: false });     // 눌린 글은 두고 누른 사람에게만 말합니다.
+      else if (out) await edit(out);
+    } catch (e) {
       if (!(e instanceof DbError && e.plain)) console.error('일을 마치지 못함:', i.data?.name || i.data?.custom_id, e.message);
       const text = e instanceof DbError && e.detail === 'account' && self ? say('사이트에서 Discord로 한 번 로그인하면 바로 쓸 수 있어요.', { components: [row(link(SITE, '사이트 열기'))] })
         : say(e instanceof DbError && e.plain || e.plain ? e.message : '지금은 답할 수 없어요. 잠시 후 다시 시도해 주세요.');
@@ -54,9 +58,11 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
   })());
 
   async function wake() {
+    const from = now();
+    ctx.pool().catch(() => {});
     const gate = () => ctx.db.call('gate', { name: 'wake_at', gap: WAKE });
     if (!(await gate())) { await sleep((WAKE + 1) * 1000); if (!(await gate())) return; }     // 방금 깨웠다면, 그 뒤에 쌓인 것까지 한 번에 전합니다.
-    await deliver(ctx);
+    await deliver(ctx, 'site', from);
   }
 
   async function interaction(i) {
@@ -83,6 +89,7 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
       return json(r.update ? { type: 6 } : { type: 5, data: { flags: HIDDEN } });
     }
     const r = play(call);
+    if (r?.modal) return json({ type: 9, data: r.modal });
     if (!r) return json({ type: 4, data: { content: '더 이상 쓰지 않는 버튼이에요.', flags: HIDDEN } });
     work(i, r.run, !call.options['유저'] || call.options['유저'] === user.id);
     // 명령을 쓰는 채널 밖에서는 부른 사람에게만 답해, 대화가 밀리지 않게 합니다.
@@ -97,12 +104,13 @@ export function createBot({ token, supabaseUrl, supabaseKey, later = (p) => p, f
       if (Number(req.headers.get('content-length') || 0) > 1e6) return plain('', 413);
       const body = await req.text();
       // 사이트에서 소개할 소수가 나오면 브라우저가 깨웁니다. 누구나 부를 수 있지만, 데이터베이스에 쌓인 일을 조금 일찍 전하는 것뿐이라 바꿀 수 있는 것이 없습니다.
+      if (body === 'warm') { later(Promise.all([ctx.boot(), ctx.pool()]).catch((e) => console.error('준비하지 못함:', e.message))); return plain('', 202); }     // 연출이 나오는 동안 봇을 미리 깨워 둡니다.
       if (body === 'wake') { later(wake().catch((e) => console.error('전하지 못함:', e.message))); return plain('', 202); }
       let bot = await ctx.boot();
       if (!bot.verify_key) bot = await ctx.boot(true);     // 방금 다른 곳에서 연결했을 수 있습니다.
       if (req.headers.has('x-bot-key')) {
         if (!same(req.headers.get('x-bot-key'), bot.key)) return plain('', 401);
-        later(deliver(ctx).catch((e) => console.error('전하지 못함:', e.message)));
+        later(deliver(ctx, 'tick').catch((e) => console.error('전하지 못함:', e.message)));
         return json({ ok: true });
       }
       if (!(await verify(bot.verify_key, req.headers.get('x-signature-ed25519'), req.headers.get('x-signature-timestamp'), body, now()))) return plain('invalid request signature', 401);

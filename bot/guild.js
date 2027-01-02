@@ -11,6 +11,7 @@ export const ROLES = [
   ...GRADES.map((g, i) => ({ key: `g${i}`, name: g.name, color: parseInt(g.color.slice(1), 16), hoist: i >= 4, permissions: '0' })).reverse(),
   ...[...COLLECT].reverse().map((n) => ({ key: `c${n}`, name: `소수 ${n.toLocaleString('ko-KR')}개`, color: 0, hoist: false, permissions: '0' })),
   { key: 'notice', name: '공지 알림', color: 0, hoist: false, permissions: '0' },
+  { key: 'match', name: '대전 알림', color: 0, hoist: false, permissions: '0' },
 ];
 
 // was: 예전에 붙였던 주제. 그대로 남아 있으면 /설치를 다시 부를 때 새 글로 바꿉니다.
@@ -21,6 +22,7 @@ export const AREAS = [
     { key: 'notice', name: '공지', topic: '소수 가챠의 새 소식을 알려 드려요.', was: '소수 가챠의 소식을 알려 드려요.' }] },
   { key: 'a_play', name: '소수 가챠', kind: 'open', channels: [
     { key: 'play', name: '뽑기', topic: '/뽑기, /출석, /기록, /도감, /소수 명령어를 여기서 써 보세요.', was: '/뽑기, /출석, /기록, /도감, /소수를 여기에서 써 보세요.' },
+    { key: 'match', name: '대전-모집', topic: '/대전모집으로 온라인 대전 상대를 찾아요. 모집 알림은 /설정에서 켤 수 있어요.' },
     { key: 'rare', name: '빛난-순간', kind: 'bot', topic: '누군가 특이점 이상을 획득하면 여기에 올라와요.', was: '성좌 이상을 만난 순간이 올라와요.' },
     { key: 'today', name: '오늘의-소수', kind: 'bot', topic: '매일 아침 9시에 소수 하나를 소개해요.', was: '날마다 아침 9시에 소수 하나를 소개해요.' }] },
   { key: 'a_talk', name: '이야기', kind: 'open', channels: [
@@ -28,6 +30,7 @@ export const AREAS = [
     { key: 'idea', name: '건의와-제보', topic: '바라는 점이나 버그를 알려 주세요.', was: '바라는 점이나 고장 난 곳을 알려 주세요.', slow: 30 }] },
   { key: 'a_staff', name: '운영', kind: 'staff', channels: [
     { key: 'desk', name: '운영-회의', topic: '운영자만 볼 수 있어요. /운영 명령어는 여기서 써 주세요.', was: '운영자만 보여요. /운영 명령을 여기에서 쓰면 좋아요.' },
+    { key: 'ask', name: '유저-문의', topic: '유저가 /문의로 보낸 글이 쌓여요. 답하기를 누르면 봇이 DM으로 전해요.' },
     { key: 'log', name: '운영-기록', kind: 'log', topic: '운영자가 한 일과 자동으로 차단된 메시지가 남아요.', was: '운영자가 한 일과 자동으로 막은 글이 남아요.' }] },
 ];
 
@@ -52,11 +55,12 @@ const guide = (bot) => ({
     color: BLUE, title: '소수 가챠에 오신 걸 환영해요!', description: '소수를 뽑아서 모으는 게임이에요. 사이트와 이 서버는 같은 계정을 쓰기 때문에 어디서 뽑아도 똑같이 저장돼요.',
     fields: [
       { name: '시작하는 방법', value: '1. 사이트에서 Discord로 로그인해요.\n2. 아래의 **내 역할 받기** 버튼을 눌러요.' },
-      { name: '쓸 수 있는 명령어', value: `${bot.channels?.play ? `<#${bot.channels.play}> 채널에서 써 보세요.\n` : ''}**/뽑기** **/출석** **/기록** **/도감** **/소수** **/업적** **/대표**` },
+      { name: '쓸 수 있는 명령어', value: `${bot.channels?.play ? `<#${bot.channels.play}> 채널에서 써 보세요.\n` : ''}**/뽑기** **/출석** **/기록** **/도감** **/소수** **/업적** **/대표** **/대전모집**` },
+      { name: '도움이 필요하다면', value: '아래의 **문의하기** 버튼이나 **/문의**를 쓰면 운영자에게만 보여요.' },
       { name: '기록을 공개하고 싶지 않다면', value: '특이점 이상을 획득하면 서버에 소개돼요. 아래의 **설정** 버튼에서 언제든 끌 수 있어요.' },
     ],
   }],
-  components: [row(link(SITE, '사이트 열기'), button('roles', '내 역할 받기', 1), button('prefs', '설정'))],
+  components: [row(link(SITE, '사이트 열기'), button('roles', '내 역할 받기', 1), button('prefs', '설정'), button('ask', '문의하기'))],
 });
 
 const fail = (m) => Object.assign(new Error(m), { plain: true });
@@ -124,7 +128,7 @@ export async function setup({ i, user, bot, ctx, options }, edit) {
       if (!g.icon) { const r = await discord.fetch(`${SITE}assets/icon-512.png`, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const u = new Uint8Array(await r.arrayBuffer()); let s = ''; for (const b of u) s += String.fromCharCode(b); await discord.call('PATCH', G, { icon: `data:image/png;base64,${btoa(s)}` }, why); } }
     } catch (e) { console.error('서버 그림:', e.message); }
     await ctx.boot(true);
-    return say(`**${made.length ? '설치가 끝났어요' : '이미 모두 설치돼 있어요'}**\n새로 만든 항목 ${made.length}개, 원래 있던 항목 ${kept.length}개${skipped.length ? `\n실패한 항목: ${skipped.join(', ')}` : ''}\n\n${invite ? '사이트 설정에 이 서버로 들어오는 버튼이 표시돼요.' : '사이트에 이 서버로 들어오는 버튼을 표시하지 않아요.'}\n운영자 명령어는 <#${bot.channels.desk}> 채널에서 써 주세요. **/운영 서버점검**에서 권한을 확인하고, **/운영 현황**에서 상태를 볼 수 있어요.`);
+    return say(`**${made.length ? '설치가 끝났어요' : '이미 모두 설치돼 있어요'}**\n새로 만든 항목 ${made.length}개, 원래 있던 항목 ${kept.length}개${skipped.length ? `\n실패한 항목: ${skipped.join(', ')}` : ''}\n\n${invite ? '사이트 설정에 이 서버로 들어오는 버튼이 표시돼요.' : '사이트에 이 서버로 들어오는 버튼을 표시하지 않아요.'}\n운영자 명령어는 <#${bot.channels.desk}> 채널에서 써 주세요. **/운영 규칙**에서 서버 규칙을 올리고, **/운영 서버점검**에서 권한을 확인하고, **/운영 현황**에서 상태를 볼 수 있어요.`);
   } catch (e) {
     console.error('설치:', e.message);
     throw fail(`설치가 중간에 멈췄어요. (${made.length}개 완료)\n/설치를 다시 쓰면 남은 것부터 이어서 만들어요.\n원인: ${e.message}`);

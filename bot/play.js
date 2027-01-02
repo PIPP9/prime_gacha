@@ -6,6 +6,8 @@ import { factor } from '../js/core/pool.js';
 import { SITE, BLUE, ko, num, safe, when, mark, grade, art, color, bar, button, link, row, say, field, todayKey } from './text.js';
 import { josa } from '../js/ui/common/josa.js';
 import { syncRoles } from './roles.js';
+import { askModal, send, KINDS } from './ask.js';
+import { gather, answer, SIZES } from './match.js';
 import { COLLECT, RARE } from './rules.js';
 
 const PAGE = 15;
@@ -36,14 +38,14 @@ async function draw({ i, user, bot, ctx }, count, edit) {
       color: color(best), thumbnail: { url: art(best) },
       title: one ? num(one.n) : best >= 4 ? `${GRADES[best].name} 등급이 나왔어요!` : `${MULTI}연 결과`,
       description: (one ? [line(one)] : [...r.items].sort((a, b) => b.g - a.g).map(line)).join('\n'),
-      fields: [field('남은 광자', `${ko(r.photon)}개`), field('성좌 이상 확정까지', `${PITY[4] - r.pity[4]}회`), field('특이점 확정까지', `${PITY[5] - r.pity[5]}회`)],
+      fields: [field('남은 광자', `${ko(r.photon)}개`), ...Object.keys(PITY).filter((g) => r.pity[g] !== undefined).map((g) => field(`${GRADES[g].name}${GRADES[+g + 1] ? ' 이상' : ''} 확정까지`, `${PITY[g] - r.pity[g]}회`))],
       footer: { text: `${user.global_name || user.username}님의 뽑기 · 누적 ${ko(r.pulls)}회` },
     }],
     components: [again()],
   };
   await edit(out);
   await roles(ctx, bot, user.id, i.member.roles);
-  if (best >= RARE) await ctx.deliver().catch((e) => console.error('전하지 못함:', e.message));     // 예약 작업을 기다리지 않고 바로 올립니다.
+  if (best >= RARE) await ctx.deliver('command').catch((e) => console.error('전하지 못함:', e.message));     // 예약 작업을 기다리지 않고 바로 올립니다.
 }
 /** 답을 보낸 뒤에 역할을 맞춥니다. 실패해도 답은 그대로 둡니다. */
 async function roles(ctx, bot, user, have, card) {
@@ -119,14 +121,14 @@ async function achievements({ user, ctx }, claim) {
   return { content: claim ? (sum ? `업적 ${got.length}개를 달성해서 광자 ${ko(sum)}개를 받았어요.` : '지금 받을 수 있는 보상이 없어요.') : '', embeds: [{ color: BLUE, title: `업적 ${all.filter((a) => a.done).length} / ${all.length}`, description: text.slice(0, 4000) }], components: ready.length ? [row(button('claim', `보상 ${ready.length}개 받기`, 3))] : [] };
 }
 
-async function prefs({ i, user, bot, ctx }, quiet, notice) {
+const BELLS = { notice: ['공지 알림', '중요한 공지가 올라오면 알림이 와요.'], match: ['대전 알림', '누군가 /대전모집을 쓰면 알림이 와요.'] };
+async function prefs({ i, user, bot, ctx }, quiet, bell, want) {
   const c = quiet === undefined ? await ctx.db.call('card', { user: user.id }) : await ctx.db.call('quiet', { user: user.id, on: quiet });
-  const role = bot.roles?.notice;
-  let on = !!role && i.member.roles.includes(role);
-  if (notice !== undefined && role) { await ctx.discord.call(notice ? 'PUT' : 'DELETE', `/guilds/${bot.guild_id}/members/${user.id}/roles/${role}`); on = notice; }
+  const bells = Object.entries(BELLS).filter(([k]) => bot.roles?.[k]).map(([k, [name, text]]) => ({ k, name, text, on: k === bell ? want : i.member.roles.includes(bot.roles[k]) }));
+  if (BELLS[bell] && bot.roles?.[bell]) await ctx.discord.call(want ? 'PUT' : 'DELETE', `/guilds/${bot.guild_id}/members/${user.id}/roles/${bot.roles[bell]}`);
   return {
-    embeds: [{ color: BLUE, title: '설정', fields: [field('기록 공개', c.quiet ? '꺼짐: 특이점 이상을 획득해도 서버에 소개되지 않고, 다른 유저가 내 기록을 볼 수 없어요.' : '켜짐: 특이점 이상을 획득하면 서버에 소개되고, 다른 유저가 내 기록을 볼 수 있어요.', false), field('공지 알림', on ? '켜짐: 중요한 공지가 올라오면 알림이 와요.' : '꺼짐: 공지가 올라와도 알림이 오지 않아요.', false)] }],
-    components: [row(button(`quiet:${c.quiet ? 0 : 1}`, c.quiet ? '기록 공개 켜기' : '기록 공개 끄기'), role && button(`notice:${on ? 0 : 1}`, on ? '공지 알림 끄기' : '공지 알림 켜기'))],
+    embeds: [{ color: BLUE, title: '설정', fields: [field('기록 공개', c.quiet ? '꺼짐: 특이점 이상을 획득해도 서버에 소개되지 않고, 다른 유저가 내 기록을 볼 수 없어요.' : '켜짐: 특이점 이상을 획득하면 서버에 소개되고, 다른 유저가 내 기록을 볼 수 있어요.', false), ...bells.map((b) => field(b.name, b.on ? `켜짐: ${b.text}` : '꺼짐: 알림이 오지 않아요.', false))] }],
+    components: [row(button(`quiet:${c.quiet ? 0 : 1}`, c.quiet ? '기록 공개 켜기' : '기록 공개 끄기'), ...bells.map((b) => button(`bell:${b.k}:${b.on ? 0 : 1}`, `${b.name} ${b.on ? '끄기' : '켜기'}`)))],
   };
 }
 
@@ -145,7 +147,12 @@ export function play(call) {
   if (name === '대표') return { run: async () => { const n = digits(options['수']); const r = await ctx.db.call('face', { user: user.id, n }); return say(n && r.face === n ? `대표 소수를 ${josa(n, '으로', `**${num(n)}**`)} 설정했어요. 사이트 첫 화면에도 나와요.` : '보유한 소수만 대표 소수로 설정할 수 있어요.'); } };
   if (name === '설정') return { run: () => prefs(call) };
   if (what === 'quiet') return { update: true, run: () => prefs(call, a === '1') };
-  if (what === 'notice') return { update: true, run: () => prefs(call, undefined, a === '1') };
+  if (what === 'notice') return { update: true, run: () => prefs(call, undefined, 'notice', a === '1') };      // 예전 글에 남은 버튼
+  if (what === 'bell') return { update: true, run: () => prefs(call, undefined, a, b === '1') };
+  if (name === '문의') return { modal: askModal(KINDS[options['종류']] ? options['종류'] : KINDS.length - 1) };
+  if (what === 'ask') return a === 'send' ? { hidden: true, run: () => send(call, Number(b)) } : { modal: askModal(KINDS.length - 1) };
+  if (name === '대전모집') return { hidden: true, run: () => gather(call, SIZES.includes(options['크기']) ? options['크기'] : SIZES[0]) };
+  if (what === 'match') return { update: true, run: () => answer(call, a, b) };
   // 안내 글에 붙은 단추. 안내 글은 그대로 두고 누른 사람에게만 답합니다.
   if (what === 'prefs') return { hidden: true, run: () => prefs(call) };
   if (what === 'roles') return { hidden: true, run: async () => { const c = await ctx.db.call('card', { user: user.id }); const n = await roles(ctx, bot, user.id, i.member.roles, c); return say(c.best < 0 ? '아직 뽑은 소수가 없어요. 한 번만 뽑으면 역할을 받을 수 있어요.' : n < 0 ? '역할을 드리지 못했어요. 운영자에게 서버 설정의 역할 목록에서 봇 역할을 등급 역할보다 위로 옮겨 달라고 말해 주세요.' : n ? '최고 등급과 보유한 소수에 맞는 역할을 드렸어요.' : '이미 알맞은 역할을 가지고 있어요.', c.best < 0 ? { components: [again()] } : {}); } };
