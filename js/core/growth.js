@@ -5,10 +5,7 @@ export const LEVEL_MAX = LEVEL_COST.length + 1;
 export const STACK_MAX = 5;
 export const DECKS = 3;
 export const DECK_MAX = 23;
-const LEVEL_UP = 0.02, STACK_UP = 0.04;
-
-/** 강화와 겹침이 위력, 공격, 체력에 곱하는 값 */
-export const growth = (lv = 1, st = 0) => (1 + LEVEL_UP * (lv - 1)) * (1 + STACK_UP * st);
+// 강화와 겹침은 능력치가 아니라 모습을 바꿉니다(A, 2027-01-02). 모습은 js/ui/common/look.js에 있습니다.
 
 /** 재료 셋으로 만들어지는 소수. 안 되면 까닭을 돌려줍니다. */
 export function fusion(pool, list) {

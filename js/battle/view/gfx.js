@@ -220,7 +220,7 @@ export class Gfx {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
     gl.depthMask(false);
     const disc = (d) => { p.disc.use({ uVP: vp, uAt: [d.at[0], d.at[1] + (d.lift ?? 0.03), d.at[2], d.r], uCol: d.col, uKind: d.kind, uSides: d.sides || 5, uTime: t, uFill: d.fill ?? 1, uSpin: d.spin || 0 }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-    for (const u of scene.units) { if (u.alpha < 0.01) continue; const gy = [u.at[0], u.ground ?? u.at[1], u.at[2]]; disc({ at: gy, r: 0.62 * u.scale, col: [0, 0, 0, 0.30 * u.alpha], kind: 2, lift: 0.02 }); disc({ at: gy, r: 0.66 * u.scale, col: [...TEAM[u.team], 0.95 * u.alpha], kind: 0, sides: u.sides === 2 ? 4 : u.sides, fill: u.hp, spin: t * 0.25 + u.id, lift: 0.045 }); }
+    for (const u of scene.units) { if (u.alpha < 0.01) continue; const gy = [u.at[0], u.ground ?? u.at[1], u.at[2]]; disc({ at: gy, r: 0.62 * u.scale, col: [0, 0, 0, 0.30 * u.alpha], kind: 2, lift: 0.02 }); disc({ at: gy, r: 0.66 * u.scale, col: [...TEAM[u.team], 0.95 * u.alpha], kind: 0, sides: u.sides === 2 ? 4 : u.sides, fill: u.hp, spin: t * 0.25 + u.id, lift: 0.045 }); if (u.look?.rays) disc({ at: gy, r: 1.05 * u.scale, col: [...GRADES[u.grade].tint, 0.5 * u.alpha], kind: 5, spin: t, lift: 0.03 }); if (u.look?.layers) disc({ at: gy, r: 0.66 * u.scale, col: [...GRADES[u.grade].tint, 0.62 * u.alpha], kind: 4, sides: u.sides === 2 ? 4 : u.sides, fill: u.look.layers, spin: t * 0.25 + u.id, lift: 0.05 }); }
     for (const d of scene.discs || []) disc(d);
     gl.depthMask(true);
 
@@ -230,8 +230,11 @@ export class Gfx {
       if (u.alpha < 0.01) continue;
       if (u.alpha < 0.99) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
       const G = GRADES[u.grade];
-      const s = 0.37 * u.scale;
-      p.unit.use({ ...common, uTint: G.tint, uVP: vp, uM: model([u.at[0], u.at[1] + 0.76 * u.scale + Math.sin(t * 1.6 + u.id * 1.7) * 0.035, u.at[2]], [s, s * 1.06, s], t * 0.5 + u.id * 1.3 + (u.spin || 0), (u.lean || 0) * 0.3, 0), uEye: eye, uTeam: TEAM[u.team], uHot: u.hot || 0, uIri: G.iri, uAlpha: u.alpha, uPick: u.pick ? 1 : 0, uCrack: u.crack || 0 });
+      const s = 0.37 * u.scale, L = u.look || {}, hover = u.at[1] + 0.76 * u.scale + Math.sin(t * 1.6 + u.id * 1.7) * 0.035;
+      const paint = { uIri: Math.max(G.iri, L.iri ? 1 : 0), uEdge: L.edge || 0, uStar: (L.star || 0) * 3 };
+      // 강화로 얻은 작은 결정들이 주위를 돕니다. 멀리서는 보이지 않으므로 그리지 않습니다.
+      if (L.bits && cam.dist < 34) for (let k = 0; k < L.bits; k++) { const a = t * 0.7 + u.id + (k / L.bits) * 6.2832, r = 0.56 * u.scale, e = 0.085 * u.scale; p.unit.use({ ...common, uTint: G.tint, uVP: vp, uM: model([u.at[0] + Math.cos(a) * r, hover + Math.sin(a * 2 + k) * 0.03, u.at[2] + Math.sin(a) * r], [e, e * 1.5, e], a * 2, 0, 0), uEye: eye, uTeam: TEAM[u.team], uHot: 0.12, uAlpha: u.alpha, uPick: 0, uCrack: 0, ...paint }); this.crystals[GRADES[0].sides].draw(); }
+      p.unit.use({ ...common, uTint: G.tint, uVP: vp, uM: model([u.at[0], hover, u.at[2]], [s, s * 1.06, s], t * 0.5 + u.id * 1.3 + (u.spin || 0), (u.lean || 0) * 0.3, 0), uEye: eye, uTeam: TEAM[u.team], uHot: u.hot || 0, ...paint, uAlpha: u.alpha, uPick: u.pick ? 1 : 0, uCrack: u.crack || 0 });
       this.crystals[G.sides].draw();
     }
     gl.disable(gl.CULL_FACE);
@@ -239,6 +242,7 @@ export class Gfx {
     // 빛줄기, 조각, 이름표
     gl.enable(gl.BLEND);
     gl.depthMask(false);
+    for (const u of scene.units) if (u.look?.ring && u.alpha > 0.01) disc({ at: [u.at[0], u.at[1] + 0.76 * u.scale + Math.sin(t * 1.6 + u.id * 1.7) * 0.035, u.at[2]], r: 0.63 * u.scale, col: [...GRADES[u.grade].tint, u.alpha], kind: 3, sides: u.look.sparks || 0.1, spin: t * 0.7 + u.id, lift: 0 });
     for (const b of scene.beams || []) { p.beam.use({ uVP: vp, uA: b.a, uB: b.b, uEye: eye, uW: b.w ?? 0.12, uArc: b.arc ?? 0, uCol: b.col, uT: b.t ?? 1.6, uTime: t, uDash: b.dash || 0 }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 50); }
     const D = this.dust;
     if (t < D.until) {

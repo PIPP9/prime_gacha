@@ -1427,12 +1427,12 @@ begin
     select * into x from public.battles where phase <> 'over' and me in (a, b) order by at desc limit 1;
     if found then return jsonb_build_object('match', x.id); end if;
     deck := game.battle_deck(me, (p ->> 'deck')::integer, (p ->> 'count')::integer);
-    if jsonb_array_length(deck) = 0 then raise exception '덱이 비어 있어요.' using errcode = 'P0001'; end if;
+    if jsonb_array_length(deck) < (p ->> 'count')::integer then raise exception '출전할 소수가 %개 부족해요. 덱을 채워 주세요.', (p ->> 'count')::integer - jsonb_array_length(deck) using errcode = 'P0001'; end if;
     select * into q from public.battle_queue where size = (p ->> 'size')::integer and rules = p ->> 'rules' and user_id <> me order by at limit 1 for update skip locked;
     if not found then
       insert into public.battle_queue (user_id, size, deck, rules) values (me, (p ->> 'size')::integer, deck, p ->> 'rules')
         on conflict (user_id) do update set size = excluded.size, deck = excluded.deck, rules = excluded.rules, seen = now();
-      return jsonb_build_object('waiting', (select count(*) from public.battle_queue));
+      return jsonb_build_object('waiting', (select count(*) from public.battle_queue where size = (p ->> 'size')::integer and rules = p ->> 'rules'));
     end if;
     delete from public.battle_queue where user_id in (me, q.user_id);
     insert into public.battles (size, seed, rules, a, b, decks, until) values (q.size, (p ->> 'seed')::integer, q.rules, q.user_id, me, jsonb_build_array(q.deck, deck), now() + (p ->> 'wait')::integer * interval '1 second') returning * into x;
@@ -1480,7 +1480,7 @@ begin
   if p_match is null then
     update public.battle_queue set seen = now() where user_id = p_user;
     select jsonb_build_object('match', id) into r from public.battles where phase <> 'over' and p_user in (a, b) order by at desc limit 1;
-    return coalesce(r, jsonb_build_object('waiting', (select count(*) from public.battle_queue where seen > now() - interval '25 seconds'), 'queued', exists (select 1 from public.battle_queue where user_id = p_user)));
+    return coalesce(r, jsonb_build_object('waiting', (select count(*) from public.battle_queue o join public.battle_queue m on m.user_id = p_user and o.size = m.size and o.rules = m.rules where o.seen > now() - interval '25 seconds'), 'queued', exists (select 1 from public.battle_queue where user_id = p_user)));
   end if;
   select jsonb_build_object('ver', ver, 'phase', phase, 'turn', turn, 'left', greatest(0, extract(epoch from until - now())), 'done', jsonb_build_array(done_a, done_b)) into r from public.battles where id = p_match and p_user in (a, b);
   return r;

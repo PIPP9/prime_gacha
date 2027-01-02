@@ -1,5 +1,5 @@
 // 대전에서 화면에 보이는 이름과 설명. 말투와 낱말은 여기서만 고칩니다.
-// 규칙 파일(js/battle/rules)은 온라인 심판도 쓰기 때문에, 그쪽의 글을 고치면 심판을 다시 올려야 합니다. 화면은 이 파일의 글을 씁니다.
+// 규칙 파일(js/battle/rules)은 온라인 심판도 쓰므로, 글만 고치려고 심판을 다시 올리는 일이 없게 여기에 따로 둡니다.
 import { SKILLS as RULE } from './rules/skills.js';
 import { KINDS, LANDMARKS } from './rules/num.js';
 
@@ -24,10 +24,6 @@ export const SKILLS = Object.fromEntries(Object.entries(RULE).map(([id, s]) => [
 export const RELATIONS = { multiple: '배수', divisor: '앞뒤 수의 약수', digits: '같은 숫자 포함', blood: '같은 특징', sum: '같은 자릿수 합', end: '같은 끝자리' };
 
 /** 수 도약으로 갈 수 있는 칸 */
-export const kindName = (k) => ({ rep: '같은 숫자가 반복되는 수', palin: '거울수', smooth: '2와 3만 곱한 수', semi: '소수 두 개의 곱' })[k] || KINDS[k].name;
-
-const SPOT = { 220: '284의 친화수', 284: '220의 친화수', 1184: '1210의 친화수', 1210: '1184의 친화수', 111: '반복되는 1', 1111: '반복되는 1', 7777: '반복되는 7', 666: '첫 일곱 소수의 제곱 합' };
-for (const n of [153, 370, 371, 407]) SPOT[n] = '각 자리 세제곱의 합';
-for (const n of [1634, 8208, 9474]) SPOT[n] = '각 자리 네제곱의 합';
+export const kindName = (k) => KINDS[k].name;
 /** 명소의 이름. 명소가 아니면 undefined */
-export const landmark = (n) => SPOT[n] || LANDMARKS[n];
+export const landmark = (n) => LANDMARKS[n];

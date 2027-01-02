@@ -11,6 +11,7 @@ import { josa } from '../../ui/common/josa.js';
 import { layers } from '../cover.js';
 import { might, punch, resist, rangeOf, moves, leapOf } from '../rules/match.js';
 import { TEAM } from '../view/gfx.js';
+import { grown } from '../../ui/common/look.js';
 
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 export const split = (n) => (n === 1 ? '1' : factor(n).map(([p, k]) => (k > 1 ? [p, h('sup', k)] : [p])).reduce((a, x, i) => (i ? [...a, ' × ', ...x] : x), []));
@@ -70,11 +71,11 @@ export function chip(b, u, { key } = {}) {
   const placing = b.phase === 'place';
   const state = !u.alive ? '파괴됨' : placing ? (u.at >= 0 ? '배치됨' : '대기') : o ? [o.leap >= 0 ? '도약' : o.path.length ? '이동' : '', o.skill ? SKILLS[o.skill].name : o.hit >= 0 ? '공격' : '', o.hold ? '공격 안 함' : ''].filter(Boolean).join(' · ') : '행동 미정';
   return h(`button.b-chip.g${u.grade}${b.sel === u.id ? '.on' : ''}${!u.alive ? '.dead' : o || (placing && u.at >= 0) ? '.set' : ''}`, { type: 'button', 'data-life': u.id, disabled: !u.alive, 'aria-pressed': String(b.sel === u.id), onclick: () => b.select(u.id, true) },
-    emblem(u.grade), h('b', short(u.n, 7)), h('small', state), h('i.life', { style: life(u.hp, u.full, b.cover(u)) }), key ? h('kbd', key) : null);
+    grown(u.grade, u.lv, u.st), h('b', short(u.n, 7)), h('small', state), h('i.life', { style: life(u.hp, u.full, b.cover(u)) }), key ? h('kbd', key) : null);
 }
 
 /** 고른 유닛이 할 수 있는 일 */
-export function unitHead(u, extra) { return h(`header.b-uh.g${u.grade}`, emblem(u.grade), h('b', short(u.n, 12)), h('span', `${GRADES[u.grade].name} · ${ROLES[u.role]}`), extra); }
+export function unitHead(u, extra) { return h(`header.b-uh.g${u.grade}`, grown(u.grade, u.lv, u.st), h('b', short(u.n, 12)), h('span', `${GRADES[u.grade].name} · ${ROLES[u.role]}`), extra); }
 export function unitActs(b, u) {
   const o = b.orders.of(u);
   const on = b.phase === 'plan';
@@ -210,7 +211,7 @@ export async function versus(host, b) {
   const { view: V } = b;
   const list = V.units.filter((u) => u && u.side === V.side);
   const row = (kids) => h('div.v-row', kids);
-  const me = h('div.v-side.me', b.name === '나' ? null : h('small', '나'), h('strong', b.name), row(list.slice(0, 8).map((u) => h(`span.g${u.grade}`, emblem(u.grade), h('b', short(u.n, 7))))));
+  const me = h('div.v-side.me', b.name === '나' ? null : h('small', '나'), h('strong', b.name), row(list.slice(0, 8).map((u) => h(`span.g${u.grade}`, grown(u.grade, u.lv, u.st), h('b', short(u.n, 7))))));
   const you = h('div.v-side.foe', b.match.practice ? null : h('small', '상대'), h('strong', b.match.foe.name), row(Array.from({ length: Math.min(8, V.foes) }, () => h('span.hid', h('i'), h('b', '?')))));
   const mid = h('div.v-mid', h('b', 'VS'), h('span', `${V.F.size.name} ${V.F.n} × ${V.F.n} · ${V.F.size.turns}턴`));
   const el = h('div.b-vs', you, me, mid);
@@ -227,19 +228,31 @@ export async function versus(host, b) {
   el.remove();
 }
 
-const WHY = { wipe: ['상대의 소수를 모두 파괴했어요', '내 소수가 모두 파괴됐어요'], time: ['마지막 턴까지 더 넓은 영역을 지켰어요', '마지막 턴에 상대의 영역이 더 넓었어요'], lead: ['상대보다 세 배 넓은 영역을 차지했어요', '상대가 세 배 넓은 영역을 차지했어요'], resign: ['상대가 기권했어요', '대전을 기권했어요'], gone: ['상대가 자리를 비웠어요', '3턴 동안 행동하지 않아 패배했어요'] };
 /** 결과에 적을 수: [나, 상대]. 판의 결과는 먼저 들어온 쪽부터 적혀 있어서, 내가 둘째 쪽이면 뒤집습니다. */
-export const tally = ({ side, result: R }) => [R.score, R.left].map((a) => [a[side], a[1 - side]]);
+export const tally = ({ side, result: R }) => [R.score, R.left, R.hp || [0, 0]].map((a) => [a[side], a[1 - side]]);
+
+/** 왜 끝났는지. 규칙(match.js의 judge)이 승패를 가른 까닭을 그대로 말합니다. */
+export function reason(V) {
+  const { result: R } = V, [area, , hp] = tally(V), k = R.win === 1 ? 0 : 1, gap = Math.abs(area[0] - area[1]);
+  if (R.win < 0) return R.why === 'wipe' ? '서로의 마지막 소수를 동시에 파괴했어요.' : R.why === 'gone' ? '두 사람 모두 자리를 비웠어요.' : '마지막 턴까지 영역 점수와 남은 체력이 모두 같았어요.';
+  if (R.why === 'time' && !gap) return k ? '영역 점수는 같았지만, 남은 체력이 상대보다 적었어요.' : '영역 점수는 같았지만, 남은 체력이 상대보다 많았어요.';
+  return {
+    wipe: ['상대의 소수를 모두 파괴했어요.', '내 소수가 모두 파괴됐어요.'],
+    time: [`마지막 턴에 영역 점수가 ${ko(gap)}점 높았어요.`, `마지막 턴에 영역 점수가 ${ko(gap)}점 낮았어요.`],
+    lead: ['영역 점수를 5턴 연속 상대의 3배 이상으로 유지해서 일찍 승리했어요.', '상대의 영역 점수가 5턴 연속 내 3배 이상이어서 일찍 끝났어요.'],
+    resign: ['상대가 기권했어요.', '대전을 기권했어요.'],
+    gone: ['상대가 3턴 동안 행동하지 않았어요.', '3턴 동안 행동하지 않아 패배했어요.'],
+  }[R.why][k];
+}
 
 /** 결과 */
 export function outcome(b, { again, leave, look }) {
   const R = b.view.result;
-  const [area, left] = tally(b.view), win = R.win, k = win === 1 ? 0 : 1;
-  const why = win < 0 ? (R.why === 'wipe' ? '서로의 마지막 소수를 동시에 파괴했어요' : R.why === 'gone' ? '둘 다 자리를 비웠어요' : '영역과 남은 체력이 같아요') : WHY[R.why][k];
+  const [area, left, hp] = tally(b.view), win = R.win;
   const line = (t, a, c) => h('div.o-row', h('b', ko(a)), h('span', t), h('b', ko(c)));
   return h(`section.b-over.${win < 0 ? 'draw' : win ? 'win' : 'lose'}`, h('div.o-card',
-    h('div.o-t', h('strong', win < 0 ? '무승부' : win ? '승리' : '패배'), h('p', why)),
-    h('div.o-vs', h('div.o-row.head', h('b', '나'), h('span'), h('b', b.match.foe.name)), line('영역', ...area), line('남은 소수', ...left)),
+    h('div.o-t', h('strong', win < 0 ? '무승부' : win ? '승리' : '패배'), h('p', reason(b.view))),
+    h('div.o-vs', h('div.o-row.head', h('b', '나'), h('span'), h('b', b.match.foe.name)), line('영역 점수', ...area), line('남은 소수', ...left), R.hp ? line('남은 체력', ...hp) : null),
     b.match.practice ? h('p.set-note', '연습 대전은 전적에 기록되지 않아요.') : null,
     h('div.o-b', again && h('button.btn.main', { type: 'button', onclick: again }, '다시 하기'), h('button.btn', { type: 'button', onclick: look }, '필드 보기'), h('button.btn', { type: 'button', onclick: leave }, '나가기'))));
 }

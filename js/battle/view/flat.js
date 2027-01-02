@@ -5,6 +5,7 @@ import { clouds } from '../rules/field.js';
 import { STEP } from './camera.js';
 import { layers } from '../cover.js';
 import { TEAM } from './gfx.js';
+import { paint } from '../../ui/common/look.js';
 
 const h21 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const wave = (x, y) => 0.5 + 0.25 * Math.sin(x * 0.21 + Math.sin(y * 0.13) * 2) + 0.25 * Math.sin(y * 0.17 - x * 0.07 + 1.7);
@@ -141,9 +142,12 @@ export class FlatGfx {
       const mid = Array.from({ length: N }, (_, k) => { const a = (k / N) * 6.283 + spin; return [Math.cos(a), Math.sin(a)]; });
       const faces = [];
       for (let k = 0; k < N; k++) for (const e of [1, -1]) { const p = mid[k], q = mid[(k + 1) % N], m = norm([(p[0] + q[0]) / 2, e * 0.7, (p[1] + q[1]) / 2]); const C = [[0, e * (e > 0 ? 1 : 1.15), 0], [p[0] * 0.92, 0.12, p[1] * 0.92], [q[0] * 0.92, 0.12, q[1] * 0.92]].map((w) => pj([u.at[0] + w[0] * s, y + w[1] * s, u.at[2] + w[2] * s])); if (C.includes(null)) continue; if (m[0] * (ex - u.at[0]) + m[1] * (cam.eye[1] - y) + m[2] * (ez - u.at[2]) < 0) continue; faces.push([C, m]); }
+      const mid2 = pj([u.at[0], y, u.at[2]]), L = u.look, deco = (part) => mid2 && L && !L.plain && paint(x, { cx: mid2[0], cy: mid2[1], r: (cam.focal / mid2[2]) * s * 1.05, sides: GRADES[u.grade].sides, color: GRADES[u.grade].color, lv: L.lv, st: L.st, t: t * 0.5 + u.id, part, alpha: u.alpha });
+      deco('back');
       x.globalAlpha = u.alpha;
-      for (const [C, m] of faces) { const li = clamp(0.35 + 0.65 * (m[0] * SUN[0] + m[1] * SUN[1] + m[2] * SUN[2])); let c = mix(mix(GRADES[u.grade].tint, [0.03, 0.1, 0.3], 0.35), [1, 1, 1], li * 0.62); c = mix(c, [1, 1, 1], u.hot); quad(C, rgb(c)); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1; x.stroke(); }
+      for (const [C, m] of faces) { const li = clamp(0.35 + 0.65 * (m[0] * SUN[0] + m[1] * SUN[1] + m[2] * SUN[2])); let c = mix(mix(GRADES[u.grade].tint, [0.03, 0.1, 0.3], 0.35), [1, 1, 1], li * 0.62); c = mix(c, [1, 1, 1], u.hot); quad(C, rgb(c)); x.strokeStyle = L?.edge ? '#fff' : 'rgba(255,255,255,.7)'; x.lineWidth = L?.edge ? 1 + L.edge * 1.4 : 1; x.stroke(); }
       x.globalAlpha = 1;
+      deco('top');
     }
     for (const b of scene.beams || []) {
       const q = [];

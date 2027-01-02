@@ -67,7 +67,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
     if (!r.ok) throw new Refuse('로그인이 필요해요.', 401);
     const u = await r.json();
     const discord = !u?.is_anonymous && (u?.identities?.some((x) => x.provider === 'discord') || u?.app_metadata?.providers?.includes('discord'));
-    if (!u?.id || !discord) throw new Refuse('온라인 대전은 Discord로 로그인하면 할 수 있어요.', 401);      // 손님 계정은 연습만 합니다.
+    if (!u?.id || !discord) throw new Refuse('온라인 대전은 Discord로 로그인한 뒤에 할 수 있어요.', 401);      // 게스트 계정은 연습만 합니다.
     if (known.size > 500) known.clear();
     known.set(token, { id: u.id, until: now() + 60000 });
     return u.id;
@@ -92,7 +92,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
     } else {
       const ev = resolve(M, given.map((o) => o || []));
       // 자리를 비운 사람이 상대를 붙잡아 두지 못하게 합니다.
-      if (!M.result && idle.some((n) => n >= AWAY)) { if (idle[0] >= AWAY && idle[1] >= AWAY) { M.phase = 'over'; M.result = { win: -1, why: 'gone', score: [0, 0], left: [0, 0] }; } else { resign(M, idle[0] >= AWAY ? 0 : 1); M.result.why = 'gone'; } }
+      if (!M.result && idle.some((n) => n >= AWAY)) { if (idle[0] >= AWAY && idle[1] >= AWAY) { M.phase = 'over'; M.result = { win: -1, why: 'gone', score: [0, 0], left: [0, 0], hp: [0, 0] }; } else { resign(M, idle[0] >= AWAY ? 0 : 1); M.result.why = 'gone'; } }
       last = [0, 1].map((s) => report(M, s, ev));
     }
     await save(x, M, { idle, last, log: { t: x.turn, a: given[0] ?? null, b: given[1] ?? null }, wait: M.result ? 0 : size.sec + (x.phase === 'place' ? 2 : SHOW_SEC) });
@@ -114,8 +114,8 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
 
   const ops = {
     async find(user, p) {
-      if (!int(p.size, 0, ONLINE - 1) || !int(p.deck, 0, 2)) throw new Refuse('고를 수 없는 대전이에요.');
-      if (p.rules !== RULES) throw new Refuse('새 판이 나왔어요. 새로 고침한 뒤 다시 해 주세요.', 409);
+      if (!int(p.size, 0, ONLINE - 1) || !int(p.deck, 0, 2)) throw new Refuse('선택할 수 없는 대전이에요.');
+      if (p.rules !== RULES) throw new Refuse('새 버전이 나왔어요. 새로고침한 뒤 다시 시도해 주세요.', 409);
       return db('join', { user, size: p.size, deck: p.deck, count: SIZES[p.size].deck, rules: RULES, seed: dice(), wait: PLACE_SEC + INTRO_SEC });
     },
     async leave(user) { return db('leave', { user }); },
@@ -145,7 +145,7 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
         const r = await save(x, M, { idle: [0, 0], last: [0, 1].map((s) => report(M, s)), log: { t: x.turn, give: x.side }, wait: 0 });
         if (r.saved) return tell(await load(user, p.match), p.ver);
       }
-      throw new Refuse('잠시 뒤에 다시 해 주세요.', 409);
+      throw new Refuse('잠시 후 다시 시도해 주세요.', 409);
     },
   };
 
@@ -156,18 +156,18 @@ export function createJudge({ supabaseUrl, supabaseKey, fetch: f = (...a) => fet
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
     if (req.method === 'GET') return say({ ok: true, rules: RULES });
     try {
-      if (req.method !== 'POST') throw new Refuse('쓸 수 없는 방법이에요.', 405);
+      if (req.method !== 'POST') throw new Refuse('지원하지 않는 요청 방식이에요.', 405);
       const text = await req.text();
-      if (text.length > BODY) throw new Refuse('보낸 것이 너무 커요.', 413);
+      if (text.length > BODY) throw new Refuse('요청이 너무 커요.', 413);
       let p;
       try { p = JSON.parse(text); } catch { throw new Refuse('읽을 수 없는 요청이에요.'); }
       const op = typeof p?.op === 'string' && Object.hasOwn(ops, p.op) ? ops[p.op] : null;
-      if (!op) throw new Refuse('모르는 부탁이에요.');
+      if (!op) throw new Refuse('지원하지 않는 요청이에요.');
       return say(await op(await who(req), p));
     } catch (e) {
       if (e instanceof Refuse) return say({ message: e.message }, e.status);
       console.error(e);
-      return say({ message: '대전 서버가 잠깐 멈칫했어요. 다시 해 볼게요.' }, 500);
+      return say({ message: '대전 서버에 잠시 문제가 생겼어요. 다시 시도하고 있어요.' }, 500);
     }
   };
 }

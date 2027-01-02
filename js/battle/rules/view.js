@@ -1,14 +1,14 @@
 // 한쪽이 보는 대전. 화면과 자동 상대는 이것만 보고, 서버는 이것만 보냅니다. 숨겨진 것은 처음부터 들어 있지 않습니다.
-import { unit, bond } from './unit.js';
+import { unit, bond, GROW_2 } from './unit.js';
 import { createField } from './field.js';
-import { score, near, inZone, need, stepCost, canLeap, keyTest, might, moves, span, other } from './match.js';
+import { score, near, inZone, need, stepCost, canLeap, keyTest, might, moves, span, other, RULES } from './match.js';
 import { look } from './sight.js';
 import { SKILLS } from './skills.js';
 
 const spec = (u) => [u.id, u.side, u.i, u.lv, u.st];
 
 /** 처음 한 번 보내는 것: 내 덱과 필드의 씨앗. 상대 덱은 만나기 전까지 수만 알려 줍니다. */
-export const intro = (M, side) => ({ k: M.F.k, seed: M.F.seed, side, mine: M.units.filter((u) => u.side === side).map(spec), foes: M.units.filter((u) => u.side !== side).length });
+export const intro = (M, side) => ({ v: RULES, k: M.F.k, seed: M.F.seed, side, mine: M.units.filter((u) => u.side === side).map(spec), foes: M.units.filter((u) => u.side !== side).length });
 
 /** 지금 보이는 상태. cells가 있으면 달라진 칸만, 없으면 아는 칸 전부입니다. */
 export function report(M, side, ev = null) {
@@ -50,6 +50,7 @@ function hide(M, side, ev) {
 export class View {
   constructor(pool, d) {
     this.pool = pool;
+    this.grow = d.v ? undefined : GROW_2;      // 옛 심판은 판을 적어 보내지 않습니다.
     this.F = createField(d.k, d.seed);
     this.side = d.side;
     this.foes = d.foes;
@@ -60,7 +61,7 @@ export class View {
   #unit(s) {
     const [id, side, i, lv, st] = s;
     if (this.units[id]) return this.units[id];
-    const b = unit(this.pool, i, lv, st);
+    const b = unit(this.pool, i, lv, st, this.grow);
     return (this.units[id] = { ...b, id, side, full: b.hp, at: -1, alive: true, sum: 0, cool: 0, last: -1, bond: bond(this.pool, i) });
   }
   /** 이번에 처음 만난 상대를 미리 알아 둡니다. */
