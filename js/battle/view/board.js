@@ -34,7 +34,7 @@ export class Board {
   /** 내 진영 뒤에서 상대 쪽을 봅니다. */
   /** 평소에 보는 거리. cell은 그때 칸 하나가 화면에서 차지할 폭입니다. */
   reach() { return this.cell ? Camera.lens(...this.size) / this.cell : Math.min(26, Math.max(17, this.F.n * 0.5)); }
-  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: 0, z: s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1) - (this.cell ? 1.5 : 0)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: this.pitch || 0.92, dist: this.reach(), fx: this.shift || 0, fy: this.lift || 0 }); }
+  home() { const { n, size } = this.F; const s = this.view.side ? 1 : -1; Object.assign(this.cam, { x: this.mid?.[0] || 0, z: this.mid ? this.mid[1] : s * (n / 2 - size.depth * 0.5 - Math.min(5, n * 0.1) - (this.cell ? 1.5 : 0)), y: 0, yaw: this.view.side ? 0 : Math.PI, pitch: this.pitch || 0.92, dist: this.reach(), fx: this.shift || 0, fy: this.lift || 0 }); }
 
   #tags() {
     const list = this.view.units.filter(Boolean);
