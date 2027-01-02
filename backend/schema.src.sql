@@ -627,8 +627,13 @@ create or replace function game.stats() returns jsonb language plpgsql stable se
 declare
   today timestamptz := date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul';
   cron  boolean := false;
+  job   jsonb;
+  reply jsonb;
 begin
   begin execute 'select exists (select 1 from cron.job where jobname = ''prime-gacha-bot'' and active)' into cron; exception when others then cron := false; end;
+  -- 예약 작업이 켜져 있어도 도중에 막힐 수 있으니, 마지막으로 돈 결과와 봇이 돌려준 답을 함께 봅니다.
+  begin execute 'select jsonb_build_object(''status'', d.status, ''at'', game.ms(d.start_time), ''error'', left(d.return_message, 200)) from cron.job_run_details d join cron.job j using (jobid) where j.jobname = ''prime-gacha-bot'' and d.status in (''succeeded'', ''failed'') order by d.runid desc limit 1' into job; exception when others then job := null; end;
+  begin execute 'select jsonb_build_object(''status'', status_code, ''at'', game.ms(created), ''late'', coalesce(timed_out, false), ''error'', left(coalesce(error_msg, ''''), 200)) from net._http_response order by id desc limit 1' into reply; exception when others then reply := null; end;
   return jsonb_build_object(
     'people', (select count(*) from public.players), 'guests', (select count(*) from public.profiles where discord_id is null), 'fresh', (select count(*) from public.players where created_at >= today),
     'today', (select count(*) from public.players where updated_at >= today and pulls + days > 0), 'week', (select count(*) from public.players where updated_at >= now() - interval '7 days' and pulls + days > 0),
@@ -636,7 +641,7 @@ begin
     'rare', (select count(*) from public.draws d join game.primes x using (n) where d.at >= today and x.grade >= @RARE@), 'blocked', (select count(*) from public.players where blocked <> ''),
     'notices', (select count(*) from game.notices where site and until > now()), 'waiting', (select count(*) from game.outbox where tries < 4), 'failed', (select count(*) from game.outbox where tries >= 4),
     'error', coalesce((select error from game.outbox where error <> '' order by id desc limit 1), ''),
-    'bytes', pg_database_size(current_database()), 'cron', cron, 'tick', (select (data ->> 'tick_at')::bigint from game.bot));
+    'bytes', pg_database_size(current_database()), 'cron', cron, 'job', job, 'reply', reply, 'tick', (select (data ->> 'tick_at')::bigint from game.bot));
 end $$;
 
 create or replace function public.bot_api(p_op text, p jsonb default '{}') returns jsonb language plpgsql volatile security definer set search_path = '' as $$

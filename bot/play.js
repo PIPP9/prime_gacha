@@ -6,7 +6,7 @@ import { factor } from '../js/core/pool.js';
 import { SITE, BLUE, ko, num, safe, when, mark, grade, art, color, bar, button, link, row, say, field, todayKey } from './text.js';
 import { josa } from '../js/ui/common/josa.js';
 import { syncRoles } from './roles.js';
-import { COLLECT } from './rules.js';
+import { COLLECT, RARE } from './rules.js';
 
 const PAGE = 15;
 const uuid = (id) => BigInt(id).toString(16).padStart(32, '0').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
@@ -43,6 +43,7 @@ async function draw({ i, user, bot, ctx }, count, edit) {
   };
   await edit(out);
   await roles(ctx, bot, user.id, i.member.roles);
+  if (best >= RARE) await ctx.deliver().catch((e) => console.error('전하지 못함:', e.message));     // 예약 작업을 기다리지 않고 바로 올립니다.
 }
 /** 답을 보낸 뒤에 역할을 맞춥니다. 실패해도 답은 그대로 둡니다. */
 async function roles(ctx, bot, user, have, card) {
@@ -124,7 +125,7 @@ async function prefs({ i, user, bot, ctx }, quiet, notice) {
   let on = !!role && i.member.roles.includes(role);
   if (notice !== undefined && role) { await ctx.discord.call(notice ? 'PUT' : 'DELETE', `/guilds/${bot.guild_id}/members/${user.id}/roles/${role}`); on = notice; }
   return {
-    embeds: [{ color: BLUE, title: '설정', fields: [field('기록 공개', c.quiet ? '꺼짐: 성좌 이상을 뽑아도 서버에 소개되지 않고, 다른 유저가 내 기록을 볼 수 없어요.' : '켜짐: 성좌 이상을 뽑으면 서버에 소개되고, 다른 유저가 내 기록을 볼 수 있어요.', false), field('공지 알림', on ? '켜짐: 중요한 공지가 올라오면 알림이 와요.' : '꺼짐: 공지가 올라와도 알림이 오지 않아요.', false)] }],
+    embeds: [{ color: BLUE, title: '설정', fields: [field('기록 공개', c.quiet ? '꺼짐: 특이점 이상을 획득해도 서버에 소개되지 않고, 다른 유저가 내 기록을 볼 수 없어요.' : '켜짐: 특이점 이상을 획득하면 서버에 소개되고, 다른 유저가 내 기록을 볼 수 있어요.', false), field('공지 알림', on ? '켜짐: 중요한 공지가 올라오면 알림이 와요.' : '꺼짐: 공지가 올라와도 알림이 오지 않아요.', false)] }],
     components: [row(button(`quiet:${c.quiet ? 0 : 1}`, c.quiet ? '기록 공개 켜기' : '기록 공개 끄기'), role && button(`notice:${on ? 0 : 1}`, on ? '공지 알림 끄기' : '공지 알림 켜기'))],
   };
 }
@@ -133,11 +134,11 @@ async function prefs({ i, user, bot, ctx }, quiet, notice) {
 export function play(call) {
   const { name, id, options, ctx, bot, user, i } = call;
   const [what, a, b] = id;
-  if (name === '뽑기' || what === 'draw') return { hidden: false, run: (edit) => draw(call, Number(options['횟수'] || a || 1) === MULTI ? MULTI : 1, edit) };
+  if (name === '뽑기' || what === 'draw') return { run: (edit) => draw(call, Number(options['횟수'] || a || 1) === MULTI ? MULTI : 1, edit) };
   if (name === '출석' || what === 'daily') return { hidden: true, run: () => daily(call) };
   if (name === '기록') return { run: async (edit) => { const r = await record(call); if (!Array.isArray(r)) return r; await edit(r[0]); if (r[2]) await roles(ctx, bot, user.id, i.member.roles, r[1]); } };
   if (name === '도감') return { run: () => codex(call, options['등급'], 0) };
-  if (what === 'codex') return { update: true, run: () => codex(call, /^[0-5]$/.test(a) ? Number(a) : '', Math.max(0, Math.min(9999, Number(b) || 0))) };
+  if (what === 'codex') return { update: true, run: () => codex(call, /^\d$/.test(a) && GRADES[a] ? Number(a) : '', Math.max(0, Math.min(9999, Number(b) || 0))) };
   if (name === '소수') return { run: () => prime(call, options['수']) };
   if (name === '업적') return { run: () => achievements(call) };
   if (what === 'claim') return { update: true, run: () => achievements(call, true) };

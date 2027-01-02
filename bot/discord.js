@@ -40,7 +40,7 @@ export class Discord {
 
 const bits = (...n) => n.reduce((a, b) => a | (1n << BigInt(b)), 0n);
 /** 권한의 비트 번호 */
-export const P = { invite: 0, admin: 3, channels: 4, guild: 5, react: 6, view: 10, send: 11, messages: 13, embed: 14, attach: 15, history: 16, everyone: 17, emoji: 18, roles: 28, commands: 31, threads: 35, secretThreads: 36, threadSend: 38, moderate: 40 };
+export const P = { invite: 0, kick: 1, ban: 2, admin: 3, channels: 4, guild: 5, react: 6, view: 10, send: 11, messages: 13, embed: 14, attach: 15, history: 16, everyone: 17, emoji: 18, nicknames: 27, roles: 28, webhooks: 29, commands: 31, manageThreads: 34, threads: 35, secretThreads: 36, threadSend: 38, moderate: 40 };
 export const perm = (...names) => bits(...names.map((n) => P[n]));
 
 /** 봇이 서버에서 쓰는 권한. 관리자 권한은 받지 않습니다. 운영자 역할에 줄 권한(messages, moderate)은 봇도 가지고 있어야 줄 수 있습니다. */
