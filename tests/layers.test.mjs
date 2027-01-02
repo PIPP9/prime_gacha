@@ -1,5 +1,7 @@
 // 뒤로 가기와 Esc가 맨 위의 화면 하나에만 닿는지 봅니다. 브라우저의 방문 기록을 흉내 냅니다.
 import test from 'node:test';
+import { readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { Layers } from '../js/ui/common/layers.js';
 
@@ -65,4 +67,9 @@ test('Esc는 맨 위에만, Enter는 단추 위가 아닐 때만 닿는다', () 
   b.key('Enter', new HTMLButtonElement());
   b.key('Enter');
   assert.deepEqual(log, ['위', '아래 엔터']);
+});
+
+test('사이트의 모든 자바스크립트가 문법에 맞다', () => {
+  const root = new URL('../js/', import.meta.url).pathname;
+  for (const f of readdirSync(root, { recursive: true }).filter((n) => n.endsWith('.js'))) execFileSync(process.execPath, ['--check', root + f], { stdio: 'pipe' });
 });

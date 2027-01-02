@@ -15,6 +15,11 @@ const PALE = [0.36, 0.72, 1];
 export class Director {
   constructor(app) { this.app = app; this.busy = false; }
   get v() { return this.app.stage.v; }
+  /** 연출 도중에 휴대폰을 돌리면, 지금 장면의 구도만 새 방향에 맞춥니다. */
+  repose() {
+    const { scale, yaw, ...p } = this.app.layout.poses[this.scene] || {};
+    to(this.v, { ...p, ...(this.scene === 'reveal' || this.scene === 'summary' ? { scale } : {}) }, 420);
+  }
 
   async run(n) {
     const { app } = this;
@@ -125,6 +130,7 @@ export class Director {
       return;
     }
 
+    this.scene = 'sieve';
     v.sides = 2;
     to(v, { scale: 0.72 }, 420, ease.back);
     to(v, { tint: PALE, tintAmt: 0 }, 300);
@@ -148,6 +154,7 @@ export class Director {
     const steps = best + 1;
     const ms = 900 + steps * 330;
     if (clock.rate < 10) sound.rise(ms / clock.rate);
+    this.scene = 'gather';
     to(v, { lift: 1 }, 420, ease.out);
     to(v, { dim: 0.9, gather: 0.85, hot: 0.9, ringSpin: 7, spin: 2.6, ...pose.gather }, ms, ease.in);
     to(v, { conv: 1 }, Math.min(1500, ms), ease.inOut);
@@ -228,6 +235,7 @@ export class Director {
 
   async #single(item) {
     const { app } = this;
+    this.scene = 'reveal';
     this.#burst(item.g, app.layout.poses.reveal);
     await wait(clock.reduced ? 80 : 230);
     app.sound.reveal(item.g);
@@ -246,6 +254,7 @@ export class Director {
 
   async #multi(r) {
     const { app } = this;
+    this.scene = 'summary';
     this.#burst(r.best, app.layout.poses.summary);
     await wait(clock.reduced ? 80 : 260);
     const view = app.layout.summary(r, {
@@ -255,6 +264,7 @@ export class Director {
         this.turn = null;
         to(this.v, { scale: 0.24, charge: 0.9, rays: 0.5 }, 240, ease.in);
         await aside(view.el, async () => {
+          this.scene = 'reveal';
           this.#burst(item.g, app.layout.poses.reveal);
           await wait(160);
           app.sound.reveal(item.g);
@@ -267,6 +277,7 @@ export class Director {
           s.el.remove();
           this.front = null;
           this.turn = null;
+          this.scene = 'summary';
           to(this.v, { ...app.layout.poses.summary, charge: 0 }, 620);
         });
         await wait(190);

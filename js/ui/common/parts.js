@@ -60,12 +60,16 @@ export const icon = (name) => svg('svg', { viewBox: '0 0 24 24', class: `icon i-
 
 export const photon = (n, cls = '') => h(`span.photon${cls}`, icon('photon'), h('b', ko(n)));
 
-/** 화면에 맞는 글자 크기를 정해 수를 보여 줍니다. 아주 긴 수는 여러 줄로 나눕니다. */
+/** 화면에 맞는 글자 크기를 정해 수를 보여 줍니다. 아주 긴 수는 여러 줄로 나눕니다. width와 max를 함수로 주면, 휴대폰을 돌렸을 때 refit으로 다시 맞출 수 있습니다. */
 export function number(s, width, max = 132) {
+  const of = (v) => (typeof v === 'function' ? v() : v);
   const long = s.length > 13;
   const txt = long ? s.replace(/(\d{5})(?=\d)/g, '$1\u200b') : comma(s);
-  const size = long ? Math.max(13, Math.min(34, width / Math.sqrt(s.length * 1.25))) : Math.min(max, (width / (s.length * 0.63 + (txt.length - s.length) * 0.3)));
-  return h(`span.num${long ? '.long' : ''}`, { style: { 'font-size': `${size.toFixed(1)}px` } }, txt);
+  const size = () => (long ? Math.max(13, Math.min(34, of(width) / Math.sqrt(s.length * 1.25))) : Math.min(of(max), of(width) / (s.length * 0.63 + (txt.length - s.length) * 0.3)));
+  const el = h(`span.num${long ? '.long' : ''}`, txt);
+  el.refit = () => { el.style.fontSize = `${size().toFixed(1)}px`; };
+  el.refit();
+  return el;
 }
 
 /** 칸 안에 들어가는 짧은 표기. 긴 수는 앞뒤만 남깁니다. */
@@ -144,7 +148,13 @@ export class Grid {
   }
   #queue() { if (this.q) return; this.q = requestAnimationFrame(() => { this.q = 0; this.paint(); }); }
   set(list) { this.list = list; this.scroller.scrollTop = 0; this.reset(); }
-  reset() { for (const r of this.rows.values()) r.remove(); this.rows.clear(); this.n = this.cols(this.scroller.clientWidth); this.total = Math.ceil(this.list.length / this.n); this.inner.style.height = `${this.total * this.rowH}px`; this.paint(); }
+  reset() {
+    for (const r of this.rows.values()) r.remove(); this.rows.clear();
+    const was = this.n, at = Math.floor(this.scroller.scrollTop / this.rowH) * (was || 0);
+    this.n = this.cols(this.scroller.clientWidth); this.total = Math.ceil(this.list.length / this.n); this.inner.style.height = `${this.total * this.rowH}px`;
+    if (was && was !== this.n && at) this.scroller.scrollTop = Math.floor(at / this.n) * this.rowH;     // 칸 수가 바뀌어도 보던 수를 그대로 봅니다.
+    this.paint();
+  }
   paint() {
     const top = this.scroller.scrollTop - this.inner.offsetTop;
     const a = Math.max(0, Math.floor(top / this.rowH) - 2);

@@ -9,7 +9,7 @@ const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap(
 const rev = (f) => createHash('sha256').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
 const js = walk('js').filter((f) => f.endsWith('.js')).sort();
 const map = { imports: Object.fromEntries(js.map((f) => [`./${f}`, `./${f}?v=${rev(f)}`])) };
-const files = Object.fromEntries(['css/mobile.css', 'css/pc.css', 'css/battle.css', 'css/battle-mobile.css', 'css/battle-pc.css', 'data/primes.json'].map((f) => [f, `${f}?v=${rev(f)}`]));
+const files = Object.fromEntries(['css/mobile.css', 'css/mobile-wide.css', 'css/pc.css', 'css/battle.css', 'css/battle-mobile.css', 'css/battle-pc.css', 'data/primes.json'].map((f) => [f, `${f}?v=${rev(f)}`]));
 const block = `<!-- 버전: tools/stamp.mjs가 씁니다 -->
 <link rel="stylesheet" href="css/base.css?v=${rev('css/base.css')}">
 <link rel="preload" href="${files['data/primes.json']}" as="fetch" crossorigin>

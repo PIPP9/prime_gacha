@@ -1,7 +1,8 @@
-// 모바일 전용 레이아웃: 세로 화면, 엄지가 닿는 아래쪽 조작, 시트로 여는 상세 정보
+// 모바일 전용 레이아웃. 세워 들면 아래쪽 메뉴와 시트, 눕혀 들면 왼쪽 메뉴와 오른쪽 판(css/mobile-wide.css)입니다. 돌려도 화면과 기록은 그대로입니다.
 import { h, ko } from '../common/dom.js';
 import { play, stagger, clock, between } from '../common/anim.js';
 import { Shutter, turnStage } from '../common/shutter.js';
+import { watchTurn, wide, safe } from './turn.js';
 import { emblem, icon, cell, Grid, featureRow, hiddenStories, dossier, gradeChip } from '../common/parts.js';
 import { GRADES } from '../../core/grades.js';
 import { factor } from '../../core/pool.js';
@@ -15,7 +16,7 @@ export class MobileLayout {
   constructor(app) {
     this.app = app;
     const flat = { yaw: 0, pitch: 1.02, dist: 10.5, height: 0, fx: 0, fy: 0.2, scale: 0, y: 0, ring: 0, floorA: 0.42 };
-    this.poses = {
+    const tall = {
       draw: { yaw: 0, pitch: 0.36, dist: 7.9, height: 0, fx: 0, fy: 0.13, scale: 1, y: 0, ring: 1, floorA: 1 },
       battle: { ...flat, yaw: 0.2 }, codex: flat, traits: { ...flat, yaw: 0.4 }, log: { ...flat, yaw: 0.8 }, reward: { ...flat, yaw: 1.2 },
       sieve: { pitch: 0.70, dist: 9.6, height: 0.1, fx: 0, fy: 0.02, y: 0.75, ring: 0.8, floorA: 1 },
@@ -23,7 +24,22 @@ export class MobileLayout {
       reveal: { yaw: 0, pitch: 0.22, dist: 8.8, height: 0, fx: 0, fy: 0.46, scale: 0.62, y: 0, ring: 0.9, floorA: 0.3 },
       get summary() { return { yaw: 0, pitch: 0.5, dist: 10, height: 0, fx: 0, fy: between(innerHeight, [700, 0.82], [980, 0.7]), scale: between(innerHeight, [700, 0.27], [980, 0.4]), y: 0, ring: 0.5, floorA: 0.3 }; },
     };
-    this.width = () => innerWidth - 44;
+    // 눕혀 들었을 때의 구도. 결정은 메뉴와 조작 사이, 남는 자리의 가운데에 섭니다.
+    const info = () => Math.min(400, Math.max(264, innerWidth * 0.43));
+    const middle = (left, right) => (left + innerWidth - right) / innerWidth - 1;
+    const laid = {
+      ...tall,
+      get draw() { return { yaw: 0, pitch: 0.32, dist: 6.7, height: 0, fx: middle(60 + safe('l'), Math.min(350, Math.max(280, innerWidth * 0.38)) + 14 + safe('r')), fy: 0.02, scale: 1, y: 0, ring: 1, floorA: 1 }; },
+      sieve: { pitch: 0.62, dist: 8.2, height: 0.1, fx: 0.1, fy: 0.02, y: 0.7, ring: 0.8, floorA: 1 },
+      gather: { pitch: 0.36, dist: 7.0, fx: 0.1, fy: 0.02, y: 0.15 },
+      get reveal() { return { yaw: 0, pitch: 0.24, dist: 7.6, height: 0, fx: middle(22 + safe('l'), info() + 34 + safe('r')), fy: 0.5, scale: 0.56, y: 0, ring: 0.9, floorA: 0.3 }; },
+      summary: { yaw: 0, pitch: 0.6, dist: 9, height: 0, fx: 0, fy: 0.3, scale: 0, y: 0, ring: 0, floorA: 0.34 },
+    };
+    Object.defineProperty(this, 'poses', { get: () => (wide() ? laid : tall) });
+    /** 시트 안에서 내용이 쓸 수 있는 너비 */
+    this.width = () => (wide() ? Math.min(480, innerWidth * 0.66) : innerWidth) - 44;
+    /** 결과 공개에서 수가 쓸 수 있는 너비와 가장 큰 글자 */
+    this.big = { width: () => (wide() ? innerWidth - info() - 56 - safe('l') - safe('r') : innerWidth - 44), max: () => (wide() ? Math.min(92, innerHeight * 0.24) : 128) };
   }
 
   mount() {
@@ -40,6 +56,18 @@ export class MobileLayout {
     this.screens = { draw: this.#draw(), battle: mobileLobby(app, { sheet: (t, x) => this.sheet(t, x), close: () => this.closeSheet(true) }), codex: this.#codex(), traits: this.#traits(), log: this.#log(), reward: this.#reward() };
     this.panes = Object.fromEntries(Object.entries(this.screens).map(([id, x]) => [id, h('div.pane', h('div.hold', x.el))]));
     this.shutter = new Shutter(this.main, 820);
+    // 눕혔을 때 각 화면의 첫 줄이 광자 표시를 피해 서도록, 그 너비를 알려 줍니다.
+    new ResizeObserver(() => document.documentElement.style.setProperty('--hud', `${this.top.offsetWidth}px`)).observe(this.top);
+    watchTurn(() => this.#turned());
+  }
+
+  /** 방향이나 너비가 바뀌었을 때. 열린 시트, 뽑던 결과, 보던 자리는 그대로 두고 구도와 글자 크기만 맞춥니다. */
+  #turned() {
+    const { app } = this;
+    this.shutter.finish();
+    for (const el of document.querySelectorAll('.num')) el.refit?.();
+    if (app.field) return;
+    if (app.director.busy) app.director.repose(); else turnStage(app, this.poses[app.tab], 420);
   }
 
   #draw() {
@@ -131,9 +159,9 @@ export class MobileLayout {
     for (const el of [this.top, this.main, this.nav]) { el.inert = on; el.classList.toggle('away', on); }
   }
 
-  reveal(item, { single }) { return revealView(this.app, item, { single, width: this.width(), max: 128 }); }
+  reveal(item, { single }) { return revealView(this.app, item, { single, ...this.big }); }
   summary(r, o) { return summaryView(this.app, r, { ...o, open: (i) => this.openPrime(i) }); }
-  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width(), onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
+  openPrime(i) { this.sheet(null, dossier(this.app, i, { width: this.width, onfeature: (f) => this.#openTrait(f, this.app.store.summary.feat.get(f.id) || 0) })); }
   shortage(n) {
     const need = this.app.store.cost(n) - this.app.store.photons();
     this.app.toast(`광자가 ${ko(need)}개 모자라요. ${Math.ceil(need / 60)}분쯤 뒤에 채워져요.`);
@@ -141,7 +169,7 @@ export class MobileLayout {
 
   pop(title, body) { this.sheet(title, body); }
 
-  /** 아래에서 올라오는 시트. 손잡이를 끌어내리거나 바깥을 누르면 닫힙니다. */
+  /** 세웠을 때는 아래에서, 눕혔을 때는 오른쪽에서 나오는 시트. 바깥을 누르거나, 세웠을 때는 손잡이를 끌어내려 닫습니다. */
   sheet(title, body) {
     this.closeSheet(true);
     const close = () => this.closeSheet();
@@ -153,7 +181,7 @@ export class MobileLayout {
     this.body = body;
     this.app.sound.move();
     play(el, [{ opacity: 0 }, { opacity: 1 }], 240);
-    play(card, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 520);
+    play(card, [{ transform: wide() ? 'translateX(100%)' : 'translateY(100%)' }, { transform: 'none' }], 520);
     let y0 = null;
     grip.addEventListener('pointerdown', (e) => { y0 = e.clientY; grip.setPointerCapture(e.pointerId); });
     grip.addEventListener('pointermove', (e) => { if (y0 !== null) card.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
@@ -171,7 +199,7 @@ export class MobileLayout {
     this.body = null;
     if (!quiet) this.app.sound.tap();
     const card = el.firstElementChild;
-    card.animate([{ transform: getComputedStyle(card).transform }, { transform: 'translateY(100%)' }], { duration: clock.reduced ? 1 : 260, easing: 'ease-in', fill: 'forwards' });
+    card.animate([{ transform: getComputedStyle(card).transform }, { transform: wide() ? 'translateX(100%)' : 'translateY(100%)' }], { duration: clock.reduced ? 1 : 260, easing: 'ease-in', fill: 'forwards' });
     el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: clock.reduced ? 1 : 260, fill: 'forwards' }).finished.then(() => el.remove());
     return true;
   }

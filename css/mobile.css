@@ -1,5 +1,5 @@
-/* 모바일 전용 배치: 위에는 정보, 가운데는 무대, 아래에는 조작 */
-:root { --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --top: calc(56px + var(--safe-t)); --nav: calc(64px + var(--safe-b)); }
+/* 모바일 전용 배치(세워 들었을 때): 위에는 정보, 가운데는 무대, 아래에는 조작. 눕혀 들었을 때는 mobile-wide.css가 덮어씁니다. */
+:root { --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --top: calc(56px + var(--safe-t)); --nav: calc(64px + var(--safe-b)); --sheet: min(480px, 66vw); --info: clamp(264px, 43vw, 400px); }
 .top, .tabs, .stage-ui { transition: transform .55s cubic-bezier(.5, 0, .1, 1), opacity .4s; }
 .top { position: absolute; z-index: 10; inset: 0 0 auto 0; height: var(--top); padding: var(--safe-t) 6px 0 18px; display: flex; align-items: center; gap: 12px; }
 .brand { flex: 1; display: grid; font: 700 19px/1 var(--num); color: var(--ink); }

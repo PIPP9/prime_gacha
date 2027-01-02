@@ -33,6 +33,7 @@ function slicedNumber(s, width, max) {
       { opacity: 1, offset: 0.55 },
       { opacity: 1, transform: 'none' }], { duration: 760, delay: k * 34 }));
     await wait(760 + SLICES * 34);
+    base.refit?.();
     box.replaceChildren(base);
   };
   return box;
@@ -257,12 +258,12 @@ export function logView(app, { onopen }) {
     const sum = app.store.summary;
     el.replaceChildren(
       ...[trialNote(app)].filter(Boolean),
-      h('div.stats', [['뽑은 횟수', ko(s.pulls)], ['모은 소수', `${ko(sum.own)} / ${ko(app.pool.size)}`], ['찾은 특징', `${sum.seen} / ${app.pool.features.length}`], ['최고 희소성 값', ko(sum.best)]].map(([k, v]) => h('div.stat.panel', h('small', k), h('b', v)))),
+      h('div.log-a', h('div.stats', [['뽑은 횟수', ko(s.pulls)], ['모은 소수', `${ko(sum.own)} / ${ko(app.pool.size)}`], ['찾은 특징', `${sum.seen} / ${app.pool.features.length}`], ['최고 희소성 값', ko(sum.best)]].map(([k, v]) => h('div.stat.panel', h('small', k), h('b', v)))),
       h('section.dist.panel', h('div.sec-head', h('h3', '등급 분포'), h('small', '막대는 내 결과, 세로 금은 기준 확률')),
-        GRADES.map((G, g) => { const p = s.pulls ? s.tally[g] / s.pulls : 0; return h(`div.dist-row.g${g}`, h('span', emblem(g), G.name), h('div.bar', h('i', { style: { transform: `scaleX(${p / max})` } }), h('u', { style: { left: `${(G.rate / 100 / max) * 100}%` } })), h('b', `${(p * 100).toFixed(1)}%`), h('small', `${ko(s.tally[g])}개`)); })),
-      h('div.sec-head', h('h3', '최근 기록'), h('small', '최근 300개까지')),
+        GRADES.map((G, g) => { const p = s.pulls ? s.tally[g] / s.pulls : 0; return h(`div.dist-row.g${g}`, h('span', emblem(g), G.name), h('div.bar', h('i', { style: { transform: `scaleX(${p / max})` } }), h('u', { style: { left: `${(G.rate / 100 / max) * 100}%` } })), h('b', `${(p * 100).toFixed(1)}%`), h('small', `${ko(s.tally[g])}개`)); }))),
+      h('div.log-b', h('div.sec-head', h('h3', '최근 기록'), h('small', '최근 300개까지')),
       s.log.length ? h('div.history', [...s.log].reverse().slice(0, 120).filter(([n]) => app.pool.index.has(n)).map(([n, t, isNew]) => { const i = app.pool.index.get(n); return h(`button.hist.g${app.pool.grade[i]}`, { type: 'button', onclick: () => onopen(i) }, emblem(app.pool.grade[i]), h('b', short(n, 14)), isNew ? h('em', '첫 만남') : h('span'), h('small', ago(t))); }))
-        : h('div.empty', h('p', '아직 뽑은 소수가 없어요.'), h('button.pill', { type: 'button', onclick: () => app.go('draw') }, icon('draw'), '첫 소수 만나러 가기')));
+        : h('div.empty', h('p', '아직 뽑은 소수가 없어요.'), h('button.pill', { type: 'button', onclick: () => app.go('draw') }, icon('draw'), '첫 소수 만나러 가기'))));
   };
   return el;
 }

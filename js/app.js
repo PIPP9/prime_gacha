@@ -25,8 +25,9 @@ export const pickLayout = (pref) => {
   const q = new URLSearchParams(location.search).get('view');
   if (q === 'mobile' || q === 'pc') return q;
   if (pref !== 'auto') return pref;
-  const touch = matchMedia('(pointer: coarse)').matches;
-  return innerWidth < 760 || (touch && Math.min(innerWidth, innerHeight) < 620) ? 'mobile' : 'pc';
+  // 눕혀 든 휴대폰은 너비가 900을 넘기도 하고, 펜이 든 휴대폰은 마우스가 있다고 알리기도 합니다. 그래서 화면 자체의 짧은 쪽도 함께 봅니다.
+  const touch = matchMedia('(pointer: coarse)').matches, short = Math.min(screen.width, screen.height) || Infinity;
+  return innerWidth < 760 || (touch && Math.min(innerWidth, innerHeight) < 620) || (navigator.maxTouchPoints > 0 && short < 620) ? 'mobile' : 'pc';
 };
 
 class App {
@@ -42,9 +43,7 @@ class App {
     const kind = pickLayout(this.prefs.layout);
     document.documentElement.dataset.layout = kind;
     const file = (f) => JSON.parse(document.getElementById('files')?.textContent || '{}')[f] || f;
-    const css = h('link', { rel: 'stylesheet', href: file(`css/${kind}.css`) });
-    const styled = new Promise((ok, no) => { css.onload = ok; css.onerror = no; });
-    document.head.append(css);
+    const styled = Promise.all((kind === 'mobile' ? ['mobile', 'mobile-wide'] : ['pc']).map((name) => new Promise((ok, no) => { document.head.append(h('link', { rel: 'stylesheet', href: file(`css/${name}.css`), onload: ok, onerror: no })); })));
     const [pool, mod] = await Promise.all([loadPool(file('data/primes.json')), kind === 'mobile' ? import('./ui/mobile/layout.js') : import('./ui/pc/layout.js'), styled, document.fonts?.load('600 20px "PG Num"').catch(() => {})]);
     this.pool = pool;
     this.cloud = new Cloud(CONFIG);
@@ -167,7 +166,12 @@ class App {
     this.quality();
     if (document.documentElement.dataset.layout === 'mobile') {
       // 기울이면 결정이 살짝 따라 돕니다. 따로 허락을 받아야 하는 기기에서는 쓰지 않습니다.
-      addEventListener('deviceorientation', (e) => { if (e.gamma !== null) this.stage.pointer = [Math.max(-1, Math.min(1, e.gamma / 28)), Math.max(-1, Math.min(1, (e.beta - 45) / 40))]; }, { passive: true });
+      addEventListener('deviceorientation', ({ beta, gamma }) => {
+        if (gamma === null) return;
+        const a = screen.orientation?.angle || 0;
+        const [x, y] = a === 90 ? [beta, -gamma] : a === 270 ? [-beta, gamma] : [gamma, beta];      // 눕히면 좌우와 앞뒤가 서로 바뀝니다.
+        this.stage.pointer = [Math.max(-1, Math.min(1, x / 28)), Math.max(-1, Math.min(1, (y - 45) / 40))];
+      }, { passive: true });
     }
   }
 

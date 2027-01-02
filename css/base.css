@@ -298,6 +298,7 @@ select { --c: 8px; height: 44px; padding: 0 12px; border: 0; font-size: 14px; ap
 .sm-foot.on { visibility: visible; }
 
 /* 기록, 보상, 설정, 규칙 */
+.log-a, .log-b { display: contents; }
 .stat { padding: 12px 15px; display: grid; }
 .stat small { color: var(--ink2); font-size: 12.5px; }
 .stat b { font: 700 20px/1.25 var(--num); }
