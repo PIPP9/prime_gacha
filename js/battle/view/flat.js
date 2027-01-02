@@ -120,7 +120,7 @@ export class FlatGfx {
           const len = String(num).length;
           const q = [0, 1, 1, 0.92, 0.82][len];
           x.setTransform((r1[0] - c[0]) / 40 * q, (r1[1] - c[1]) / 40 * q, (d1[0] - c[0]) / 40, (d1[1] - c[1]) / 40, c[0], c[1]);
-          x.font = `700 ${[0, 64, 62, 58, 52][len]}px ${this.font}`;
+          x.font = `700 ${[0, 58, 55, 49, 44][len]}px ${this.font}`;
           const dark = own ? mix(team, [0.03, 0.1, 0.3], 0.6) : mix([0.24, 0.4, 0.68], [0.07, 0.2, 0.46], clamp((F.str[i] - 16) / 32));
           x.fillStyle = rgb(dark, (0.35 + 0.65 * seen) * nt * (1 - haze)); x.fillText(String(num), 0, 2);
           x.setTransform(1, 0, 0, 1, 0, 0);

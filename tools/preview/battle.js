@@ -57,6 +57,15 @@ const scene = {
     b.peek(b.view.enemies[0]?.at ?? u.at);
     b.tell('지금 보이고 능력이 닿는 칸을 눌러 주세요.');
   },
+  // 맞아서 막대가 줄어드는 순간
+  hit: async () => {
+    const b = await turn(5);
+    for (let t = 0; t < 15 && b.phase === 'plan'; t++) {
+      b.auto(); b.done();
+      await till(() => document.querySelector('.b-off') || b.phase === 'plan' || b.phase === 'over');
+      if (document.querySelector('.b-off')) { await nap(250); clock.rate = 0.01; return; }
+    }
+  },
   over: () => turn(99),
   ask: async () => (await turn()).menu(),
 };
