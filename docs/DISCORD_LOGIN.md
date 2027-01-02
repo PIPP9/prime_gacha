@@ -20,9 +20,39 @@ GitHub Pages는 파일만 보여 주는 곳이라 로그인 비밀 키를 둘 �
 ### 1. Supabase 프로젝트 만들기
 1. https://supabase.com 에서 **Start your project**로 가입하고 **New project**를 누릅니다.
 2. 이름은 `prime-gacha`, 지역은 **Northeast Asia (Seoul)** 을 고릅니다. 데이터베이스 비밀번호는 본인만 아는 곳에 보관합니다.
-3. [`schema.sql` 원문](https://raw.githubusercontent.com/PIPP9/prime_gacha/main/backend/schema.sql)을 열어 **전체 선택**하고 복사합니다. 소수 목록이 들어 있어 약 80KB입니다. ([저장소에서 보기](../backend/schema.sql))
-4. 왼쪽 메뉴의 **SQL Editor**를 열고 붙여 넣은 뒤 **Run**을 누릅니다. 지우는 문장이나 RLS를 알리는 확인 창이 나오면 계속 진행해도 됩니다. 소수 목록을 새로 바꾸는 문장이고, 사람들의 기록은 지우지 않습니다. RLS를 켤지 물으면 어느 쪽을 골라도 괜찮습니다.
-5. 결과에 **준비가 끝났어요**와 소수 9695, 특징 271이 나오면 된 것입니다. 나오지 않으면 복사가 중간에 끊긴 것이니 처음부터 다시 붙여 넣으세요. 여러 번 실행해도 괜찮습니다.
+3. 왼쪽 메뉴의 **SQL Editor**에서 새 쿼리를 열고, 아래 짧은 SQL을 복사해 붙여 넣은 뒤 **Run**을 누릅니다.
+
+```sql
+create extension if not exists http with schema extensions;
+
+do $$
+declare s text;
+begin
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '30000');
+  select content into s from extensions.http_get(
+    'https://raw.githubusercontent.com/PIPP9/prime_gacha/main/backend/schema.sql')
+  where status = 200;
+  if s is null or position(E'\ncommit;' in s) = 0 then
+    raise exception '파일을 받지 못했어요';
+  end if;
+  execute split_part(split_part(s, E'\nbegin;\n', 2), E'\ncommit;', 1);
+end $$;
+
+select '준비가 끝났어요' as "결과",
+  (select count(*) from game.primes) as "소수",
+  (select count(*) from game.features) as "특징";
+```
+
+4. 결과에 **준비가 끝났어요**와 소수 9695, 특징 271이 나오면 된 것입니다. 여러 번 실행해도 괜찮고, 사람들의 기록은 지우지 않습니다.
+
+Supabase의 `http` 기능을 켜서, 이 저장소의 [`schema.sql`](../backend/schema.sql)을 서버가 직접 받아 실행합니다. 지우는 문장이나 RLS를 알리는 확인 창이 나오면 계속 진행해도 됩니다.
+
+<details>
+<summary><b>파일을 받지 못했어요</b>가 나오거나 <code>http</code>를 켤 수 없을 때</summary>
+
+잠시 뒤에 한 번 더 실행해 보세요. 그래도 안 되면 [`schema.sql` 원문](https://raw.githubusercontent.com/PIPP9/prime_gacha/main/backend/schema.sql)을 열어 **전체 선택**으로 복사하고, 새 쿼리에 붙여 넣어 **Run**을 누릅니다. 결과는 같습니다. 약 80KB라서 휴대폰에서는 느릴 수 있으니, 되도록 위의 짧은 SQL을 쓰세요. 결과가 나오지 않으면 복사가 중간에 끊긴 것이니 처음부터 다시 붙여 넣으세요.
+
+</details>
 
 ### 2. Discord 애플리케이션 만들기
 1. https://discord.com/developers/applications 에 로그인하고 **New Application**을 눌러 이름을 정합니다. 나중에 봇도 이 애플리케이션에 붙입니다.
@@ -34,10 +64,10 @@ GitHub Pages는 파일만 보여 주는 곳이라 로그인 비밀 키를 둘 �
 2. **Authentication → URL Configuration**에서 **Site URL**과 **Redirect URLs**에 모두 `https://pipp9.github.io/prime_gacha/` 를 넣습니다.
 
 ### 4. 공개 값 두 개 알려 주기
-Supabase 프로젝트 화면 위쪽의 **Connect**를 누르면 아래 두 가지가 함께 나옵니다. 이 둘만 알려 주세요. `js/config.js`에 들어가며, 공개되어도 되는 값입니다.
+Supabase 프로젝트 화면 위쪽의 **Connect**를 누르면 아래 두 가지가 함께 나옵니다. 휴대폰에서는 **Framework**와 **Next.js**가 골라진 그대로 두고 화면을 아래로 내리면, `.env.local` 칸에 있습니다. 이 둘만 알려 주세요. 두 줄을 통째로 보내도 됩니다. `js/config.js`에 들어가며, 공개되어도 되는 값입니다.
 
-- 프로젝트 주소: `https://….supabase.co`
-- **Publishable key**: `sb_publishable_…` 로 시작하는 키. 보이지 않으면 **Settings → API Keys**에서 확인하고, 아직 없으면 거기서 먼저 만듭니다.
+- 프로젝트 주소: `NEXT_PUBLIC_SUPABASE_URL=` 뒤의 `https://….supabase.co`
+- **Publishable key**: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=` 뒤의, `sb_publishable_…` 로 시작하는 키. 보이지 않으면 **Settings → API Keys**에서 확인하고, 아직 없으면 거기서 먼저 만듭니다.
 
 > **절대 보내거나 저장소에 올리면 안 되는 것:** Discord Client Secret, Supabase의 `sb_secret_…` 키와 데이터베이스 비밀번호. Client Secret은 3번의 Supabase 화면에만 넣습니다.
 
@@ -52,12 +82,13 @@ Supabase 프로젝트 화면 위쪽의 **Connect**를 누르면 아래 두 가�
 - **계정은 새 기록으로 시작합니다.** 기기의 기록은 누구나 고칠 수 있어 계정으로 옮기지 않습니다. 지워지지는 않고, 로그아웃하면 그대로 다시 나옵니다.
 - **계정은 Discord 한 명에 하나입니다.** 다른 방법으로 만든 계정은 서버가 받지 않습니다.
 - **출석의 하루는 한국 시각으로 바뀝니다.**
-- **특징이나 규칙을 고친 뒤에는** 새 `schema.sql`을 SQL Editor에서 한 번 더 실행해야 서버의 등급도 바뀝니다. 기록은 남습니다.
+- **특징이나 규칙을 고친 뒤에는** 1번의 짧은 SQL을 SQL Editor에서 한 번 더 실행해야 서버의 등급도 바뀝니다. 기록은 남습니다.
 
 ## 참고한 공식 문서
 - https://docs.discord.com/developers/topics/oauth2
 - https://supabase.com/docs/guides/auth/redirect-urls
 - https://supabase.com/docs/guides/auth/social-login/auth-discord
 - https://supabase.com/docs/guides/getting-started/api-keys
+- https://supabase.com/docs/guides/database/extensions/http
 - https://supabase.com/docs/pricing
 - https://firebase.google.com/docs/auth/web/openid-connect

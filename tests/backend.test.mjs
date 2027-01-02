@@ -18,6 +18,22 @@ const sql = readFileSync(new URL('../backend/schema.sql', import.meta.url), 'utf
 
 test('schema.sql이 지금의 규칙과 데이터로 만들어져 있다', () => assert.ok(sql === build(), 'node tools/build-backend.mjs를 돌려 주세요'));
 
+const setup = readFileSync(new URL('../backend/setup.sql', import.meta.url), 'utf8');
+
+test('setup.sql이 기대는 begin과 commit이 한 줄씩만 있고, 긴 줄이 없다', () => {
+  for (const w of ['begin;', 'commit;']) assert.equal(sql.split('\n').filter((l) => l === w).length, 1, w);
+  assert.equal(sql.split('\ncommit;').length, 2);
+  assert.ok(sql.indexOf('\nbegin;\n') < sql.indexOf('\ncommit;\n'));
+  assert.ok(sql.split('\ncommit;')[1].trimStart().startsWith('--'));
+  const long = Math.max(...sql.split('\n').map((l) => l.length));
+  assert.ok(long < 500, `가장 긴 줄이 ${long}자`);
+});
+
+test('안내에 적힌 짧은 SQL이 setup.sql과 같다', () => {
+  const doc = readFileSync(new URL('../docs/DISCORD_LOGIN.md', import.meta.url), 'utf8');
+  assert.equal(doc.match(/```sql\n([^]*?)```/)[1], setup);
+});
+
 // Supabase가 미리 만들어 두는 것들
 const SUPABASE = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -67,6 +83,31 @@ it('예전 판을 실행한 곳에도, auth.users의 주인이 아닌 계정으�
   const r = (await old.query(`select to_regclass('public.saves') saves, (select count(*)::int from pg_trigger where tgname = 'on_auth_user_changed') trg, (select count(*)::int from game.primes) n`)).rows[0];
   assert.deepEqual(r, { saves: null, trg: 0, n: pool.size });
   await old.close();
+});
+
+it('setup.sql로 받아 실행해도 파일을 통째로 실행한 것과 같고, 못 받으면 아무것도 바꾸지 않는다', async () => {
+  const two = new PGlite();
+  await two.exec(SUPABASE);
+  await two.exec(`create schema extensions; create table extensions.file (status integer, content text);
+    create function extensions.http_set_curlopt(text, text) returns boolean language sql as 'select true';
+    create function extensions.http_get(u text) returns extensions.file language sql as 'select * from extensions.file limit 1';`);
+  const run = setup.replace(/^create extension .*$/m, '');
+  const put = (status, content) => two.query('with d as (delete from extensions.file) insert into extensions.file values ($1, $2)', [status, content]);
+  for (const [status, body] of [[404, sql], [200, sql.slice(0, 40000)], [200, '404: Not Found']]) {
+    await put(status, body);
+    await assert.rejects(two.exec(run), /파일을 받지 못했어요/);
+    assert.equal((await two.query(`select to_regclass('public.players') r`)).rows[0].r, null);
+  }
+  await put(200, sql);
+  await two.exec(run);
+  const last = (await two.exec(run)).at(-1).rows[0];
+  assert.deepEqual(last, { 결과: '준비가 끝났어요', 소수: pool.size, 특징: pool.features.length });
+  const shape = `select md5(string_agg(x, '|' order by x)) h from (
+    select n || ord || score || grade || spot || tags::text x from game.primes union all select 'f' || k || id || w from game.features
+    union all select pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname in ('public', 'game')
+    union all select c.relname || a.attname || a.atttypid::regtype || a.attnotnull || c.relrowsecurity || coalesce(c.relacl::text, '') from pg_class c join pg_namespace s on s.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid where s.nspname in ('public', 'game') and a.attnum > 0 and c.relkind in ('r', 'i')) t`;
+  assert.equal((await two.query(shape)).rows[0].h, (await q(shape))[0].h);
+  await two.close();
 });
 
 it('로그인하지 않았거나 Discord가 아니면 아무것도 못 한다', async () => {

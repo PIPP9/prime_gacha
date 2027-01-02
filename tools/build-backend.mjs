@@ -1,5 +1,5 @@
 // 게임 규칙(js/core)과 소수 목록(data/primes.json)을 넣어 backend/schema.sql을 만듭니다.
-// 실행: node tools/build-backend.mjs   규칙이나 특징을 고친 뒤에 돌리고, 결과를 SQL Editor에서 다시 실행하면 됩니다.
+// 실행: node tools/build-backend.mjs   규칙이나 특징을 고친 뒤에 돌리고 main에 올린 다음, backend/setup.sql을 SQL Editor에서 다시 실행하면 됩니다.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { GRADES } from '../js/core/grades.js';
@@ -22,7 +22,7 @@ const pack = (m, size) => {
 
 export function build() {
   const d = JSON.parse(read('data/primes.json'));
-  const q = (s) => { if (s.includes("'")) throw new Error('따옴표가 들어 있습니다.'); return `'${s}'`; };
+  const q = (s) => { if (s.includes("'")) throw new Error('따옴표가 들어 있습니다.'); return s.match(/[^]{1,120}/g).map((x) => `'${x}'`).join('\n'); }; // 줄을 나눠 적은 문자열은 SQL이 하나로 잇습니다. 긴 줄은 휴대폰 편집기를 멈추게 합니다.
   const catalog = `select game.load(${d.limit}, ${q(d.big.join(' '))},
 ${q(d.features.map((f) => `${f.id} ${f.w} ${pack(f.m, d.size)}`).join('|'))},
 ${q(GRADES.map((g, i) => `${i} ${g.min} ${g.rate} ${g.refund}`).join('|'))},
