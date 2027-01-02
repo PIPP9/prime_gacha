@@ -65,6 +65,7 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/dc9975103aa9bfb3778a
 | 보이는 것 | 할 일 |
 |---|---|
 | 봇의 주소에 `Missing authorization header`나 `401`이 나옴 | 3번의 4. JWT 스위치가 켜져 있어요. 끄고 저장해 주세요. |
+| 봇의 주소에 `Requested function was not found`가 나옴 | 3번에서 함수 이름이 `bot`이 아니게 됐어요. Edge Functions에서 만든 함수를 열고, 거기 나오는 주소를 대신 여세요. |
 | `봇 토큰이 없어요`, `봇 토큰이 맞지 않아요` | 2번을 다시 하고 1~2분 뒤에 봇의 주소를 여세요. |
 | `데이터베이스가 아직 준비되지 않았어요` | 1번의 SQL을 다시 실행해 주세요. |
 | **Deploy function**을 눌렀는데 오류가 나옴 | 오류 글을 그대로 알려 주세요. 다른 방법으로 올릴 수 있게 준비할게요. |
