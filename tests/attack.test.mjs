@@ -31,7 +31,7 @@ it('이상한 값을 넣어도 아무것도 얻지 못한다', async () => {
   const a = await person('1');
   const was = await row(a);
   for (const n of [0, 2, 10, 12, -1, -11, 2147483647, null]) await assert.rejects(call(a, 'game_draw', n, randomUUID()), /1회 뽑기와 11연/, String(n));
-  await assert.rejects(call(a, 'game_draw', 1, null), /열쇠가 없어요/);
+  await assert.rejects(call(a, 'game_draw', 1, null), /올바르지 않은 요청/);
   await assert.rejects(call(a, 'game_draw', 1, "' or 1=1"), /uuid/);
   for (const id of ['g5', 'first', 'own7', '', null, "' or true --", 'x'.repeat(100000), 'seen53', 'own99999']) assert.equal((await call(a, 'game_claim', id)).amount, 0, String(id).slice(0, 20));
   for (const n of [null, '2', '2 ', '-7', "7' or '1'='1", '9'.repeat(100000)]) assert.equal((await call(a, 'game_face', n)).face, '', String(n).slice(0, 20));
@@ -118,7 +118,7 @@ it('쉬지 않고 부르면 막히고, 막힌 요청은 아무것도 바꾸지 �
   await q(`update game.pace set at = now() - interval '3 seconds' where user_id = $1`, [a]);
   await raw(a, 'game_state');
   await q(`update game.pace set level = 40, used = 3000 where user_id = $1`, [a]);
-  await assert.rejects(raw(a, 'game_daily'), /오늘은 요청이/);
+  await assert.rejects(raw(a, 'game_daily'), /오늘 할 수 있는 요청/);
   assert.equal((await row(a)).days, 0);
   await q(`update game.pace set day = day - 1 where user_id = $1`, [a]);
   assert.ok((await raw(a, 'game_daily')).amount > 0);

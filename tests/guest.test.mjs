@@ -75,7 +75,7 @@ it('온라인 대전은 게스트가 들어갈 수 없다', async () => {
   const n = (await call(a, 'game_draw', [1, randomUUID()])).items[0].n;
   await call(a, 'game_deck', [0, [n]]); await call(a, 'game_enhance', [n, 1]);      // 덱과 강화는 게스트도 합니다.
   const go = (id) => q(`select public.battle_api('join', $1) r`, [{ user: id, size: 31, deck: 0, count: 7, rules: 'x', seed: 1, wait: 30 }]);
-  await assert.rejects(go(a), /Discord로 로그인한 사람만/);
+  await assert.rejects(go(a), /온라인 대전을 하려면/);
   await join(a, '530'); await call(a, 'game_state');
   assert.equal((await go(a))[0].r.waiting, 1);
 });
@@ -86,14 +86,14 @@ it('한 주소에서 하루 10명까지만 새로 생기고, 이미 있는 게�
   const made = [];
   for (let i = 0; i < 10; i++) { const g = await user(); await call(g, 'game_state', [], from('1.2.3.4')); made.push(g); }
   const late = await user();
-  await assert.rejects(call(late, 'game_state', [], from('1.2.3.4')), (e) => e.code === 'PT429' && /새 게스트/.test(e.message));
+  await assert.rejects(call(late, 'game_state', [], from('1.2.3.4')), (e) => e.code === 'PT429' && /게스트를 더 만들 수 없어요/.test(e.message));
   assert.equal((await q('select count(*)::int c from public.players where user_id = $1', [late]))[0].c, 0);
   await call(made[0], 'game_state', [], from('1.2.3.4'));
   const d = await user(false); await join(d, '540'); await call(d, 'game_state', [], from('1.2.3.4'));
   await call(late, 'game_state', [], from('1.2.3.5'));
   // 집 하나가 쓰는 IPv6 주소들은 하나로 봅니다.
   for (let i = 0; i < 10; i++) await call(await user(), 'game_state', [], from(`2001:db8:1:2::${i + 1}`));
-  await assert.rejects(call(await user(), 'game_state', [], from('2001:db8:1:2:ffff::1')), /새 게스트/);
+  await assert.rejects(call(await user(), 'game_state', [], from('2001:db8:1:2:ffff::1')), /게스트를 더 만들 수 없어요/);
   await call(await user(), 'game_state', [], from('이상한 값'));
   // 주소는 알아볼 수 없게 적고, 다음 날 지웁니다.
   assert.ok((await q('select who from game.doors')).every((x) => x.who === 'all' || /^[0-9a-f]{32}$/.test(x.who)));
@@ -101,7 +101,7 @@ it('한 주소에서 하루 10명까지만 새로 생기고, 이미 있는 게�
   await call(await user(), 'game_state', [], from('1.2.3.4'));
   assert.equal((await q('select count(*)::int c from game.doors'))[0].c, 2);
   await q(`update game.doors set n = 1000 where who = 'all'`);
-  await assert.rejects(call(await user(), 'game_state'), /새 게스트/);
+  await assert.rejects(call(await user(), 'game_state'), /게스트를 더 만들 수 없어요/);
 });
 
 it('게스트의 소식은 디스코드에 쌓이지 않고, 로그인하면 역할을 한 번 챙긴다', async () => {

@@ -103,7 +103,7 @@ test('로그인 화면에서 그만두거나 붙이기가 꺼져 있어도 게�
   assert.equal(c.state, 'guest'); assert.match(c.error, /취소/); assert.equal(c.user.id, g.user.id);
   const d = await open(s, '?code=틀린코드'); assert.equal(d.user.id, g.user.id);
   s.linking = false;
-  await assert.rejects(c.signIn(true), /옮길 수 없어요/);
+  await assert.rejects(c.signIn(true), /연동할 수 없어요/);
   assert.equal(c.state, 'guest');
 });
 
@@ -111,7 +111,7 @@ test('게스트를 만들 수 없으면 까닭을 알리고, 꺼졌으면 다음
   clear();
   const s = new GoTrue();
   const c = await open(s); await c.open();
-  s.limited = true; await assert.rejects(c.hatch(), /새 게스트가 너무 많이/);
+  s.limited = true; await assert.rejects(c.hatch(), /게스트를 너무 많이/);
   assert.equal(json.get('pg.guests'), 1);
   s.limited = false; s.anonymous = false;
   await assert.rejects(c.hatch());
