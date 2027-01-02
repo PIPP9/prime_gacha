@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { Pool } from '../js/core/pool.js';
 import { createMatch, place, resolve, RULES } from '../js/battle/rules/match.js';
 import { View, intro, report } from '../js/battle/rules/view.js';
@@ -46,6 +47,13 @@ test('모르는 모양의 행동은 지운다', () => {
   assert.deepEqual(tidy('place', { 0: 3, 1: -1, x: 4, 2: 1e9, __proto__: 1 }, S), { 0: 3 });
   assert.deepEqual(tidy('place', null, S), {});
   assert.deepEqual(tidy('play', 'x', S), []);
+});
+
+test('안내가 가리키는 심판은 지금의 심판과 같다', () => {
+  const sha = readFileSync(new URL('../docs/ONLINE_BATTLE.md', import.meta.url), 'utf8').match(/prime_gacha\/([0-9a-f]{40})\/battle\/main\.js/)[1];
+  const git = (...a) => execFileSync('git', a, { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try { git('cat-file', '-e', `${sha}^{commit}`); } catch { return; }      // 기록을 다 받지 않은 곳에서는 견줄 수 없습니다.
+  assert.equal(git('diff', '--stat', sha, '--', 'battle', 'js/battle/rules', 'js/core'), '', '심판이 쓰는 파일을 고쳤으면 먼저 올리고, 안내의 주소를 그 커밋으로 바꿔 주세요');
 });
 
 // ── 데이터베이스와 함께 ──
