@@ -45,7 +45,7 @@ select '준비가 끝났어요' as "결과",
 2. 편집 칸에 미리 적힌 것을 **모두 지우고** 아래 한 줄만 붙여 넣습니다.
 
 ```ts
-import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/dc9975103aa9bfb3778a80425514864ad58f4a60/bot/main.js';
+import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/e312a0151b065d8200c85240d5293a40eb2a4cd8/bot/main.js';
 ```
 
 3. 함수 이름을 `bot`으로 바꾸고 **Deploy function**을 누릅니다. 30초쯤 걸립니다.
@@ -67,6 +67,7 @@ import 'https://raw.githubusercontent.com/PIPP9/prime_gacha/dc9975103aa9bfb3778a
 | 봇의 주소에 `Missing authorization header`나 `401`이 나옴 | 3번의 4. JWT 스위치가 켜져 있어요. 끄고 저장해 주세요. |
 | 봇의 주소에 `Requested function was not found`가 나옴 | 3번에서 함수 이름이 `bot`이 아니게 됐어요. Edge Functions에서 만든 함수를 열고, 거기 나오는 주소를 대신 여세요. |
 | `봇 토큰이 없어요`, `봇 토큰이 맞지 않아요` | 2번을 다시 하고 1~2분 뒤에 봇의 주소를 여세요. |
+| 봇의 주소가 빈 오류 화면(페이지가 작동하지 않습니다)으로 나옴 | 1번의 SQL을 다시 실행하고, 1분 뒤에 봇의 주소를 여세요. |
 | `데이터베이스가 아직 준비되지 않았어요` | 1번의 SQL을 다시 실행해 주세요. |
 | **Deploy function**을 눌렀는데 오류가 나옴 | 오류 글을 그대로 알려 주세요. 다른 방법으로 올릴 수 있게 준비할게요. |
 | `/설치`가 안 보임 | Discord 앱을 껐다 켜 보세요. 그래도 안 보이면 봇의 주소를 한 번 더 여세요. |
