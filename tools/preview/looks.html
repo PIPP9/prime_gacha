@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>강화와 겹침의 모습</title>
+<!-- 모든 등급의 레벨 1~11과 겹침 1~5를 한눈에 봅니다. 만드는 사람을 위한 페이지입니다.  ?s=84 문양의 크기 -->
+<link rel="stylesheet" href="../../css/base.css">
+<style>html,body{overflow:auto!important;height:auto!important;position:static!important}body{padding:10px;background:#e7f2ff}div{display:flex;gap:10px;align-items:center;margin-bottom:8px}.emblem{width:var(--s);height:var(--s);flex:none}b{width:52px;font:600 13px sans-serif}</style>
+<script type="module">
+import { grown } from '../../js/ui/common/look.js';
+import { GRADES } from '../../js/core/grades.js';
+import { LEVEL_MAX, STACK_MAX } from '../../js/core/growth.js';
+document.documentElement.style.setProperty('--s', (new URLSearchParams(location.search).get('s') || 84) + 'px');
+GRADES.forEach((G, g) => {
+  const row = document.createElement('div'), b = document.createElement('b');
+  b.textContent = G.name; row.append(b);
+  for (let l = 1; l <= LEVEL_MAX; l++) row.append(grown(g, l, 0));
+  for (let s = 1; s <= STACK_MAX; s++) row.append(grown(g, 1, s));
+  row.append(grown(g, LEVEL_MAX, STACK_MAX));
+  document.body.append(row);
+});
+</script>

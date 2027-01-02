@@ -138,7 +138,7 @@ function starter(L, paint, note = say(L)) {
     h('div.bt-sizes', SIZES.map((s, k) => h(`button${k === L.k ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(k === L.k), onclick: () => { L.k = k; L.keep(); L.app.sound.tap(); paint(); } }, h('b', s.name), h('small', `${s.n}²`)))),
     note,
     h('div.bt-go', h('div.bt-foe', h('small', '상대 난이도'), seg(LEVELS, L.level, (v) => { L.level = v; L.keep(); L.app.sound.tap(); paint(); })), h(`button.btn${L.judge ? '' : '.main'}`, { type: 'button', onclick: () => L.practice() }, '연습 대전')),
-    L.judge && lack(h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', h('small', L.k >= ONLINE ? '연습 대전만 가능한 크기예요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))), L.signed && L.k < ONLINE && L.short ? `소수 ${L.short}개 더 필요` : ''),
+    L.judge && lack(h('button.btn.main.bt-online', { type: 'button', disabled: L.k >= ONLINE, onclick: () => L.online() }, '온라인 대전', L.signed && L.k < ONLINE && L.short ? null : h('small', L.k >= ONLINE ? '연습 대전만 가능한 크기예요' : !L.signed ? 'Discord로 로그인하기' : record(app_(L)))), L.signed && L.k < ONLINE && L.short ? `소수 ${L.short}개 더 필요` : ''),
     L.on && L.short ? h('p.set-note.bt-lent', `내 소수 ${SIZES[L.k].deck - L.short}개와 대여 소수 ${L.short}개로 연습해요. 대여 소수는 연습이 끝나면 돌려줘요.`) : null);
 }
 
