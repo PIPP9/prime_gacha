@@ -71,6 +71,8 @@ export class Shutter {
     addEventListener('resize', () => { this.m = null; });
   }
 
+  /** 막이 지나가는 중인지 */
+  get busy() { return !!this.next; }
   /** 지금 가려는 화면 */
   get target() { return this.want || this.next || this.now; }
 

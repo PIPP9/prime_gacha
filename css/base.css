@@ -349,6 +349,10 @@ input[role=switch]:focus-visible { background: var(--blue2); outline: 2px solid 
 
 .toast { --c: 10px; position: absolute; z-index: 60; left: 50%; transform: translate(-50%, 0); max-width: calc(100vw - 32px); padding: 13px 22px; background: rgba(12, 38, 84, .92); color: #fff; font-weight: 600; text-align: center; }
 .badge { font: 700 11px/18px var(--num); min-width: 18px; height: 18px; padding: 0 4px; text-align: center; color: #fff; background: #e0417f; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+/* 매끄러움 재기 (?meter) */
+.meter-box { position: absolute; z-index: 70; left: 8px; right: 8px; top: 62px; max-width: 560px; padding: 9px 12px; background: rgba(12, 38, 84, .93); color: #fff; font-size: 12px; line-height: 1.5; }
+.meter-box .mt-b { display: flex; gap: 6px; margin-top: 7px; }
+
 /* 화면 전환: 내용 층 위, 메뉴 아래를 지나가는 유리막 */
 .pane { position: absolute; inset: 0; pointer-events: none; }
 .pane > .screen { pointer-events: auto; }

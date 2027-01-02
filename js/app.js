@@ -71,6 +71,7 @@ class App {
     boot?.classList.add('out');
     setTimeout(() => boot?.remove(), 900);
     play(this.root, [{ opacity: 0 }, { opacity: 1 }], 700);
+    if (new URLSearchParams(location.search).has('meter')) import('./ui/common/meter.js').then((m) => m.meter(this));
     const signed = await this.cloud.start();
     if (this.cloud.back) this.toast(signed ? `${this.cloud.user?.name}님, 로그인했어요` : this.cloud.error);
     if (signed) this.link();
