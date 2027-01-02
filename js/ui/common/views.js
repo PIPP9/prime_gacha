@@ -139,9 +139,12 @@ export function pityView(app) {
     h('li', '1부터 961까지의 수를 체로 거르면, 남은 빛이 모여 소수 하나가 나와요.'),
     h('li', '드문 특징을 많이 가진 소수일수록 등급이 높아요.'),
     h('li', `광자 ${ko(fresh().photon)}개를 드렸어요. 11연을 다섯 번 뽑을 수 있어요.`)));
+  const join = h('button.pill', { type: 'button', onclick: () => app.cloud.signIn().catch((e) => app.toast(e.message)) }, icon('user'), 'Discord로 로그인하고 시작');
+  hello.append(join);
   const el = h('div', rows.map((r) => r.el));
   el.update = () => {
     const first = !app.store.s.pulls;
+    join.hidden = app.cloud.state !== 'out';
     if (first !== (el.className === 'greet')) { el.className = first ? 'greet' : 'pities'; el.replaceChildren(...(first ? [hello] : rows.map((r) => r.el))); }
     rows.forEach(({ g, i, b }) => { const n = app.store.s.pity[g] || 0; i.style.transform = `scaleX(${n / PITY[g]})`; b.textContent = `${PITY[g] - n}회 남음`; });
   };

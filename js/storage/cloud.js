@@ -80,7 +80,9 @@ export class Cloud extends EventTarget {
     const q = new URLSearchParams(this.nav.search);
     const code = q.get('code');
     const failed = q.get('error_description') || q.get('error');
-    if (code || failed) { ['code', 'error', 'error_code', 'error_description', 'state'].forEach((k) => q.delete(k)); const s = q.toString(); globalThis.history?.replaceState(null, '', this.nav.pathname + (s ? `?${s}` : '')); }
+    const why = !failed ? '' : q.get('error') === 'access_denied' ? '로그인을 취소했어요.' : `로그인하지 못했어요. (${failed.slice(0, 120)})`;
+    this.back = !!(code || failed);  // 방금 로그인 화면에서 돌아왔는지
+    if (code || failed) { ['code', 'error', 'error_code', 'error_description', 'state'].forEach((k) => q.delete(k)); const s = q.toString(); globalThis.history?.replaceState(globalThis.history.state, '', this.nav.pathname + (s ? `?${s}` : '')); }
     try {
       const verifier = json.get(VERIFIER);
       if (code && verifier) {
@@ -89,7 +91,7 @@ export class Cloud extends EventTarget {
       } else {
         this.session = json.get(SESSION);
       }
-      if (!this.session) { this.#set('out', failed ? '로그인이 취소됐어요.' : ''); return false; }
+      if (!this.session) { this.#set('out', code && !verifier ? '로그인을 시작한 브라우저가 아니에요. 여기에서 다시 로그인해 주세요.' : why); return false; }
       await this.#token();
       this.#set('in');
       return true;

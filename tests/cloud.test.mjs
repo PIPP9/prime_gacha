@@ -57,3 +57,11 @@ test('서버 함수를 부르고, 끊기면 다시 묻고, 거절은 그대로 �
   s.down = 9; await assert.rejects(c.call('game_echo', {}), /연결하지 못했어요/);
   s.down = 0; await assert.rejects(c.call('game_no', {}), (e) => e.status === 400 && e.message === '광자가 모자라요.');
 });
+test('로그인 화면에서 그냥 돌아오면 까닭을 구별해 알려 준다', async () => {
+  const s = server();
+  const back = async (q) => { reset(); const c = new Cloud(cfg, { fetch: s.fetch, nav: nav(q) }); assert.equal(await c.start(), false); assert.equal(c.state, 'out'); return c; };
+  let c = await back(''); assert.equal(c.back, false); assert.equal(c.error, '');
+  c = await back('?error=access_denied&error_description=The+user+denied'); assert.equal(c.back, true); assert.match(c.error, /취소/);
+  c = await back('?error=server_error&error_description=Unable+to+exchange+external+code'); assert.match(c.error, /못했어요.*Unable to exchange external code/);
+  c = await back('?code=CODE'); assert.match(c.error, /시작한 브라우저/);
+});

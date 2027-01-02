@@ -71,7 +71,9 @@ class App {
     boot?.classList.add('out');
     setTimeout(() => boot?.remove(), 900);
     play(this.root, [{ opacity: 0 }, { opacity: 1 }], 700);
-    if (await this.cloud.start()) this.link();
+    const signed = await this.cloud.start();
+    if (this.cloud.back) this.toast(signed ? `${this.cloud.user?.name}님, 로그인했어요` : this.cloud.error);
+    if (signed) this.link();
   }
 
   /** 로그인한 계정의 기록으로 바꿉니다. 뽑는 도중이면 끝난 뒤에 바꿉니다. */
