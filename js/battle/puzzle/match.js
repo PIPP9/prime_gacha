@@ -19,7 +19,7 @@ export function field(map, turns) {
     num[i] = v; h[i] = up || 0; hole[i] = 0;
   }));
   for (let i = 0; i < N; i++) { str[i] = strength(num[i]); land[i] = LANDMARKS[num[i]] && !hole[i] ? 1 : 0; }
-  return { k: 0, n, N, seed: 1, num, str, h, hole, land, weather: [], size: { ...SIZES[0], name: '한 턴 퍼즐', n, deck: 9, depth: n, turns } };
+  return { k: 0, n, N, seed: 1, num, str, h, hole, land, weather: [], size: { ...SIZES[0], name: '한 턴 퍼즐', n, deck: 5, depth: n, turns } };
 }
 /** 그 수가 적힌 칸. 퍼즐의 필드에는 같은 수를 두 번 적지 않습니다. */
 export const find = (F, v) => F.num.findIndex((x, i) => x === v && !F.hole[i]);
@@ -57,6 +57,7 @@ export class PuzzleMatch {
   constructor(pool, P) { Object.assign(this, { pool, puzzle: P, foe: { name: '퍼즐' }, sec: 0, practice: true }); this.M = build(pool, P); this.resume = report(this.M, ME); }
   /** 대전 화면이 볼 상태. 씨앗으로 만든 필드 대신 퍼즐의 필드를 씁니다. */
   view() { const { F } = this.M, V = new View(this.pool, intro(this.M, ME)); return Object.assign(V, { F, ...sheets(F.N), vis: new Uint8Array(F.N) }); }
+  get targets() { return (this.puzzle.goal.cells || []).map((v) => find(this.M.F, v)).filter((i) => this.M.own[i] <= 0); }
   get goal() { return this.puzzle.text; }
   async send(orders) { const ev = turn(this.M, this.puzzle, orders); return structuredClone(report(this.M, ME, ev)); }
   /** 처음부터 다시. 처음 모습을 통째로 돌려줍니다. */

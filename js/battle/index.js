@@ -82,8 +82,12 @@ class Battle {
   #frame([w, hh]) {
     const f = this.Layout.frame([w, hh], this.view.F.k) || {}, { puzzle } = this.match;
     if (!puzzle) return f;
-    const [l, t, r, b] = f.box || [0.24, 0.12, 0.76, 0.82];
-    return { ...f, cell: Math.min(92, (w * (r - l)) / (this.size.n + 0.4), (hh * (b - t)) / (puzzle.map.length + 0.6)) };
+    // 위의 목표 글과 아래의 정보판에 가리지 않는 곳에, 필드의 네모를 꼭 맞게 넣습니다.
+    const { F } = this.view, { n } = F, live = [...F.hole.keys()].filter((c) => !F.hole[c]), X = live.map((c) => c % n), Y = live.map((c) => Math.floor(c / n));
+    const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), flat = w > hh, pc = !f.box;
+    const box = pc ? [0.25, 90 / hh, 0.75, 1 - 170 / hh] : flat ? [f.box[0], 88 / hh, f.box[2], 1 - 74 / hh] : [0.03, 142 / hh, 0.97, 1 - 296 / hh];
+    const pitch = 1.2, cell = Math.min(pc ? 104 : 84, (w * (box[2] - box[0])) / (x1 - x0 + 1.5), (hh * (box[3] - box[1])) / ((y1 - y0 + 1.5) * 0.98));
+    return { ...f, pitch, cell, box, mid: [(x0 + x1 + 1 - n) / 2, (y0 + y1 + 1 - n) / 2], shift: box[0] + box[2] - 1, lift: 0.5 - (box[1] + box[3]) / 2, lean: 0.5 - (box[1] + box[3]) / 2 };
   }
 
   #field() {
@@ -202,12 +206,14 @@ class Battle {
     this.draw();
     this.#clock(this.match.sec, () => this.done());
     // 첫 턴에는, 그리고 내 소수가 하나도 안 보이면 가장 많이 모인 곳을 봅니다.
+    if (this.match.puzzle) return;
     if (V.team.length && (V.turn <= 1 || !V.team.some((u) => this.arena.sees(u.at)))) this.arena.gather(V.team.map((u) => u.at));
   }
 
   // ── 고른 소수에게 잠시 다가가기 ──
   /** 유닛을 고르면 보던 곳을 기억해 두고 다가갑니다. 다른 유닛으로 옮겨도 돌아갈 곳은 처음 그대로입니다. */
   #near(u) {
+    if (this.match.puzzle) return;            // 퍼즐은 필드 전체가 늘 보입니다.
     const { arena } = this, { cam, board } = arena;
     this.wide ??= this.back || cam.get(['x', 'z', 'yaw', 'pitch', 'dist', 'fy']);
     this.back = null;
@@ -228,7 +234,9 @@ class Battle {
   draw() {
     const { board } = this.arena, { cam } = board;
     const plan_ = this.phase === 'plan';
-    board.mark(plan_ ? this.orders.marks(this.unit, this.mode) : []);
+    const marks = plan_ ? this.orders.marks(this.unit, this.mode) : [];
+    if (plan_ && !this.unit && this.match.targets) for (const i of this.match.targets) marks.push([i, MARK.zone]);      // 퍼즐에서 이뤄야 할 칸
+    board.mark(marks);
     board.choose(plan_ ? this.sel : -1);
     board.beams = board.beams.filter((x) => x.life);
     if (plan_) for (const o of this.orders.all.values()) {
@@ -299,7 +307,7 @@ class Battle {
     this.phase = 'show';
     this.ui.update();
     if (!d.events) { V.meet(d); V.apply(d); arena.board.sync(); this.#turn(); return; }      // 한 턴을 넘게 놓쳤으면 지금 모습만 받습니다.
-    const gaze = async (i) => { if (!arena.sees(i)) await arena.look(i, { ms: 380 }); };
+    const gaze = async (i) => { if (!this.match.puzzle && !arena.sees(i)) await arena.look(i, { ms: 380 }); };
     await playTurn(arena.board, d, { sound: this.app.sound, gaze, hurt: (id, hp, cover, by) => hurt(this.root, V.units[id], hp, cover, by), float: (at, t, mine, strong) => arena.float(at, t, `${t[0] === '+' ? '' : '.hit'}${mine ? '.mine' : '.foe'}${strong ? '.strong' : ''}`), note: (id, t, dead) => { const f = arena.board.fig(id); arena.float([f.at[0], f.at[1] + 1.5, f.at[2]], t, `.name${dead ? '.dead' : ''}`); } });
     if (this.closed) return;
     this.#turn();
